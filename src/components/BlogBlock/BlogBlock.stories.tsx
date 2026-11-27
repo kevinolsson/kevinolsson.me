@@ -1,15 +1,13 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { BlogBlock } from "./BlogBlock";
 
 export default {
   title: "Components/BlogBlock",
   component: BlogBlock
-} as ComponentMeta<typeof BlogBlock>;
+} as Meta<typeof BlogBlock>;
 
-const Template: ComponentStory<typeof BlogBlock> = args => (
-  <BlogBlock {...args} />
-);
+const Template: StoryFn<typeof BlogBlock> = args => <BlogBlock {...args} />;
 
 export const Default = Template.bind({});
 Default.args = {

@@ -1,4 +1,4 @@
 declare module "*.mdx" {
-  let MDXComponent: (props: any) => JSX.Element;
+  const MDXComponent: (props: any) => import("react").JSX.Element;
   export default MDXComponent;
 }

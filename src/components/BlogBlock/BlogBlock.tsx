@@ -1,19 +1,6 @@
 import React from "react";
-import Typography from "@mui/material/Typography";
-import makeStyles from "@mui/styles/makeStyles";
-import { Link } from "react-router-dom";
-
-const useStyles = makeStyles(
-  (theme: any) => ({
-    root: {
-      marginBottom: theme.spacing(12),
-      textDecoration: "none",
-      maxWidth: "540px",
-      display: "block"
-    }
-  }),
-  { name: "BlogBlock" }
-);
+import { Link } from "react-router";
+import { cn } from "util/cn";
 
 interface IBlogBlock {
   title?: string;
@@ -29,25 +16,23 @@ export const BlogBlock = ({
   body,
   url,
   featured
-}: IBlogBlock): JSX.Element => {
-  const classes = useStyles();
-  return (
-    <Link to={url} className={classes.root}>
-      {title && (
-        <Typography
-          component="h2"
-          color={featured ? "primary" : "textPrimary"}
-          variant="h2"
-        >
-          {title}
-        </Typography>
-      )}
-      {date && (
-        <Typography paragraph variant="body1">
-          <strong>{date}</strong>
-        </Typography>
-      )}
-      {body && <Typography variant="body1">{body}</Typography>}
-    </Link>
-  );
-};
+}: IBlogBlock): React.JSX.Element => (
+  <Link to={url} className="mb-12 block max-w-[540px] no-underline">
+    {title && (
+      <h2
+        className={cn(
+          "m-0 type-h2",
+          featured ? "text-primary" : "text-foreground"
+        )}
+      >
+        {title}
+      </h2>
+    )}
+    {date && (
+      <p className="mt-0 mb-4 type-body1 text-foreground">
+        <strong>{date}</strong>
+      </p>
+    )}
+    {body && <p className="m-0 type-body1 text-foreground">{body}</p>}
+  </Link>
+);

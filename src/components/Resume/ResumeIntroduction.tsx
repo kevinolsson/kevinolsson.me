@@ -1,28 +1,20 @@
 import React from "react";
-import Typography from "@mui/material/Typography";
-import Link from "@mui/material/Link";
-import { useSelector } from "react-redux";
-import { ISettings } from "../../data/interfaces";
+import settings from "data/settings.json";
+import { TextLink } from "../TextLink/TextLink";
 
-export const ResumeIntroduction = (): JSX.Element => {
-  const { settings } = useSelector((state: { settings: ISettings }) => state);
+export const ResumeIntroduction = (): React.JSX.Element => {
   const { linkedIn } = settings.socialMedia || {};
   return (
     <div>
-      <Typography variant="body1">
+      <p className="m-0 type-body1 text-foreground">
         I am Front-end developer who is passionate about UX Design.{" "}
         <strong>I love building user interfaces.</strong> Everything here is
         more or less what exists on my{" "}
-        <Link
-          href={linkedIn}
-          target="_blank"
-          underline="always"
-          color="primary"
-        >
+        <TextLink href={linkedIn} target="_blank">
           LinkedIn
-        </Link>{" "}
+        </TextLink>{" "}
         profile. Born in Manila 🇵🇭, now sitting in Stockholm 🇸🇪
-      </Typography>
+      </p>
     </div>
   );
 };

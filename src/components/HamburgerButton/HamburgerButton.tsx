@@ -1,67 +1,8 @@
 import React from "react";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import makeStyles from "@mui/styles/makeStyles";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
+import { ArrowBackIcon } from "../Icons/MaterialIcons";
 import { HamburgerIcon } from "./HamburgerIcon";
-
-const useStyles = makeStyles(
-  (theme?: any) => ({
-    root: {
-      position: "fixed",
-      zIndex: 150,
-      bottom: theme.spacing(4),
-      right: theme.spacing(4),
-      display: "block",
-      [theme.breakpoints.up("md")]: {
-        display: "none"
-      }
-    },
-    forceMobileView: {
-      [theme.breakpoints.up("md")]: {
-        display: "block"
-      }
-    },
-    button: {
-      width: theme.spacing(16),
-      height: theme.spacing(16),
-      border: "none",
-      outline: "none",
-      borderRadius: "100%",
-      backgroundColor: theme.palette.portfolio.green,
-      position: "relative",
-      zIndex: 10,
-      padding: 0
-    },
-    buttonActive: {
-      backgroundColor: theme.palette.portfolio.altGrey
-    },
-    buttonBack: {
-      position: "absolute",
-      transition: "0.1s ease-out all",
-      width: theme.spacing(12),
-      height: theme.spacing(12),
-      backgroundColor: theme.palette.portfolio.altGrey,
-      top: theme.spacing(2),
-      right: theme.spacing(2),
-      zIndex: 5
-    },
-    buttonBackActive: {
-      right: theme.spacing(18)
-    },
-    buttonTopActive: {
-      top: -theme.spacing(14)
-    },
-    backIcon: {
-      margin: theme.spacing(3),
-      fill: theme.palette.common.white,
-      transition: "transform 0.2s ease-out"
-    },
-    topIcon: {
-      transform: "rotate(90deg)"
-    }
-  }),
-  { name: "hamburgerButton" }
-);
+import { cn } from "util/cn";
 
 interface IHamburgerButton {
   active: boolean;
@@ -71,15 +12,17 @@ interface IHamburgerButton {
   forceMobileView?: boolean;
 }
 
+const buttonClasses =
+  "relative z-10 size-16 rounded-full border-none bg-green p-0 outline-none";
+
 export const HamburgerButton = ({
   handleClickCallback,
   active,
   forceMobileView,
   back,
   showBack
-}: IHamburgerButton): JSX.Element => {
+}: IHamburgerButton): React.JSX.Element => {
   const [backActive, setBackActive] = React.useState(false);
-  const classes = useStyles();
 
   const handleClick = () => {
     if (handleClickCallback) {
@@ -88,24 +31,20 @@ export const HamburgerButton = ({
   };
 
   React.useEffect(() => {
-    setBackActive(!!back && showBack);
+    setBackActive(!!back && !!showBack);
   }, [back, showBack]);
 
   return (
     <div
-      className={[
-        classes.root,
-        forceMobileView ? classes.forceMobileView : undefined
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className={cn(
+        "fixed right-4 bottom-4 z-150 block md:hidden",
+        forceMobileView && "md:block"
+      )}
     >
       <button
         type="button"
         onClick={handleClick}
-        className={[classes.button, active && classes.buttonActive]
-          .filter(Boolean)
-          .join(" ")}
+        className={cn(buttonClasses, active && "bg-grey-400")}
       >
         <HamburgerIcon active={active} />
       </button>
@@ -119,24 +58,19 @@ export const HamburgerButton = ({
                 }
               : undefined
           }
-          className={[
-            classes.button,
-            classes.buttonBack,
-            backActive &&
-              typeof back !== "function" &&
-              classes.buttonBackActive,
-            backActive && typeof back === "function" && classes.buttonTopActive
-          ]
-            .filter(Boolean)
-            .join(" ")}
+          className={cn(
+            buttonClasses,
+            "absolute top-2 right-2 z-5 size-12 bg-grey-400 transition-all duration-100 ease-out",
+            // Slides out to the left as a "back" button on nested pages.
+            // (The "scroll to top" variant never had a working offset, so it stays tucked behind.)
+            backActive && typeof back !== "function" && "right-18"
+          )}
         >
           <ArrowBackIcon
-            className={[
-              classes.backIcon,
-              typeof back === "function" && classes.topIcon
-            ]
-              .filter(Boolean)
-              .join(" ")}
+            className={cn(
+              "m-3 fill-white transition-transform duration-200 ease-out",
+              typeof back === "function" && "rotate-90"
+            )}
           />
         </Link>
       )}

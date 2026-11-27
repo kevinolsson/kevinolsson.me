@@ -1,13 +1,15 @@
-import MdxComponent202003271 from "!babel-loader!@mdx-js/loader!./2020-03-27-hello-world.mdx";
-import MdxComponent202004101 from "!babel-loader!@mdx-js/loader!./2020-04-10-i-finally-built-myself-a-blog.mdx";
-import MdxComponent202009161 from "!babel-loader!@mdx-js/loader!./2020-09-16-mid-year-show-and-tell.mdx";
-import MdxComponent202110241 from "!babel-loader!@mdx-js/loader!./2021-10-24-rebuilt-blog-typescript-mdx-storybook.mdx";
+import MdxComponent202003271 from "./2020-03-27-hello-world.mdx";
+import MdxComponent202004101 from "./2020-04-10-i-finally-built-myself-a-blog.mdx";
+import MdxComponent202009161 from "./2020-09-16-mid-year-show-and-tell.mdx";
+import MdxComponent202110241 from "./2021-10-24-rebuilt-blog-typescript-mdx-storybook.mdx";
+import MdxComponent202611271 from "./2026-11-27-ai-is-great-most-of-the-time.mdx";
 
 export type EnumFilename =
   | "2020-03-27-hello-world"
   | "2020-04-10-i-finally-built-myself-a-blog"
   | "2020-09-16-mid-year-show-and-tell"
-  | "2021-10-24-rebuilt-blog-typescript-mdx-storybook";
+  | "2021-10-24-rebuilt-blog-typescript-mdx-storybook"
+  | "2026-11-27-ai-is-great-most-of-the-time";
 export type EnumType = "blog" | "project";
 
 /* 
@@ -75,5 +77,16 @@ export const data: IData[] = [
     date: "October 24, 2021",
     filename: "2021-10-24-rebuilt-blog-typescript-mdx-storybook",
     component: MdxComponent202110241
+  },
+  {
+    title: "AI is great. Most of the time.",
+    subtitle: "It brought me back from the dead.",
+    type: "blog",
+    category: ["Blog"],
+    url: "2026-11-27-ai-is-great-most-of-the-time",
+    isExternal: false,
+    date: "November 27, 2026",
+    filename: "2026-11-27-ai-is-great-most-of-the-time",
+    component: MdxComponent202611271
   }
 ];

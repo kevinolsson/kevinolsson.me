@@ -1,15 +1,13 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { Thumbnail } from "./Thumbnail";
 
 export default {
   title: "Components/Thumbnail",
   component: Thumbnail
-} as ComponentMeta<typeof Thumbnail>;
+} as Meta<typeof Thumbnail>;
 
-const Template: ComponentStory<typeof Thumbnail> = args => (
-  <Thumbnail {...args} />
-);
+const Template: StoryFn<typeof Thumbnail> = args => <Thumbnail {...args} />;
 
 export const Default = Template.bind({});
 Default.args = {

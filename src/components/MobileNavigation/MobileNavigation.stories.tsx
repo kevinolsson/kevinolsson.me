@@ -1,16 +1,15 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { MobileNavigation } from "./MobileNavigation";
-import { Typography } from "@mui/material";
 
 export default {
   title: "Components/MobileNavigation",
   component: MobileNavigation
-} as ComponentMeta<typeof MobileNavigation>;
+} as Meta<typeof MobileNavigation>;
 
-const Template: ComponentStory<typeof MobileNavigation> = args => (
+const Template: StoryFn<typeof MobileNavigation> = args => (
   <div style={{ height: "3000px" }}>
-    <Typography component="div">
+    <div className="type-body1 text-foreground">
       <p style={{ maxWidth: "40ch" }}>
         This component is normally only visible on mobile and is designed for
         mobile consumption, hence it looks funny when viewing it on desktop
@@ -21,7 +20,7 @@ const Template: ComponentStory<typeof MobileNavigation> = args => (
         both desktop and mobile mode. Try viewing it on mobile to get a better
         feel of how it works.
       </p>
-    </Typography>
+    </div>
     <MobileNavigation {...args} />
   </div>
 );

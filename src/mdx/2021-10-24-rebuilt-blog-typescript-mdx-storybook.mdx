@@ -1,20 +1,17 @@
-import { Counter } from "components/Counter/Counter";
-import { lightTheme as theme } from "theme/Theme";
-import logo from "logo.svg";
-import { Link } from "react-router-dom";
-import StorybookIcon from "components/Icons/StorybookIcon";
+import { Counter } from "../components/Counter/Counter";
+import logo from "../logo.svg";
+import { Link } from "react-router";
+import StorybookIcon from "../components/Icons/StorybookIcon";
 
 <div>
 
-Hi! It's been over a year since I've last touched this website. A lot has happened since then and as much as I'd love to say that _ oh, I've been busy with work and other cool important sutff_, its really just me not wanting to program outside of work. I tribute the whole thing to just being tired from both work and the pandemic.
+Hi! It's been over a year since I've last touched this website. A lot has happened since then and as much as I'd love to say that <em> oh, I've been busy with work and other cool important sutff</em>, its really just me not wanting to program outside of work. I tribute the whole thing to just being tired from both work and the pandemic.
 
 <img
   style={{
     maxWidth: "460px",
   }}
-  src={`${
-    process.env.PUBLIC_URL
-  }/images/blog/2021-08-29-typescript-rewrite/1.jpeg`}
+  src="/images/blog/2021-08-29-typescript-rewrite/1.jpeg"
   alt="Oh no. Anyway"
 />
 
@@ -42,16 +39,7 @@ I've been using TypeScript exclusively since I started a new job at <Link to={'/
 
 I guess this would be the biggest change with my rewrite. I've started using MDX to write my content. This allows me to write my posts and import components into it seamlessly. It's absolutely lovely.
 
-<div
-  style={{
-    border: `1px solid ${theme.palette.portfolio.altGrey}`,
-    padding: theme.spacing(8),
-    borderRadius: theme.shape.borderRadius,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-  }}
->
+<div className="flex flex-col items-center rounded-[4px] border border-grey-400 p-8">
   <img
     src={logo}
     style={{
@@ -71,7 +59,7 @@ As its stands however, being able to write content in markdown paired with the a
 
 ### Storybook - develop UI components in isolation ❤️
 
-[I. Love. Storybook](https://storybook.js.org/). Its a tool that allows developers to create components in isolation and its my absolute favorite tool. There should be a Storybook Icon <div style={{ display: 'inline-block', transform: 'translateY(6px)'}}><StorybookIcon /></div> on the navigation that leads you to my Storybook.
+[I. Love. Storybook](https://storybook.js.org/). Its a tool that allows developers to create components in isolation and its my absolute favorite tool. There should be a Storybook Icon <span style={{ display: 'inline-block', transform: 'translateY(6px)'}}><StorybookIcon /></span> on the navigation that leads you to my Storybook.
 
 Now, I don't know if its frowned upon, but I wrapped my entire Storybook with my store provider lol so it has access to my global state. Ideally your UI components should be "dumb" but I also wanted to showcase some of my "smart" / state aware components there hence why I did this.
 
@@ -89,7 +77,7 @@ I'm going to be working on dark mode for this website very soon and having MUI i
 
 ### Closing words
 
-There's still a laundry list of things to do for this site. I think the 3 biggest right now is dark mode (cause fun), rewriting tests (cause I took them all out for the time being), and a heavier focus on accessibility (may not sound fun, but inclusivity is important! _ - says the guy using emojis left and right_).
+There's still a laundry list of things to do for this site. I think the 3 biggest right now is dark mode (cause fun), rewriting tests (cause I took them all out for the time being), and a heavier focus on accessibility (may not sound fun, but inclusivity is important! <em> - says the guy using emojis left and right</em>).
 
 The least exciting part of this whole rewrite was me writing this blog post. No really. I think writing is still something that I need to force myself into. I feel that writing and sharing your thoughts with the rest of community is a good way to get better and something that I'm trying really hard to get into.
 

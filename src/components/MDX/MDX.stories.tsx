@@ -1,14 +1,14 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { data } from "mdx/";
 import { MDX } from "./MDX";
 
 export default {
   title: "Components/MDX",
   component: MDX
-} as ComponentMeta<typeof MDX>;
+} as Meta<typeof MDX>;
 
-const Template: ComponentStory<typeof MDX> = args => <MDX {...args} />;
+const Template: StoryFn<typeof MDX> = args => <MDX {...args} />;
 
 export const Post0 = Template.bind({});
 Post0.storyName = data[0].filename;

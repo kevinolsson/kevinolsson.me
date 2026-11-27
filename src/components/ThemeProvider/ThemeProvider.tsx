@@ -1,37 +1,20 @@
 import React from "react";
-import {
-  ThemeProvider as MuiThemeProvider,
-  StyledEngineProvider
-} from "@mui/material/styles";
-import { lightTheme, darkTheme } from "../../theme/Theme";
-import { useSelector } from "react-redux";
 
+/**
+ * Follows the OS light/dark setting (read once at load) by toggling `.dark` on <html>.
+ * The colors themselves live in index.css.
+ */
 export const ThemeProvider = ({
   children
 }: {
-  children: JSX.Element;
-}): JSX.Element => {
-  const [theme, setTheme] = React.useState(lightTheme);
-  const { activeTheme } = useSelector(
-    (state: { activeTheme: string }) => state
-  );
-
+  children: React.ReactNode;
+}): React.JSX.Element => {
   React.useEffect(() => {
-    const themes = [lightTheme, darkTheme];
-    const newTheme =
-      (themes.find((t: any) => t.themeName === activeTheme) as any) ||
-      (lightTheme as any);
+    const prefersDark = window.matchMedia(
+      "(prefers-color-scheme: dark)"
+    ).matches;
+    document.documentElement.classList.toggle("dark", prefersDark);
+  }, []);
 
-    document.body.style.backgroundColor = newTheme.palette.backgroundColor;
-
-    setTheme(newTheme);
-  }, [activeTheme]);
-
-  return (
-    <StyledEngineProvider injectFirst>
-      <MuiThemeProvider theme={theme || lightTheme}>
-        {children}
-      </MuiThemeProvider>
-    </StyledEngineProvider>
-  );
+  return <React.Fragment>{children}</React.Fragment>;
 };

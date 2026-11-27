@@ -7,7 +7,7 @@ export interface IAppWrapper {
   children: React.ReactNode;
 }
 
-export const AppWrapper = ({ children }: IAppWrapper): JSX.Element => (
+export const AppWrapper = ({ children }: IAppWrapper): React.JSX.Element => (
   <React.Fragment>
     <MobileNavigation />
     <Layout>

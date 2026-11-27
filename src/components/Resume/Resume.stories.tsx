@@ -1,12 +1,12 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { Resume } from "./Resume";
 
 export default {
   title: "Content/Resume",
   component: Resume
-} as ComponentMeta<typeof Resume>;
+} as Meta<typeof Resume>;
 
-const Template: ComponentStory<typeof Resume> = () => <Resume />;
+const Template: StoryFn<typeof Resume> = () => <Resume />;
 
 export const Default = Template.bind({});

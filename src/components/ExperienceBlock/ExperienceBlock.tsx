@@ -1,45 +1,11 @@
 import React from "react";
-import makeStyles from "@mui/styles/makeStyles";
-import Avatar from "@mui/material/Avatar";
-import Typography from "@mui/material/Typography";
-import Box from "@mui/material/Box";
-
-const useStyles = makeStyles(
-  (theme?: any) => ({
-    root: {
-      display: "grid",
-      gridTemplateColumns: "auto 1fr",
-      gridGap: theme.spacing(4),
-      marginBottom: theme.spacing(8)
-    },
-    headerWrapper: {
-      maxWidth: "90%"
-    },
-    avatar: {
-      width: "48px",
-      height: "48px",
-      transform: `translateY(${theme.spacing(3)})`,
-      [theme.breakpoints.up("md")]: {
-        width: "80px",
-        height: "80px"
-      }
-    },
-    details: {
-      whiteSpace: "pre-line",
-      maxWidth: "540px",
-      "& li": {
-        marginBottom: 0
-      }
-    }
-  }),
-  { name: "experienceBlock" }
-);
+import { Avatar } from "../Avatar/Avatar";
 
 interface IExperienceBlock {
   children: React.ReactNode;
   avatar?: string;
   company: string;
-  position: string;
+  position: React.ReactNode;
   details?: Array<string>;
 }
 
@@ -49,35 +15,30 @@ export const ExperienceBlock = ({
   position,
   details = [],
   children
-}: IExperienceBlock): JSX.Element => {
-  const classes = useStyles();
-  return (
-    <div className={classes.root}>
-      <Avatar src={avatar} alt={company} className={classes.avatar} />
-      <Box className={classes.details}>
-        <div className={classes.headerWrapper}>
-          <Typography variant="h2">{company}</Typography>
+}: IExperienceBlock): React.JSX.Element => (
+  <div className="mb-8 grid grid-cols-[auto_1fr] gap-4">
+    <Avatar
+      src={avatar}
+      alt={company}
+      className="size-12 [transform:translateY(12px)] md:size-20"
+    />
+    <div className="max-w-[540px] whitespace-pre-line 2xl:max-w-none [&_li]:mb-0">
+      <div className="max-w-[90%]">
+        <h2 className="m-0 type-h2 text-foreground">{company}</h2>
+      </div>
+      <div className="type-body1 text-foreground">
+        <div className="-mb-1 font-bold">{position}</div>
+      </div>
+      {!!details.length && (
+        <div className="mt-0 mb-4 type-body1 text-foreground">
+          {details.map((detail, index) => (
+            <div key={index} className="-mb-1 block">
+              {detail}
+            </div>
+          ))}
         </div>
-        <Typography component="div" variant="body1">
-          <Box fontWeight="fontWeightBold" marginBottom={-1}>
-            {position}
-          </Box>
-        </Typography>
-        {!!details.length && (
-          <Typography variant="body1" paragraph component="div">
-            {details.map((detail, index) => (
-              <Box key={index} display="block" marginBottom={-1}>
-                {detail}
-              </Box>
-            ))}
-          </Typography>
-        )}
-        {children && (
-          <Typography component="div" variant="body1">
-            {children}
-          </Typography>
-        )}
-      </Box>
+      )}
+      {children && <div className="type-body1 text-foreground">{children}</div>}
     </div>
-  );
-};
+  </div>
+);

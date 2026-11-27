@@ -1,76 +1,34 @@
 import React from "react";
-import Avatar from "@mui/material/Avatar";
-import makeStyles from "@mui/styles/makeStyles";
-import Typography from "@mui/material/Typography";
-import Box from "@mui/material/Box";
-import Link from "@mui/material/Link";
+import { Avatar } from "../Avatar/Avatar";
+import { TextLink } from "../TextLink/TextLink";
 
-const useStyles = makeStyles(
-  (theme: any) => ({
-    root: {
-      marginBottom: theme.spacing(16)
-    },
-    grid: {
-      display: "grid",
-      gridTemplateColumns: "auto 1fr",
-      gridGap: theme.spacing(4)
-    },
-    avatar: {
-      width: "48px",
-      height: "48px",
-      [theme.breakpoints.up("md")]: {
-        width: "80px",
-        height: "80px"
-      }
-    },
-    educationHeader: {
-      marginBottom: theme.spacing(-1),
-      width: "90%",
-      ...theme.typography.h2,
-      [theme.breakpoints.up("md")]: {
-        ...theme.typography.body1,
-        fontWeight: theme.typography.fontWeightBold + "!important"
-      }
-    }
-  }),
-  { name: "resumeEducation" }
-);
-
-export const ResumeEducation = (): JSX.Element => {
-  const classes = useStyles();
-  return (
-    <div className={classes.root}>
-      <Typography gutterBottom variant="h4">
-        Education
-      </Typography>
-      <div className={classes.grid}>
-        <Avatar
-          className={classes.avatar}
-          alt="De La Salle University"
-          src={`${process.env.PUBLIC_URL}/images/dlsu.jpg`}
-        />
-        <Typography variant="body1" component="div">
-          <Box marginBottom={4}>
-            <Typography variant="h2" className={classes.educationHeader}>
-              De La Salle University
-            </Typography>
-            Manila, Philippines
-          </Box>
-          <Box component="p" marginBottom={4}>
-            BS Computer Science. Majored in Network Engineering 2015
-          </Box>
-          <Box component="p" marginBottom={4}>
-            <strong>Awards:</strong> Most outstanding thesis:{" "}
-            <Link
-              underline="always"
-              color="primary"
-              href="https://github.com/mixxorz/potator"
-            >
-              A Tor-based distributed VPN network system (Potator)
-            </Link>
-          </Box>
-        </Typography>
+export const ResumeEducation = (): React.JSX.Element => (
+  <div className="mb-16">
+    <h4 className="mt-0 mb-8 type-h4 text-foreground">Education</h4>
+    <div className="grid grid-cols-[auto_1fr] gap-4">
+      <Avatar
+        className="size-12 md:size-20"
+        alt="De La Salle University"
+        src="/images/dlsu.jpg"
+      />
+      <div className="type-body1 text-foreground">
+        <div className="mb-4">
+          {/* Big serif heading on mobile, bold body text next to the avatar on desktop */}
+          <h2 className="mt-0 -mb-1 w-[90%] type-h2 text-foreground md:font-sans md:text-md">
+            De La Salle University
+          </h2>
+          Manila, Philippines
+        </div>
+        <p className="mb-4">
+          BS Computer Science. Majored in Network Engineering 2015
+        </p>
+        <p className="mb-4">
+          <strong>Awards:</strong> Most outstanding thesis:{" "}
+          <TextLink href="https://github.com/mixxorz/potator">
+            A Tor-based distributed VPN network system (Potator)
+          </TextLink>
+        </p>
       </div>
     </div>
-  );
-};
+  </div>
+);

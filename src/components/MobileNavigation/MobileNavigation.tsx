@@ -1,46 +1,7 @@
 import React from "react";
-import makeStyles from "@mui/styles/makeStyles";
 import { ContextAwareNavigation } from "../Navigation/ContextAwareNavigation";
 import { ContextAwareHamburgerButton } from "../HamburgerButton/ContextAwareHamburgerButton";
-
-const useStyles = makeStyles(
-  (theme: any) => ({
-    root: {
-      position: "fixed",
-      top: 0,
-      left: 0,
-      width: "100%",
-      height: "100%",
-      zIndex: 100,
-      opacity: 0,
-      pointerEvents: "none",
-      transition: "0.1s ease-out all",
-      [theme.breakpoints.up("md")]: {
-        display: "none"
-      }
-    },
-    forceMobileView: {
-      [theme.breakpoints.up("md")]: {
-        display: "block"
-      }
-    },
-    rootVisible: {
-      opacity: 1,
-      pointerEvents: "auto"
-    },
-    background: {
-      backgroundColor: theme.palette.menuBackgroundColor,
-      height: "100%",
-      width: "100%"
-    },
-    mobileNavigation: {
-      position: "absolute",
-      right: theme.spacing(4),
-      bottom: theme.spacing(24)
-    }
-  }),
-  { name: "mobileNavigation" }
-);
+import { cn } from "util/cn";
 
 interface IMobileNavigation {
   forceMobileView?: boolean;
@@ -48,9 +9,8 @@ interface IMobileNavigation {
 
 export const MobileNavigation = ({
   forceMobileView
-}: IMobileNavigation): JSX.Element => {
+}: IMobileNavigation): React.JSX.Element => {
   const [visible, setVisible] = React.useState(false);
-  const classes = useStyles();
 
   const toggleVisible = () => {
     setVisible(!visible);
@@ -59,16 +19,14 @@ export const MobileNavigation = ({
   return (
     <React.Fragment>
       <div
-        className={[
-          classes.root,
-          visible && classes.rootVisible,
-          forceMobileView && classes.forceMobileView
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        className={cn(
+          "pointer-events-none fixed top-0 left-0 z-100 size-full opacity-0 transition-all duration-100 ease-out md:hidden",
+          visible && "pointer-events-auto opacity-100",
+          forceMobileView && "md:block"
+        )}
       >
-        <div onClick={toggleVisible} className={classes.background}>
-          <div className={classes.mobileNavigation}>
+        <div onClick={toggleVisible} className="size-full bg-menu">
+          <div className="absolute right-4 bottom-24">
             <ContextAwareNavigation
               handleClickCallback={toggleVisible}
               view="mobile"

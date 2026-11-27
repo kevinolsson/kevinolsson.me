@@ -1,51 +1,8 @@
 import React from "react";
-import makeStyles from "@mui/styles/makeStyles";
-import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
-import { Link } from "react-router-dom";
 import { Thumbnail } from "../Thumbnail/Thumbnail";
 import { Button } from "../Button/Button";
-
-const useStyles = makeStyles(
-  (theme: any) => ({
-    root: {
-      width: "100%",
-      position: "relative"
-    },
-    grid: {
-      minHeight: "300px",
-      transition: "all 0.2s ease-out",
-      display: "grid",
-      gridGap: theme.spacing(4),
-      gridTemplateColumns: "repeat(3, 240px)",
-      overflowX: "scroll",
-      overflowY: "hidden",
-      scrollSnapType: "x mandatory",
-      scrollbarWidth: "none",
-      scrollPadding: "0 16px",
-      "-webkit-overflow-scrolling": "touch",
-      "&::-webkit-scrollbar": {
-        display: "none"
-      },
-      [theme.breakpoints.up("sm")]: {
-        gridTemplateColumns: "repeat(3, 1fr)"
-      }
-    },
-    thumbnailWrapper: {
-      scrollSnapAlign: "start"
-    },
-    thumbnailWrapperFirst: {
-      paddingLeft: theme.spacing(4)
-    },
-    thumbnailWrapperLast: {
-      paddingRight: theme.spacing(4)
-    },
-    showMoreButton: {
-      margin: theme.spacing(4),
-      marginBottom: 0
-    }
-  }),
-  { name: "ProjectPreview" }
-);
+import { ArrowForwardIcon } from "../Icons/MaterialIcons";
+import { cn } from "util/cn";
 
 export interface IProject {
   title?: string;
@@ -59,23 +16,23 @@ interface IProjectPreview {
   projects: IProject[];
 }
 
-export const ProjectPreview = ({ projects }: IProjectPreview): JSX.Element => {
-  const classes = useStyles();
+export const ProjectPreview = ({
+  projects
+}: IProjectPreview): React.JSX.Element => {
   const showMore = projects.length > 3;
   return (
-    <div className={classes.root}>
-      <div className={classes.grid}>
+    <div className="relative w-full">
+      <div className="grid min-h-[300px] snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] grid-cols-[repeat(3,240px)] gap-4 overflow-x-scroll overflow-y-hidden transition-all duration-200 ease-out sm:grid-cols-[repeat(3,1fr)] [&::-webkit-scrollbar]:hidden">
         {projects.slice(0, 3).map(({ thumbnail, type, url, title }, index) => (
           <div
             key={index}
-            className={[
-              classes.thumbnailWrapper,
-              index === 0 ? classes.thumbnailWrapperFirst : undefined,
-              (projects.length > 3 && index + 1 === 3) ||
-              (projects.length <= 3 && index + 1 === projects.length)
-                ? classes.thumbnailWrapperLast
-                : undefined
-            ].join(" ")}
+            className={cn(
+              "snap-start",
+              index === 0 && "pl-4",
+              ((projects.length > 3 && index + 1 === 3) ||
+                (projects.length <= 3 && index + 1 === projects.length)) &&
+                "pr-4"
+            )}
           >
             <Thumbnail
               key={index}
@@ -89,10 +46,9 @@ export const ProjectPreview = ({ projects }: IProjectPreview): JSX.Element => {
       </div>
       {showMore && (
         <Button
-          component={Link}
           to="/projects"
           endIcon={<ArrowForwardIcon />}
-          className={classes.showMoreButton}
+          className="mx-4 mt-4 mb-0"
         >
           See more projects
         </Button>

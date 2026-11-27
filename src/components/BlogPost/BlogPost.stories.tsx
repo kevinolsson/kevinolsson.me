@@ -1,16 +1,14 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { BlogPost } from "./BlogPost";
 import { data } from "../../mdx/index";
 
 export default {
   title: "Content/Blog",
   component: BlogPost
-} as ComponentMeta<typeof BlogPost>;
+} as Meta<typeof BlogPost>;
 
-const Template: ComponentStory<typeof BlogPost> = args => (
-  <BlogPost {...args} />
-);
+const Template: StoryFn<typeof BlogPost> = args => <BlogPost {...args} />;
 
 export const Post0 = Template.bind({});
 Post0.storyName = `${data[0].title} - ${data[0].date}`;

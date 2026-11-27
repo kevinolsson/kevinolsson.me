@@ -1,13 +1,13 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import LinkedInIcon from "./LinkedInIcon";
 
 export default {
   title: "Icons/LinkedIn",
   component: LinkedInIcon
-} as ComponentMeta<typeof LinkedInIcon>;
+} as Meta<typeof LinkedInIcon>;
 
-const Template: ComponentStory<typeof LinkedInIcon> = args => (
+const Template: StoryFn<typeof LinkedInIcon> = args => (
   <LinkedInIcon {...args} />
 );
 

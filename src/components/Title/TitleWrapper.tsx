@@ -1,35 +1,22 @@
 import React from "react";
-import { Link } from "react-router-dom";
-import makeStyles from "@mui/styles/makeStyles";
-
-const useStyles = makeStyles(
-  (theme: any) => ({
-    root: {
-      display: "grid",
-      gridTemplateColumns: "auto",
-      gridGap: theme.spacing(4),
-      maxWidth: "560px",
-      [theme.breakpoints.up("md")]: {
-        gridTemplateColumns: "auto 1fr"
-      },
-      textDecoration: "none"
-    }
-  }),
-  { name: "titleWrapper" }
-);
+import { Link } from "react-router";
 
 interface ITitleWrapper {
   url?: string;
   children: React.ReactNode;
 }
 
-export const TitleWrapper = ({ url, children }: ITitleWrapper): JSX.Element => {
-  const classes = useStyles();
-  return url ? (
-    <Link to={url} className={classes.root}>
+const classes =
+  "grid max-w-[560px] grid-cols-[auto] gap-4 no-underline md:grid-cols-[auto_1fr]";
+
+export const TitleWrapper = ({
+  url,
+  children
+}: ITitleWrapper): React.JSX.Element =>
+  url ? (
+    <Link to={url} className={classes}>
       {children}
     </Link>
   ) : (
-    <div className={classes.root}>{children}</div>
+    <div className={classes}>{children}</div>
   );
-};

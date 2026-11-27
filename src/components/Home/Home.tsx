@@ -1,22 +1,19 @@
 import React from "react";
-import PropTypes from "prop-types";
+import settings from "data/settings.json";
 import { Meta } from "../Meta/Meta";
-import { useSelector } from "react-redux";
-import { ISettings, TLegacyContent } from "../../data/interfaces";
 import { ProjectPreview } from "../ProjectPreview/ProjectPreview";
 import { IgnoreLayoutWrapper } from "../IgnoreLayoutWrapper/IgnoreLayoutWrapper";
-import { Box } from "@mui/material";
 import { useLegacyProjects } from "hooks/useLegacyProjects";
 import { data } from "../../mdx/index";
 import { BlogBlock } from "../BlogBlock/BlogBlock";
+
 interface IHome {
-  showProjectPreview: boolean;
+  showProjectPreview?: boolean;
 }
 
-export const Home = ({ showProjectPreview }: IHome): JSX.Element => {
-  const { settings } = useSelector(
-    (state: { settings: ISettings; projects: TLegacyContent[] }) => state
-  );
+export const Home = ({
+  showProjectPreview = true
+}: IHome): React.JSX.Element => {
   const { siteDescription } = settings;
 
   const projects = useLegacyProjects();
@@ -27,13 +24,13 @@ export const Home = ({ showProjectPreview }: IHome): JSX.Element => {
       <Meta title={siteDescription} />
       {showProjectPreview && Array.isArray(projects) && !!projects.length && (
         <IgnoreLayoutWrapper>
-          <Box marginBottom={16}>
+          <div className="mb-16">
             <ProjectPreview
               projects={projects.sort((a: any, b: any) => {
                 return (new Date(b.date) as any) - (new Date(a.date) as any);
               })}
             />
-          </Box>
+          </div>
         </IgnoreLayoutWrapper>
       )}
       <div>
@@ -59,12 +56,4 @@ export const Home = ({ showProjectPreview }: IHome): JSX.Element => {
       </div>
     </React.Fragment>
   );
-};
-
-Home.defaultProps = {
-  showProjectPreview: true
-};
-
-Home.propTypes = {
-  showProjectPreview: PropTypes.bool
 };

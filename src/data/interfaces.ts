@@ -4,8 +4,6 @@ export interface ISettings {
   siteDescription: string;
   socialMediaCard: {
     image?: string;
-    twitterCreatorAccount?: string;
-    twitterSiteAccount?: string;
   };
   headerScripts?: string;
   enableServiceWorker?: boolean;
@@ -13,7 +11,6 @@ export interface ISettings {
   socialMedia: {
     image?: string;
     linkedIn?: string;
-    twitter?: string;
   };
   storybook?: string;
 }

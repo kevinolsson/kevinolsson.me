@@ -1,25 +1,14 @@
 import React from "react";
-import makeStyles from "@mui/styles/makeStyles";
-
-const useStyles = makeStyles(
-  (theme: any) => ({
-    root: {
-      position: "relative",
-      left: theme.spacing(-4),
-      right: theme.spacing(-4),
-      width: `calc(100% + ${theme.spacing(8)})`
-    }
-  }),
-  { name: "IgnoreLayoutWrapper" }
-);
 
 interface IIgnoreLayoutWrapper {
   children: React.ReactNode;
 }
 
+/** Breaks out of the Layout's horizontal padding (full-bleed). */
 export const IgnoreLayoutWrapper = ({
   children
-}: IIgnoreLayoutWrapper): JSX.Element => {
-  const classes = useStyles();
-  return <div className={classes.root}>{children}</div>;
-};
+}: IIgnoreLayoutWrapper): React.JSX.Element => (
+  <div className="relative -right-4 -left-4 w-[calc(100%+32px)]">
+    {children}
+  </div>
+);

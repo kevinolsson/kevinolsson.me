@@ -1,45 +1,8 @@
 import React from "react";
-import makeStyles from "@mui/styles/makeStyles";
-import { Link } from "react-router-dom";
-import { Box, Link as MuiLink, Typography } from "@mui/material";
-import Skeleton from "@mui/material/Skeleton";
-import LinkIcon from "@mui/icons-material/Link";
+import { Link } from "react-router";
+import { LinkIcon } from "../Icons/MaterialIcons";
+import { cn } from "util/cn";
 
-const useStyles = makeStyles(
-  (theme: any) => ({
-    wrapper: {
-      textDecoration: "none",
-      color: theme.palette.portfolio.dark,
-      "&:hover": {
-        textDecoration: "none"
-      }
-    },
-    thumbnail: {
-      display: "block",
-      borderRadius: theme.shape.borderRadius,
-      backgroundColor: theme.palette.grey[200],
-      backgroundSize: "cover",
-      backgroundImage: ({ src }: { src: string }) => `url(${src})`,
-      backgroundPosition: "top",
-      paddingTop: theme.spacing(60),
-      marginBottom: theme.spacing(4),
-      [theme.breakpoints.up("md")]: {
-        paddingTop: theme.spacing(75)
-      }
-    },
-    text: {
-      marginBottom: theme.spacing(4)
-    },
-    externalIcon: {
-      marginRight: theme.spacing(),
-      transform: "translateY(6px)"
-    },
-    standalone: {
-      width: "240px"
-    }
-  }),
-  { name: "Thumbnail" }
-);
 export interface IThumbnail {
   type?: string;
   thumbnail?: any;
@@ -48,13 +11,14 @@ export interface IThumbnail {
   standalone?: boolean;
   [x: string]: any;
 }
+
 export const Thumbnail = ({
   type,
   thumbnail: thumbnailProp,
   url,
   title,
   standalone
-}: IThumbnail): JSX.Element => {
+}: IThumbnail): React.JSX.Element => {
   const [hasLoaded, setHasLoaded] = React.useState(false);
   const [error, setError] = React.useState(false);
 
@@ -71,44 +35,49 @@ export const Thumbnail = ({
   });
   thumbnail.src = thumbnailProp;
 
-  const classes = useStyles({ src: thumbnailProp });
-
   const content = (
     <React.Fragment>
       <div
-        className={[classes.thumbnail, standalone && classes.standalone]
-          .filter(Boolean)
-          .join(" ")}
-      />
-      <Typography className={classes.text} component="div">
-        <Box marginBottom={-1} fontWeight="fontWeightBold">
-          {title}
-        </Box>
-        {type === "external" && (
-          <Typography variant="body2">
-            <LinkIcon className={classes.externalIcon} /> Opens in a new tab
-          </Typography>
+        className={cn(
+          "mb-4 block rounded-[4px] bg-grey-200 bg-cover bg-top pt-60 md:pt-75",
+          standalone && "w-60"
         )}
-      </Typography>
+        style={{ backgroundImage: `url(${thumbnailProp})` }}
+      />
+      <div className="mb-4 type-body1 text-foreground">
+        <div className="-mb-1 font-bold">{title}</div>
+        {type === "external" && (
+          <p className="m-0 type-body2 text-foreground">
+            <LinkIcon className="mr-1 [transform:translateY(6px)]" /> Opens in a
+            new tab
+          </p>
+        )}
+      </div>
     </React.Fragment>
   );
 
-  const props = {
-    className: classes.wrapper,
-    children: content
-  };
+  const className = "text-grey-700 no-underline";
 
   if (!hasLoaded || error) {
-    return <Skeleton variant="rectangular" height="100%" />;
+    // Pulsing placeholder while the image loads
+    return <span className="block h-full animate-skeleton bg-foreground/11" />;
   }
 
   if (type === "external") {
-    return <MuiLink {...props} href={url} target="_blank" />;
+    return (
+      <a href={url} target="_blank" className={cn("m-0", className)}>
+        {content}
+      </a>
+    );
   }
 
   if (!!url) {
-    return <Link {...props} to={url} />;
+    return (
+      <Link to={url} className={className}>
+        {content}
+      </Link>
+    );
   }
 
-  return <Box {...props} />;
+  return <div className={className}>{content}</div>;
 };

@@ -1,18 +1,18 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { ChipArray } from "./ChipArray";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import FastfoodIcon from "@mui/icons-material/Fastfood";
-import EmojiPeopleIcon from "@mui/icons-material/EmojiPeople";
+import {
+  EmojiPeopleIcon,
+  FastfoodIcon,
+  FavoriteBorderIcon
+} from "../Icons/MaterialIcons";
 
 export default {
   title: "Components/ChipArray",
   component: ChipArray
-} as ComponentMeta<typeof ChipArray>;
+} as Meta<typeof ChipArray>;
 
-const Template: ComponentStory<typeof ChipArray> = args => (
-  <ChipArray {...args} />
-);
+const Template: StoryFn<typeof ChipArray> = args => <ChipArray {...args} />;
 
 export const Default = Template.bind({});
 Default.args = {

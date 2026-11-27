@@ -1,39 +1,55 @@
 import React from "react";
-import Typography from "@mui/material/Typography";
-import Box from "@mui/material/Box";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import { FavoriteBorderIcon } from "../Icons/MaterialIcons";
 import { ChipArray } from "../ChipArray/ChipArray";
 
-export const ResumeOther = (): JSX.Element => (
-  <Box marginBottom={16}>
-    <Typography gutterBottom variant="h4">
-      Skills and Interests
-    </Typography>
-    <Box marginBottom={8}>
-      <Typography paragraph component="div" variant="body1">
-        <Box display="block" fontWeight="fontWeightBold">
-          Technical:
-        </Box>
-      </Typography>
+const Heading = ({ children }: { children: React.ReactNode }) => (
+  <div className="mt-0 mb-4 type-body1 text-foreground">{children}</div>
+);
+
+export const ResumeOther = (): React.JSX.Element => (
+  <div className="mb-16">
+    <h4 className="mt-0 mb-8 type-h4 text-foreground">Skills and Interests</h4>
+    <div className="mb-8">
+      <Heading>
+        <div className="block font-bold">AI:</div>
+      </Heading>
       <ChipArray
         label={[
-          ["React", <FavoriteBorderIcon />],
-          "Redux",
+          "Claude",
+          "Claude Code",
+          "AI Agents",
+          "Agentic Design & Development Workflows",
+          "AI-assisted Figma"
+        ]}
+      />
+    </div>
+    <div className="mb-8">
+      <Heading>
+        <div className="block font-bold">Technical:</div>
+      </Heading>
+      <ChipArray
+        label={[
           ["TypeScript", <FavoriteBorderIcon />],
+          ["React", <FavoriteBorderIcon />],
+          "Next.js",
+          ["CSS", <FavoriteBorderIcon />],
+          "Tailwind CSS",
+          "Node.js",
+          "PostgreSQL",
+          ["Storybook.js", <FavoriteBorderIcon />],
+          "React Testing Library",
+          "Git",
+          "Redux",
           "JavaScript (ES6)",
           "Webpack",
-          ["Storybook.js", <FavoriteBorderIcon />],
           "MaterialUI",
           "HTML",
           "Jest",
           "Enzyme",
           "i18n",
-          ["CSS", <FavoriteBorderIcon />],
           ["Sass", <FavoriteBorderIcon />],
           "JSS",
           "Design Systems",
-          "Next.js",
-          "Git",
           "Netlify CMS",
           "SQL",
           "Agile Methodology",
@@ -43,17 +59,26 @@ export const ResumeOther = (): JSX.Element => (
           "Advanced Custom Fields"
         ]}
       />
-    </Box>
-    <Box marginBottom={8}>
-      <Typography paragraph component="div" variant="body1">
-        <Box display="block" fontWeight="fontWeightBold">
-          Design:
-        </Box>
-      </Typography>
+    </div>
+    <div className="mb-8">
+      <Heading>
+        <div className="block font-bold">Design:</div>
+      </Heading>
       <ChipArray
         label={[
-          "User Interface (UI)",
+          "Product Design",
           ["User Experience (UX)", <FavoriteBorderIcon />],
+          "Motion Design",
+          "GSAP",
+          "Motion",
+          "React Spring",
+          "Lottie",
+          "Brand",
+          "Prototyping",
+          "Design Tokens",
+          "Accessibility (WCAG)",
+          ["Figma", <FavoriteBorderIcon />],
+          "User Interface (UI)",
           ["Sketch", <FavoriteBorderIcon />],
           "Design Systems",
           "Abstract",
@@ -61,27 +86,22 @@ export const ResumeOther = (): JSX.Element => (
           "Marvel",
           "inVision",
           "Zeplin",
-          ["Figma", <FavoriteBorderIcon />],
           "UX Research",
           ["Typography", <FavoriteBorderIcon />]
         ]}
       />
-    </Box>
-    <Box marginBottom={8}>
-      <Typography paragraph component="div" variant="body1">
-        <Box display="block" fontWeight="fontWeightBold">
-          Language:
-        </Box>
+    </div>
+    <div className="mb-8">
+      <Heading>
+        <div className="block font-bold">Language:</div>
         (Spoken natively)
-      </Typography>
+      </Heading>
       <ChipArray label={["English", "Swedish", "Tagalog"]} />
-    </Box>
-    <Box marginBottom={8}>
-      <Typography paragraph component="div" variant="body1">
-        <Box display="block" fontWeight="fontWeightBold">
-          Interests:
-        </Box>
-      </Typography>
+    </div>
+    <div className="mb-8">
+      <Heading>
+        <div className="block font-bold">Interests:</div>
+      </Heading>
       <ChipArray
         label={[
           "Programming",
@@ -98,6 +118,6 @@ export const ResumeOther = (): JSX.Element => (
           "Climbing"
         ]}
       />
-    </Box>
-  </Box>
+    </div>
+  </div>
 );

@@ -1,13 +1,13 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import StorybookIcon from "./StorybookIcon";
 
 export default {
   title: "Icons/Storybook",
   component: StorybookIcon
-} as ComponentMeta<typeof StorybookIcon>;
+} as Meta<typeof StorybookIcon>;
 
-const Template: ComponentStory<typeof StorybookIcon> = args => (
+const Template: StoryFn<typeof StorybookIcon> = args => (
   <StorybookIcon {...args} />
 );
 

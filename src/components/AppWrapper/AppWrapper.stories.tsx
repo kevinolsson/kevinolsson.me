@@ -1,6 +1,5 @@
 import React from "react";
-import { Meta, Story } from "@storybook/react";
-import { Typography } from "@mui/material";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { AppWrapper, IAppWrapper } from "./AppWrapper";
 
 export default {
@@ -8,16 +7,16 @@ export default {
   component: AppWrapper
 } as Meta;
 
-const Template: Story<IAppWrapper> = args => <AppWrapper {...args} />;
+const Template: StoryFn<IAppWrapper> = args => <AppWrapper {...args} />;
 
 export const Default = Template.bind({});
 Default.args = {
   children: (
     <div style={{ maxWidth: "65ch" }}>
-      <Typography>
+      <p className="m-0 type-body1 text-foreground">
         This component just adds together the Header, Layout, and
         MobileNavigation with whatever content we throw in the children prop.
-      </Typography>
+      </p>
     </div>
   )
 };

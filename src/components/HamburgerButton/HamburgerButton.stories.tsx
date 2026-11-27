@@ -1,14 +1,13 @@
 import React from "react";
-import { Typography } from "@mui/material";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { ContextAwareHamburgerButton } from "./ContextAwareHamburgerButton";
 
 export default {
   title: "Components/HamburgerButton",
   component: ContextAwareHamburgerButton
-} as ComponentMeta<typeof ContextAwareHamburgerButton>;
+} as Meta<typeof ContextAwareHamburgerButton>;
 
-const Template: ComponentStory<typeof ContextAwareHamburgerButton> = args => {
+const Template: StoryFn<typeof ContextAwareHamburgerButton> = () => {
   const [visible, setVisible] = React.useState(false);
 
   const toggleVisible = () => {
@@ -17,7 +16,7 @@ const Template: ComponentStory<typeof ContextAwareHamburgerButton> = args => {
 
   return (
     <div style={{ height: "3000px" }}>
-      <Typography component="div">
+      <div className="type-body1 text-foreground">
         <p style={{ maxWidth: "40ch" }}>
           You can find the <strong>HamburgerButton</strong> on the lower right
           hand side.
@@ -31,7 +30,7 @@ const Template: ComponentStory<typeof ContextAwareHamburgerButton> = args => {
         <p style={{ maxWidth: "40ch" }}>
           Feel free to scroll to see the component in action!
         </p>
-      </Typography>
+      </div>
       <ContextAwareHamburgerButton
         forceMobileView
         active={visible}

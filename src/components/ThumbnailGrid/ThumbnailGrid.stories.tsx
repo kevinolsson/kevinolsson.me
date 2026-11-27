@@ -1,13 +1,13 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { ThumbnailGrid } from "./ThumbnailGrid";
 
 export default {
   title: "Components/ThumbnailGrid",
   component: ThumbnailGrid
-} as ComponentMeta<typeof ThumbnailGrid>;
+} as Meta<typeof ThumbnailGrid>;
 
-const Template: ComponentStory<typeof ThumbnailGrid> = args => (
+const Template: StoryFn<typeof ThumbnailGrid> = args => (
   <ThumbnailGrid {...args} />
 );
 
@@ -17,8 +17,7 @@ Default.args = {
     {
       title: "Citihub - Branding & Web Design",
       thumbnail: "images/uploads/thumbnail-citihub.jpg",
-      url:
-        "https://www.behance.net/gallery/44986527/Citihub-Branding-Web-Design",
+      url: "https://www.behance.net/gallery/44986527/Citihub-Branding-Web-Design",
       type: "external"
     },
     {
@@ -30,8 +29,7 @@ Default.args = {
     {
       title: "Esalin - Filipino based translation",
       thumbnail: "images/uploads/thumbnail-esalin.jpg",
-      url:
-        "https://www.behance.net/gallery/45094481/Esalin-Filipino-based-translation",
+      url: "https://www.behance.net/gallery/45094481/Esalin-Filipino-based-translation",
       type: "external"
     }
   ]

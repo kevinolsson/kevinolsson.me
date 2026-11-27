@@ -1,13 +1,13 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { ProjectPreview } from "./ProjectPreview";
 
 export default {
   title: "Components/ProjectPreview",
   component: ProjectPreview
-} as ComponentMeta<typeof ProjectPreview>;
+} as Meta<typeof ProjectPreview>;
 
-const Template: ComponentStory<typeof ProjectPreview> = args => (
+const Template: StoryFn<typeof ProjectPreview> = args => (
   <ProjectPreview {...args} />
 );
 
@@ -17,8 +17,7 @@ Default.args = {
     {
       title: "Citihub - Branding & Web Design",
       thumbnail: "images/uploads/thumbnail-citihub.jpg",
-      url:
-        "https://www.behance.net/gallery/44986527/Citihub-Branding-Web-Design",
+      url: "https://www.behance.net/gallery/44986527/Citihub-Branding-Web-Design",
       type: "external"
     },
     {
@@ -30,8 +29,7 @@ Default.args = {
     {
       title: "Esalin - Filipino based translation",
       thumbnail: "images/uploads/thumbnail-esalin.jpg",
-      url:
-        "https://www.behance.net/gallery/45094481/Esalin-Filipino-based-translation",
+      url: "https://www.behance.net/gallery/45094481/Esalin-Filipino-based-translation",
       type: "external"
     },
     {

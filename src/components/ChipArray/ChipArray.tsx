@@ -1,59 +1,37 @@
 import React from "react";
-import Chip from "@mui/material/Chip";
-import makeStyles from "@mui/styles/makeStyles";
-
-const useStyles = makeStyles(
-  (theme?: any) => ({
-    root: {
-      display: "flex",
-      justifyContent: "left",
-      flexWrap: "wrap"
-    },
-    chip: {
-      borderRadius: theme.spacing(),
-      borderColor: theme.palette.borderColor,
-      color: theme.palette.textColor,
-      padding: theme.spacing(),
-      marginRight: theme.spacing(2),
-      marginBottom: theme.spacing(2),
-      ...theme.typography.body2
-    },
-    icon: {
-      fill: theme.palette.primaryColor,
-      width: theme.spacing(4),
-      height: theme.spacing(4)
-    }
-  }),
-  { name: "chipArray" }
-);
+import { cn } from "util/cn";
 
 interface IChipArray {
-  label: Array<string | [string, JSX.Element]>;
+  label: Array<string | [string, React.JSX.Element]>;
   [x: string]: any;
 }
 
-export const ChipArray = ({ label, ChipProps }: IChipArray): JSX.Element => {
-  const classes = useStyles();
-  return (
-    <div className={classes.root}>
-      {label.map((l, index) => {
-        const isArray = Array.isArray(l);
-        const text = isArray ? l[0] : l;
-        const icon = isArray ? l[1] : undefined;
-        return (
-          <Chip
-            classes={{
-              root: classes.chip,
-              icon: classes.icon
-            }}
-            key={index}
-            variant="outlined"
-            label={text}
-            icon={icon}
-            {...ChipProps}
-          />
-        );
-      })}
-    </div>
-  );
-};
+export const ChipArray = ({ label }: IChipArray): React.JSX.Element => (
+  <div className="flex flex-wrap justify-start">
+    {label.map((l, index) => {
+      const isArray = Array.isArray(l);
+      const text = isArray ? l[0] : l;
+      const icon = isArray ? l[1] : undefined;
+      return (
+        <div
+          key={index}
+          className="mr-2 mb-2 box-border inline-flex h-8 cursor-default items-center justify-center rounded-[4px] border border-border bg-transparent p-1 align-middle type-body2 whitespace-nowrap text-foreground no-underline outline-0"
+        >
+          {icon &&
+            React.cloneElement(
+              icon as React.ReactElement<{ className?: string }>,
+              {
+                className: cn(
+                  "-mr-1.5 ml-1 size-4 fill-primary text-[#616161]",
+                  (icon.props as { className?: string }).className
+                )
+              }
+            )}
+          <span className="overflow-hidden px-3 text-ellipsis whitespace-nowrap">
+            {text}
+          </span>
+        </div>
+      );
+    })}
+  </div>
+);

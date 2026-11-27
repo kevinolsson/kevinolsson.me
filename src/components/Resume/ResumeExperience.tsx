@@ -1,32 +1,93 @@
 import React from "react";
-import Typography from "@mui/material/Typography";
 import { ExperienceBlock } from "../ExperienceBlock/ExperienceBlock";
 
-export const ResumeExperience = (): JSX.Element => (
+export const ResumeExperience = (): React.JSX.Element => (
   <div>
-    <Typography gutterBottom variant="h4">
-      Experience
-    </Typography>
+    <h4 className="mt-0 mb-8 type-h4 text-foreground">Experience</h4>
     <ExperienceBlock
-      avatar={`${process.env.PUBLIC_URL}/images/handelsbanken.jpg`}
-      company="Svenska Handelsbanken AB"
-      position="Front-end developer"
-      details={["Stockholm, Sweden", "August 2021 - present"]}
+      avatar="/images/ubiquiti.svg"
+      company="Ubiquiti"
+      position="Design Systems Engineer"
+      details={["Stockholm, Sweden", "July 2025 - present"]}
     >
       <ul>
         <li>
-          Maintaining Handelsbanken's design system, called Handelsbanken Design
+          Own the React component library behind every UniFi app, from Network
+          and Protect to Talk and Drive, shaping the experience for customers
+          running millions of devices worldwide.
+        </li>
+        <li>
+          Designed and built the timeline component now in every UniFi app,
+          replacing all legacy versions and powering marquee 2026 features like
+          Time Machine and Protect Playback. The CEO’s favorite component of
+          2026.
+        </li>
+        <li>
+          Rebuilt UniFi’s data tables with virtualization in one weekend after
+          presales hit a wall, making millions of client rows smooth and landing
+          Brazil’s largest school system as an enterprise customer.
+        </li>
+        <li>
+          Built internal AI tooling that audits design consistency, generates
+          Figma components and links them to code, cutting UI audits from weeks
+          to hours.
+        </li>
+        <li>
+          Cut request-to-release time to a week at most, with tested fixes ready
+          for review in under 6 hours.
+        </li>
+        <li>
+          Set the standard for design and brand consistency across UniFi,
+          driving near-full library adoption across hundreds of engineers, and
+          helped shape a fast, Slack-first workflow without tickets or meetings.
+        </li>
+        <li>
+          Partner daily with designers in the US, Latvia, and Taiwan to turn
+          designs into production-ready components.
+        </li>
+      </ul>
+    </ExperienceBlock>
+
+    <ExperienceBlock
+      avatar="/images/handelsbanken.jpg"
+      company="Svenska Handelsbanken AB"
+      position="Tech Lead"
+      details={[
+        "Stockholm, Sweden",
+        "June 2023 - July 2025",
+        "Front-end Developer, August 2021 - June 2023"
+      ]}
+    >
+      <ul>
+        <li>
+          Rebuilt a scattered UI library into one documented design system for
+          20+ teams, owning brand consistency.
+        </li>
+        <li>
+          Led a cross-functional team of 15 designers and developers, and
+          mentored junior developers.
+        </li>
+        <li>
+          Defined the CSS architecture and standards for 200+ developers, with
+          the final say on all CSS in the bank.
+        </li>
+        <li>
+          Led the team that made the bank’s entire web app WCAG-compliant under
+          the European Accessibility Act.
+        </li>
+        <li>
+          Maintained Handelsbanken's design system, called Handelsbanken Design
           System (HDS).
         </li>
         <li>
-          Crafting and documenting UI components with a heavy focus on
+          Crafted and documented UI components with a heavy focus on
           accessibility.
         </li>
         <li>
-          Developing new features for Handelsbanken's web app using TypeScript.
+          Developed new features for Handelsbanken's web app using TypeScript.
         </li>
         <li>
-          A bunch of other cool stuff. I'm learning new things day by day!{" "}
+          A bunch of other cool stuff. Learned new things day by day!{" "}
           <span role="img" aria-label="emojis to show appreciation">
             💯🙌🏻
           </span>
@@ -35,12 +96,16 @@ export const ResumeExperience = (): JSX.Element => (
     </ExperienceBlock>
 
     <ExperienceBlock
-      avatar={`${process.env.PUBLIC_URL}/images/pamind.jpg`}
+      avatar="/images/pamind.jpg"
       company="Påmind AB"
-      position="Front-end developer"
+      position="Front-end Developer"
       details={["Stockholm, Sweden", "May 2019 - August 2021"]}
     >
       <ul>
+        <li>
+          Rebuilt the customer web app in React and set up its design system
+          with designers, using Storybook to speed up building and testing.
+        </li>
         <li>
           Developed Påmind's front-end web apps using React, Redux, and Redux
           Saga.
@@ -55,12 +120,17 @@ export const ResumeExperience = (): JSX.Element => (
     </ExperienceBlock>
 
     <ExperienceBlock
-      avatar={`${process.env.PUBLIC_URL}/images/comeon.jpg`}
+      avatar="/images/comeon.jpg"
       company={"ComeOn!\nStockholm AB"}
-      position="UX Designer &amp; Front-end developer"
+      position="UX Designer & Front-end Developer"
       details={["Stockholm, Sweden", "March 2017 - May 2019"]}
     >
       <ul>
+        <li>
+          Owned marketing pages for 20 white-label brands, making each campaign
+          feel unique, not templated, and led the team that rebuilt and ran the
+          promotions platform.
+        </li>
         <li>
           Designed and developed prototypes through either code (HTML, Sass, JS)
           or design tools (Proto.io, Principle, Sketch).{" "}
@@ -81,7 +151,7 @@ export const ResumeExperience = (): JSX.Element => (
       </ul>
     </ExperienceBlock>
     <ExperienceBlock
-      avatar={`${process.env.PUBLIC_URL}/images/kirigami.jpg`}
+      avatar="/images/kirigami.jpg"
       company={"Kirigami\nDesign Company"}
       position="Lead Designer &amp; Co-founder"
       details={["Manila, Philippines", "August 2015 - March 2017"]}
@@ -106,7 +176,7 @@ export const ResumeExperience = (): JSX.Element => (
       </ul>
     </ExperienceBlock>
     <ExperienceBlock
-      avatar={`${process.env.PUBLIC_URL}/images/pandora.jpg`}
+      avatar="/images/pandora.jpg"
       company="Pandora Security Labs"
       position="Designer &amp; Developer Intern"
       details={["Ortigas, Philippines", " March 2014 – June 2014"]}

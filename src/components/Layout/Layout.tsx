@@ -1,28 +1,11 @@
 import React from "react";
-import makeStyles from "@mui/styles/makeStyles";
-
-const useStyles = makeStyles(
-  (theme?: any) => ({
-    root: {
-      boxSizing: "border-box",
-      maxWidth: "640px",
-      margin: `${theme.spacing(4)} auto`,
-      padding: theme.spacing(4),
-      paddingBottom: theme.spacing(24),
-      transition: "0.2s ease-out all",
-      [theme.breakpoints.up("md")]: {
-        maxWidth: "1024px"
-      }
-    }
-  }),
-  { name: "layout" }
-);
 
 interface ILayout {
   children: React.ReactNode;
 }
 
-export const Layout = ({ children }: ILayout): JSX.Element => {
-  const classes = useStyles();
-  return <div className={classes.root}>{children}</div>;
-};
+export const Layout = ({ children }: ILayout): React.JSX.Element => (
+  <div className="mx-auto my-4 box-border max-w-[640px] p-4 pb-24 transition-all duration-200 ease-out md:max-w-[1024px]">
+    {children}
+  </div>
+);

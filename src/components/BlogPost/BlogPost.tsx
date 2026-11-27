@@ -1,63 +1,49 @@
 import React from "react";
-import makeStyles from "@mui/styles/makeStyles";
-import { useLocation, Link } from "react-router-dom";
+import { useLocation } from "react-router";
 import { data } from "mdx/index";
 import { ErrorMessage } from "../ErrorMessage/ErrorMessage";
-import { Typography } from "@mui/material";
 import { Button } from "../Button/Button";
 import { Meta } from "../Meta/Meta";
 import { MDX } from "../MDX/MDX";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-
-const useStyles = makeStyles(
-  (theme?: any) => ({
-    root: {},
-    backButton: {
-      marginBottom: theme.spacing(8)
-    },
-    subtitle: {
-      marginBottom: theme.spacing(12)
-    }
-  }),
-  { name: "BlogPost" }
-);
+import { ArrowBackIcon } from "../Icons/MaterialIcons";
 
 interface IBlogPost {
   slug?: string;
 }
 
-export const BlogPost = ({ slug: slugOverride }: IBlogPost): JSX.Element => {
-  const classes = useStyles();
+export const BlogPost = ({
+  slug: slugOverride
+}: IBlogPost): React.JSX.Element => {
   const location = useLocation();
 
   const slug = slugOverride || location.pathname.split("/")[2];
   const post = data.find(d => d.url === slug);
 
   return post ? (
-    <div className={classes.root}>
+    <div>
       <Meta
         title={post.title}
         description={post.subtitle}
         thumbnail={post.thumbnail}
       />
       {!slugOverride && (
-        <div className={classes.backButton}>
-          <Button component={Link} to="/" startIcon={<ArrowBackIcon />}>
+        <div className="mb-8">
+          <Button to="/" startIcon={<ArrowBackIcon />}>
             Back to blog
           </Button>
         </div>
       )}
-      {post.title && <Typography variant="h1">{post.title}</Typography>}
-      <div className={classes.subtitle}>
+      {post.title && (
+        <h1 className="m-0 type-h1 text-foreground">{post.title}</h1>
+      )}
+      <div className="mb-12">
         {post.date && (
-          <Typography paragraph variant="body1">
+          <p className="mt-0 mb-4 type-body1 text-foreground">
             <strong>{post.date}</strong>
-          </Typography>
+          </p>
         )}
         {post.subtitle && (
-          <Typography gutterBottom component="h2" variant="h5">
-            {post.subtitle}
-          </Typography>
+          <h2 className="mt-0 mb-8 type-h5 text-foreground">{post.subtitle}</h2>
         )}
       </div>
       {post.filename && (

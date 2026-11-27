@@ -1,61 +1,38 @@
 import React from "react";
-import { useSelector } from "react-redux";
-import Typography from "@mui/material/Typography";
-import { Box, Link } from "@mui/material";
-import makeStyles from "@mui/styles/makeStyles";
+import settings from "data/settings.json";
 import { Meta } from "../Meta/Meta";
-import { ISettings } from "../../data/interfaces";
+import { TextLink } from "../TextLink/TextLink";
 
-const useStyles = makeStyles(
-  (theme?: any) => ({
-    bold: {
-      color: theme.palette.textColor,
-      fontWeight: theme.typography.fontWeightBold
-    }
-  }),
-  { name: "hamburgerButton" }
-);
+const bold = "font-bold text-foreground";
 
-export const Contact = (): JSX.Element => {
-  const classes = useStyles();
-  const { settings } = useSelector((state: { settings: ISettings }) => state);
-  const { twitter, linkedIn } = settings.socialMedia || {};
+export const Contact = (): React.JSX.Element => {
+  const { linkedIn } = settings.socialMedia || {};
 
   return (
     <React.Fragment>
       <Meta title={"Contact"} />
-      <Typography gutterBottom variant="h1">
-        Say{" "}
-        <Link href="mailto:hi@kevinolsson.com" underline="always">
-          {" "}
-          hej, kamusta!
-        </Link>
-      </Typography>
-      <Box maxWidth={640}>
-        <Typography gutterBottom variant="h5">
+      <h1 className="mt-0 mb-8 type-h1 text-foreground">
+        Say <TextLink href="mailto:hi@kevinolsson.com"> hej, kamusta!</TextLink>
+      </h1>
+      <div className="max-w-[640px]">
+        <h5 className="mt-0 mb-8 type-h5 text-foreground">
           You can get in touch with me at{" "}
-          <Link className={classes.bold} href="mailto:hi@kevinolsson.com">
+          <TextLink className={bold} href="mailto:hi@kevinolsson.com">
             hi@kevinolsson.com
-          </Link>
-          . You can also reach out to me on social media via{" "}
-          <Link className={classes.bold} href={linkedIn}>
+          </TextLink>
+          . You can also reach out to me on{" "}
+          <TextLink className={bold} href={linkedIn}>
             LinkedIn
-          </Link>{" "}
-          or{" "}
-          <Link className={classes.bold} href={twitter}>
-            Twitter
-          </Link>
+          </TextLink>
           .
-        </Typography>
-        <Typography variant="body1" paragraph>
+        </h5>
+        <p className="mt-0 mb-4 type-body1 text-foreground">
           I am currently employed full time at{" "}
-          <Link href="https://www.handelsbanken.se/" underline="always">
-            Svenska Handelsbanken AB
-          </Link>{" "}
-          as a Front-end developer. However, don’t let that stop you from
-          reaching out! I love building things so I am always open for a chat!
-        </Typography>
-      </Box>
+          <TextLink href="https://ui.com/">Ubiquiti</TextLink> as a Design
+          Systems Engineer. However, don’t let that stop you from reaching out!
+          I love building things so I am always open for a chat!
+        </p>
+      </div>
     </React.Fragment>
   );
 };

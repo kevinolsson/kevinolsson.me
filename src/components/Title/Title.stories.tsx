@@ -1,13 +1,13 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { ContextAwareTitle } from "./ContextAwareTitle";
 
 export default {
   title: "Components/Title",
   component: ContextAwareTitle
-} as ComponentMeta<typeof ContextAwareTitle>;
+} as Meta<typeof ContextAwareTitle>;
 
-const Template: ComponentStory<typeof ContextAwareTitle> = args => (
+const Template: StoryFn<typeof ContextAwareTitle> = args => (
   <ContextAwareTitle {...args} />
 );
 

@@ -1,13 +1,13 @@
 import React from "react";
-import { ComponentStory, ComponentMeta } from "@storybook/react";
+import type { Meta, StoryFn } from "@storybook/react-vite";
 import { ErrorMessage } from "./ErrorMessage";
 
 export default {
   title: "Components/ErrorMessage",
   component: ErrorMessage
-} as ComponentMeta<typeof ErrorMessage>;
+} as Meta<typeof ErrorMessage>;
 
-const Template: ComponentStory<typeof ErrorMessage> = args => (
+const Template: StoryFn<typeof ErrorMessage> = args => (
   <ErrorMessage {...args} />
 );
 

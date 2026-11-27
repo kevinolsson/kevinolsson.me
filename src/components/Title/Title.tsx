@@ -1,43 +1,8 @@
 import React from "react";
-import Typography from "@mui/material/Typography";
-import Avatar from "@mui/material/Avatar";
+import { Link } from "react-router";
+import { Avatar } from "../Avatar/Avatar";
 import { TitleWrapper } from "./TitleWrapper";
-import makeStyles from "@mui/styles/makeStyles";
-import { Link } from "react-router-dom";
-
-const useStyles = makeStyles(
-  (theme: any) => ({
-    avatar: {
-      marginTop: 0,
-      width: "64px",
-      height: "64px"
-    },
-    avatarProminent: {
-      marginTop: theme.spacing(2),
-      width: "80px",
-      height: "80px"
-    },
-    title: {
-      ...theme.typography.h2,
-      fontFamily: theme.typography.fontFamily,
-      letterSpacing: theme.spacing(-0.5)
-    },
-    titleProminent: {
-      ...theme.typography.h1,
-      fontFamily: theme.typography.fontFamily,
-      letterSpacing: theme.spacing(-0.5)
-    },
-    subtitle: {
-      display: "block",
-      paddingRight: theme.spacing(12),
-      whiteSpace: "pre-line"
-    },
-    transition: {
-      transition: "0.1s ease-out all"
-    }
-  }),
-  { name: "title" }
-);
+import { cn } from "util/cn";
 
 export interface ITitle {
   prominent?: boolean;
@@ -53,43 +18,32 @@ export const Title = ({
   name,
   introduction,
   url
-}: ITitle): JSX.Element => {
-  const classes = useStyles();
-
-  return (
-    <TitleWrapper url={url}>
-      <Link to="/">
-        <Avatar
-          src={avatar}
-          alt={name}
-          className={[
-            classes.avatar,
-            classes.transition,
-            prominent && classes.avatarProminent
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        />
-      </Link>
-      <div>
-        <Typography
-          className={[
-            classes.title,
-            classes.transition,
-            prominent && classes.titleProminent
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          component={"h1"}
-        >
-          {name}
-        </Typography>
-        {prominent && (
-          <Typography className={classes.subtitle} variant="body1">
-            {introduction}
-          </Typography>
+}: ITitle): React.JSX.Element => (
+  <TitleWrapper url={url}>
+    <Link to="/">
+      <Avatar
+        src={avatar}
+        alt={name}
+        className={cn(
+          "mt-0 size-16 transition-all duration-100 ease-out",
+          prominent && "mt-2 size-20"
         )}
-      </div>
-    </TitleWrapper>
-  );
-};
+      />
+    </Link>
+    <div>
+      <h1
+        className={cn(
+          "m-0 font-sans font-bold tracking-[-2px] text-foreground transition-all duration-100 ease-out [text-rendering:optimizeLegibility]",
+          prominent ? "text-3xl md:text-4xl" : "text-2xl md:text-3xl"
+        )}
+      >
+        {name}
+      </h1>
+      {prominent && (
+        <p className="m-0 block pr-12 type-body1 whitespace-pre-line text-foreground">
+          {introduction}
+        </p>
+      )}
+    </div>
+  </TitleWrapper>
+);

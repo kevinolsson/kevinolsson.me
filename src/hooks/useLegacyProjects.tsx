@@ -1,22 +1,14 @@
-import { useSelector } from "react-redux";
+import projects from "data/legacyProjects.json";
 import { TLegacyContent } from "../data/interfaces";
 
-export const useLegacyProjects = (): TLegacyContent[] => {
-  const { projects } = useSelector(
-    (state: { projects: TLegacyContent[] }) => state
+export const useLegacyProjects = (): TLegacyContent[] =>
+  projects.map(
+    ({ type, value, name, ...everythingElse }) =>
+      ({
+        url: type === "external" ? value : `/projects/${name}`,
+        type,
+        value,
+        name,
+        ...everythingElse
+      }) as any
   );
-
-  const thumbnails: any[] = [];
-  projects.forEach(({ type, value, name, ...everythingElse }, index) => {
-    const url = type === "external" ? value : `/projects/${name}`;
-    return (thumbnails[index] = {
-      url,
-      type,
-      value,
-      name,
-      ...everythingElse
-    } as any);
-  });
-
-  return thumbnails;
-};

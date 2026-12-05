@@ -1,7 +1,6 @@
 import React from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Hero } from "./cityGeometry";
 
 export type Look = Record<string, any>;
 export interface Keyframe {
@@ -23,8 +22,23 @@ const sampleCamera = (keys: Keyframe[], t: number, arc: number): Keyframe => {
   return {
     x: a.x + (b.x - a.x) * u,
     z: a.z + (b.z - a.z) * u,
-    // pull back while traveling, more for longer trips
-    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) * dist * arc
+    // pull back while traveling, more for longer trips (eased in, so a stop stays close a moment)
+    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) ** 2 * dist * arc
+  };
+};
+
+/*
+ * The sun during a flight between two stops: a timelapse day. It turns a full circle (or more)
+ * around the city, dips lower mid-flight so shadows stretch, and warms toward its sunset color.
+ * Parked on a stop it is exactly the dialed-in sun, so every stop looks the same.
+ */
+const sunAt = (t: number, look: Look) => {
+  const u = Math.min(Math.max(t - Math.floor(t), 0), 1);
+  const mid = Math.sin(Math.PI * u);
+  return {
+    az: look.sunAzimuth + 360 * look.sunTurns * smooth(u),
+    el: Math.max(look.sunElevation - look.sunDip * mid, 3),
+    warm: look.sunTurns > 0 ? look.sunsetWarmth * mid : 0
   };
 };
 
@@ -44,6 +58,8 @@ export const CameraRig = ({
   const { camera, size } = useThree();
   const cur = React.useRef<Keyframe | null>(null);
   const sun = React.useRef<THREE.DirectionalLight>(null);
+  const day = React.useMemo(() => new THREE.Color(), []);
+  const dusk = React.useMemo(() => new THREE.Color(), []);
   useFrame((_, dt) => {
     const target = sampleCamera(keys, tRef.current ?? 0, look.flightArc);
     if (!cur.current) cur.current = { ...target };
@@ -74,8 +90,12 @@ export const CameraRig = ({
 
     const light = sun.current;
     if (light) {
-      const saz = THREE.MathUtils.degToRad(look.sunAzimuth);
-      const sel = THREE.MathUtils.degToRad(look.sunElevation);
+      const s = sunAt(tRef.current ?? 0, look);
+      const saz = THREE.MathUtils.degToRad(s.az);
+      const sel = THREE.MathUtils.degToRad(s.el);
+      day.set(look.sunColor);
+      dusk.set(look.sunsetColor);
+      light.color.copy(day).lerp(dusk, s.warm);
       light.position.set(
         x + Math.sin(saz) * Math.cos(sel) * 3000,
         Math.sin(sel) * 3000,
@@ -104,36 +124,4 @@ export const CameraRig = ({
       shadow-normalBias={0.6}
     />
   );
-};
-
-// Moves plain HTML labels to the top of each pin.
-export const LabelProjector = ({
-  heroes,
-  labelRefs,
-  enabled
-}: {
-  heroes: Hero[];
-  labelRefs: React.RefObject<(HTMLDivElement | null)[]>;
-  enabled: boolean;
-}) => {
-  const { camera, size } = useThree();
-  const v = React.useMemo(() => new THREE.Vector3(), []);
-  useFrame(() => {
-    heroes.forEach((h, i) => {
-      const el = labelRefs.current?.[i];
-      if (!el) return;
-      if (!enabled) {
-        el.style.display = "none";
-        return;
-      }
-      v.set(h.center[0], h.height + 82, h.center[1]).project(camera);
-      const x = (v.x * 0.5 + 0.5) * size.width;
-      const y = (-v.y * 0.5 + 0.5) * size.height;
-      const inside =
-        x > -100 && x < size.width + 100 && y > -40 && y < size.height + 40;
-      el.style.display = inside ? "block" : "none";
-      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-    });
-  });
-  return null;
 };

@@ -70,7 +70,9 @@ export const Instances = ({
       castShadow={castShadow}
       receiveShadow={receiveShadow}
     >
+      {/* keyed: three.js reads flatShading only when it builds the material */}
       <meshLambertMaterial
+        key={String(flatShading)}
         color={colors?.length ? "#ffffff" : color}
         flatShading={flatShading}
       />

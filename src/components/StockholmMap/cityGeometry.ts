@@ -5,8 +5,8 @@ import * as THREE from "three";
  * Scene space is meters: x = east, y = up, z = south (so north is -z).
  */
 
-type Ring = number[];
-type PolygonRings = Ring[];
+export type Ring = number[];
+export type PolygonRings = Ring[];
 
 export interface CityBuilding {
   h: number;
@@ -40,6 +40,8 @@ export interface CityData {
   roads: PolygonRings[];
   paths: PolygonRings[];
   lanes?: CityLane[];
+  // footway and pedestrian street centerlines, flat [x, y, x, y, ...] in decimeters
+  walks?: number[][];
 }
 
 export interface Hero extends CityStop {
@@ -63,12 +65,15 @@ export interface CityScene {
   water: THREE.BufferGeometry;
   green: THREE.BufferGeometry;
   paths: THREE.BufferGeometry;
+  // every road surface from the data, including plazas, piers and alleys: drawn as paving
   roads: THREE.BufferGeometry;
+  // the asphalt: a ribbon w wide along each lane centerline, on top of the paving
+  asphalt: THREE.BufferGeometry;
   heroes: Hero[];
   bounds: { cx: number; cz: number; w: number; d: number };
 }
 
-type Vec3 = [number, number, number];
+export type Vec3 = [number, number, number];
 
 // Palette slots: walls use 0..WALL_SLOTS-1, roofs use the next ROOF_SLOTS.
 export const WALL_SLOTS = 8;
@@ -82,7 +87,7 @@ export const hash = (i: number, salt: number) => {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 };
 
-const ringToVec2 = (flat: Ring): THREE.Vector2[] => {
+export const ringToVec2 = (flat: Ring): THREE.Vector2[] => {
   const pts: THREE.Vector2[] = [];
   for (let i = 0; i < flat.length; i += 2) {
     pts.push(new THREE.Vector2(flat[i] / 10, flat[i + 1] / 10));
@@ -90,7 +95,7 @@ const ringToVec2 = (flat: Ring): THREE.Vector2[] => {
   return pts;
 };
 
-const signedArea = (pts: THREE.Vector2[]): number => {
+export const signedArea = (pts: THREE.Vector2[]): number => {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
@@ -101,7 +106,7 @@ const signedArea = (pts: THREE.Vector2[]): number => {
 };
 
 // Outer ring counter-clockwise, holes clockwise.
-const normalizePolygon = (rings: PolygonRings) => {
+export const normalizePolygon = (rings: PolygonRings) => {
   const outer = ringToVec2(rings[0]);
   if (signedArea(outer) < 0) outer.reverse();
   const holes = rings
@@ -114,7 +119,7 @@ const normalizePolygon = (rings: PolygonRings) => {
   return { outer, holes };
 };
 
-const pointInRing = (x: number, y: number, ring: THREE.Vector2[]) => {
+export const pointInRing = (x: number, y: number, ring: THREE.Vector2[]) => {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i];
@@ -128,14 +133,14 @@ const pointInRing = (x: number, y: number, ring: THREE.Vector2[]) => {
   return inside;
 };
 
-const pointInPolygon = (
+export const pointInPolygon = (
   x: number,
   y: number,
   outer: THREE.Vector2[],
   holes: THREE.Vector2[][]
 ) => pointInRing(x, y, outer) && !holes.some(h => pointInRing(x, y, h));
 
-class Builder {
+export class Builder {
   pos: number[] = [];
   nrm: number[] = [];
   pal: number[] = [];
@@ -173,7 +178,7 @@ class Builder {
   }
 }
 
-const addFlatShape = (
+export const addFlatShape = (
   builder: Builder,
   outer: THREE.Vector2[],
   holes: THREE.Vector2[][],
@@ -195,13 +200,13 @@ const addFlatShape = (
   }
 };
 
-const addFlat = (builder: Builder, rings: PolygonRings, y: number) => {
+export const addFlat = (builder: Builder, rings: PolygonRings, y: number) => {
   const { outer, holes } = normalizePolygon(rings);
   addFlatShape(builder, outer, holes, y);
 };
 
 // Vertical faces along a ring. CCW outer rings face out; flip=true faces them in.
-const addWalls = (
+export const addWalls = (
   builder: Builder,
   ring: THREE.Vector2[],
   bot: number,
@@ -226,7 +231,7 @@ const addWalls = (
   }
 };
 
-const addBuilding = (builder: Builder, b: CityBuilding, i: number) => {
+export const addBuilding = (builder: Builder, b: CityBuilding, i: number) => {
   const { outer, holes } = normalizePolygon(b.r);
   if (outer.length < 3) return;
   const roof = Math.max(b.mh + 0.5, b.h);
@@ -324,16 +329,76 @@ const roofProps = (city: CityData) => {
   };
 };
 
-// White dashes along road centerlines.
+/*
+ * Asphalt ribbons, w wide, along each lane centerline, with mitred corners (capped so sharp
+ * turns don't spike). The road polygons in the data also hold plazas, piers and alleys, which
+ * then show as paving around the ribbons instead of as asphalt.
+ */
+const asphaltRibbons = (lanes: CityLane[], y: number) => {
+  const pos: number[] = [];
+  lanes.forEach(l => {
+    const pts = ringToVec2(l.p);
+    const n = pts.length;
+    if (n < 2) return;
+    const half = l.w / 2;
+    const left: THREE.Vector2[] = [];
+    const right: THREE.Vector2[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(i - 1, 0)];
+      const b = pts[Math.min(i + 1, n - 1)];
+      const p = pts[i];
+      // direction in and out of this point
+      const d0 = new THREE.Vector2().subVectors(p, i > 0 ? a : p);
+      const d1 = new THREE.Vector2().subVectors(i < n - 1 ? b : p, p);
+      if (d0.lengthSq() < 1e-6) d0.copy(d1);
+      if (d1.lengthSq() < 1e-6) d1.copy(d0);
+      d0.normalize();
+      d1.normalize();
+      const t = d0.clone().add(d1);
+      if (t.lengthSq() < 1e-6) t.copy(d1);
+      t.normalize();
+      // miter normal, stretched so the ribbon keeps its width through the turn
+      const nx = -t.y;
+      const ny = t.x;
+      const cos = Math.max(nx * -d1.y + ny * d1.x, 0.35);
+      const m = half / cos;
+      left.push(new THREE.Vector2(p.x + nx * m, p.y + ny * m));
+      right.push(new THREE.Vector2(p.x - nx * m, p.y - ny * m));
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const l0 = left[i];
+      const l1 = left[i + 1];
+      const r0 = right[i];
+      const r1 = right[i + 1];
+      // two triangles, counter-clockwise seen from above (scene z = -map y)
+      pos.push(r0.x, y, -r0.y, r1.x, y, -r1.y, l1.x, y, -l1.y);
+      pos.push(r0.x, y, -r0.y, l1.x, y, -l1.y, l0.x, y, -l0.y);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  const nrm = new Float32Array(pos.length);
+  for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
+  g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+  g.computeBoundingSphere();
+  return g;
+};
+
+// White dashes along road centerlines, stopping short of each line end (mostly junctions).
 const laneMarkings = (lanes: CityLane[]) => {
   const g = new Builder();
   const dash = 3.5;
   const gap = 5.5;
   const half = 0.16;
   const y = 1.15;
+  const endGap = 7;
   lanes.forEach(l => {
     if (l.w < 7) return;
     const pts = ringToVec2(l.p);
+    let total = 0;
+    for (let i = 0; i < pts.length - 1; i++)
+      total += pts[i].distanceTo(pts[i + 1]);
+    let along = 0;
     let carry = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
@@ -347,6 +412,10 @@ const laneMarkings = (lanes: CityLane[]) => {
       let d = carry;
       while (d < len) {
         const e = Math.min(d + dash, len);
+        if (along + d < endGap || along + e > total - endGap) {
+          d += dash + gap;
+          continue;
+        }
         const p0x = a.x + ux * d;
         const p0y = a.y + uy * d;
         const p1x = a.x + ux * e;
@@ -360,6 +429,7 @@ const laneMarkings = (lanes: CityLane[]) => {
         d += dash + gap;
       }
       carry = d - len;
+      along += len;
     }
   });
   return g.geometry();
@@ -461,7 +531,8 @@ export const buildCity = (city: CityData): CityScene => {
     water: layer(city.water, 0.3),
     green: layer(city.green, 0.6),
     paths: layer(city.paths, 0.8),
-    roads: layer(city.roads, 1.0),
+    roads: layer(city.roads, 0.95),
+    asphalt: asphaltRibbons(city.lanes ?? [], 1.0),
     heroes,
     bounds: {
       cx: (x0 + x1) / 2,

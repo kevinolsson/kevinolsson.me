@@ -46,6 +46,7 @@ CLIP = box(x0, y0, x1, y1)
 
 buildings, water, green, roads, paths = [], [], [], [], []
 lanes = []  # road centerlines, for lane markings and traffic
+walks = []  # footway and pedestrian street centerlines, for people
 ROAD_W = {"motorway": 16, "trunk": 14, "primary": 12, "secondary": 10, "tertiary": 9, "minor": 7, "service": 4}
 PATH_W = {"pedestrian": 4, "footway": 2.2, "cycleway": 2.2}
 
@@ -96,7 +97,9 @@ for f in sorted(glob.glob(TILES)):
                     if cls != "service" and p.get("brunnel") != "tunnel":
                         lanes.append((cls, line))
                 elif cls == "path" and p.get("subclass") in PATH_W:
-                    paths.append(proj(geom, ext).buffer(PATH_W[p.get("subclass")] / 2, cap_style=2, join_style=2))
+                    line = proj(geom, ext)
+                    paths.append(line.buffer(PATH_W[p.get("subclass")] / 2, cap_style=2, join_style=2))
+                    walks.append(line)
             elif lname == "transportation" and "Polygon" in gtype:
                 roads.append(proj(geom, ext))
 
@@ -181,6 +184,17 @@ for s in STOPS:
 for b in bout:
     del b["_poly"]
 
+walk_out = []
+walk_parts = [q for w in walks for q in getattr(w, "geoms", [w]) if isinstance(q, LineString) and q.length > 0.5]
+merged_w = linemerge(unary_union(walk_parts)).intersection(CLIP).simplify(1.0)
+for ln in getattr(merged_w, "geoms", [merged_w]):
+    if isinstance(ln, LineString) and ln.length > 20:
+        flat = []
+        for x, y in ln.coords:
+            flat += [round(x * 10), round(y * 10)]
+        walk_out.append(flat)
+print("walks", len(walk_out), file=sys.stderr)
+
 city = {
     "unit": "dm",
     "center": {"lat": LAT0, "lon": LON0},
@@ -192,6 +206,7 @@ city = {
     "roads": [enc_poly(p) for p in road_p],
     "paths": [enc_poly(p) for p in path_p],
     "lanes": lane_out,
+    "walks": walk_out,
 }
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w") as fh:

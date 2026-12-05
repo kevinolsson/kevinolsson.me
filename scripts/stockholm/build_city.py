@@ -45,6 +45,7 @@ x1, y1 = ll_to_m(E, N)
 CLIP = box(x0, y0, x1, y1)
 
 buildings, water, green, roads, paths = [], [], [], [], []
+lanes = []  # road centerlines, for lane markings and traffic
 ROAD_W = {"motorway": 16, "trunk": 14, "primary": 12, "secondary": 10, "tertiary": 9, "minor": 7, "service": 4}
 PATH_W = {"pedestrian": 4, "footway": 2.2, "cycleway": 2.2}
 
@@ -90,7 +91,10 @@ for f in sorted(glob.glob(TILES)):
                 if p.get("brunnel") == "tunnel":
                     continue
                 if cls in ROAD_W:
-                    roads.append(proj(geom, ext).buffer(ROAD_W[cls] / 2, cap_style=2, join_style=2))
+                    line = proj(geom, ext)
+                    roads.append(line.buffer(ROAD_W[cls] / 2, cap_style=2, join_style=2))
+                    if cls != "service" and p.get("brunnel") != "tunnel":
+                        lanes.append((cls, line))
                 elif cls == "path" and p.get("subclass") in PATH_W:
                     paths.append(proj(geom, ext).buffer(PATH_W[p.get("subclass")] / 2, cap_style=2, join_style=2))
             elif lname == "transportation" and "Polygon" in gtype:
@@ -127,7 +131,29 @@ for poly, h, mh in buildings:
     g = poly.intersection(CLIP).simplify(0.4)
     for pp in getattr(g, "geoms", [g]):
         if isinstance(pp, Polygon) and pp.area > 4:
-            bout.append({"h": round(h, 1), "mh": round(mh, 1), "r": enc_poly(pp), "_poly": pp})
+            b = {"h": round(h, 1), "mh": round(mh, 1), "r": enc_poly(pp), "_poly": pp}
+            # inset outline for the roof parapet, only on roofs big enough to read
+            if pp.area > 60:
+                inset = pp.buffer(-0.8, join_style=2).simplify(0.4)
+                parts = [q for q in getattr(inset, "geoms", [inset]) if isinstance(q, Polygon) and q.area > 20]
+                if parts:
+                    b["ri"] = [enc_poly(q) for q in parts]
+            bout.append(b)
+
+# merge centerlines per class so markings run continuously
+from shapely.ops import linemerge
+lane_out = []
+for cls in ("motorway", "trunk", "primary", "secondary", "tertiary", "minor"):
+    ls = [l for c, l in lanes if c == cls]
+    if not ls:
+        continue
+    merged = linemerge(unary_union(ls)).intersection(CLIP).simplify(1.0)
+    for ln in getattr(merged, "geoms", [merged]):
+        if isinstance(ln, LineString) and ln.length > 15:
+            flat = []
+            for x, y in ln.coords:
+                flat += [round(x * 10), round(y * 10)]
+            lane_out.append({"c": cls, "w": ROAD_W[cls], "p": flat})
 
 # find the building under each stop
 stops_out = []
@@ -165,9 +191,11 @@ city = {
     "green": [enc_poly(p) for p in green_p],
     "roads": [enc_poly(p) for p in road_p],
     "paths": [enc_poly(p) for p in path_p],
+    "lanes": lane_out,
 }
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w") as fh:
     json.dump(city, fh, separators=(",", ":"))
+print("lanes", len(lane_out), file=sys.stderr)
 print("buildings", len(bout), "water", len(water_p), "green", len(green_p), "roads", len(road_p), "paths", len(path_p), file=sys.stderr)
 print("size MB", round(os.path.getsize(OUT) / 1e6, 2), file=sys.stderr)

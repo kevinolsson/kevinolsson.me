@@ -1,260 +1,79 @@
 import React from "react";
 import * as THREE from "three";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas } from "@react-three/fiber";
+import { EffectComposer, N8AO } from "@react-three/postprocessing";
 import { useControls, folder, Leva } from "leva";
 import {
   buildCity,
   CityScene,
   Hero,
-  Trees,
   WALL_SLOTS,
   ROOF_SLOTS
 } from "./cityGeometry";
+import { useBuildingMaterial, WindowLook } from "./buildingMaterial";
+import { Instances } from "./Instances";
+import { CameraRig, LabelProjector, Look, Keyframe } from "./CameraRig";
 import { CHAPTERS } from "./chapters";
 import "./StockholmMap.css";
 
-type Look = Record<string, any>;
-interface Keyframe {
-  x: number;
-  z: number;
-  h: number;
-}
-
-const smooth = (u: number) => u * u * (3 - 2 * u);
-
-// Camera position along the timeline: overview first, then each stop in career order.
-const sampleCamera = (keys: Keyframe[], t: number, arc: number): Keyframe => {
-  if (!keys.length) return { x: 0, z: 0, h: 1000 };
-  const i = Math.min(Math.floor(t), keys.length - 2);
-  const u = smooth(Math.min(Math.max(t - i, 0), 1));
-  const a = keys[i];
-  const b = keys[i + 1] ?? keys[i];
-  const dist = Math.hypot(b.x - a.x, b.z - a.z);
-  return {
-    x: a.x + (b.x - a.x) * u,
-    z: a.z + (b.z - a.z) * u,
-    // pull back while traveling, more for longer trips
-    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) * dist * arc
-  };
-};
-
-const CameraRig = ({
-  keys,
-  tRef,
-  look
-}: {
-  keys: Keyframe[];
-  tRef: React.RefObject<number>;
-  look: Look;
-}) => {
-  const { camera, size } = useThree();
-  const cur = React.useRef<Keyframe | null>(null);
-  const sun = React.useRef<THREE.DirectionalLight>(null);
-  useFrame((_, dt) => {
-    const target = sampleCamera(keys, tRef.current ?? 0, look.flightArc);
-    if (!cur.current) cur.current = { ...target };
-    // gentle follow so scrubbing never feels jumpy
-    const k = 1 - Math.exp(-dt * 10);
-    cur.current.x += (target.x - cur.current.x) * k;
-    cur.current.z += (target.z - cur.current.z) * k;
-    cur.current.h += (target.h - cur.current.h) * k;
-    const { x, z, h } = cur.current;
-    const az = THREE.MathUtils.degToRad(look.azimuth);
-    const el = THREE.MathUtils.degToRad(look.elevation);
-    const cam = camera as THREE.OrthographicCamera;
-    cam.position.set(
-      x + Math.sin(az) * Math.cos(el) * 4000,
-      Math.sin(el) * 4000,
-      z + Math.cos(az) * Math.cos(el) * 4000
-    );
-    cam.lookAt(x, 0, z);
-    const aspect = size.width / size.height;
-    cam.top = h / 2;
-    cam.bottom = -h / 2;
-    cam.left = (-h * aspect) / 2;
-    cam.right = (h * aspect) / 2;
-    cam.near = 10;
-    cam.far = 12000;
-    cam.zoom = 1;
-    cam.updateProjectionMatrix();
-
-    // The sun follows the view so shadows stay sharp at every zoom.
-    const light = sun.current;
-    if (light) {
-      const saz = THREE.MathUtils.degToRad(look.sunAzimuth);
-      const sel = THREE.MathUtils.degToRad(look.sunElevation);
-      light.position.set(
-        x + Math.sin(saz) * Math.cos(sel) * 3000,
-        Math.sin(sel) * 3000,
-        z + Math.cos(saz) * Math.cos(sel) * 3000
-      );
-      light.target.position.set(x, 0, z);
-      light.target.updateMatrixWorld();
-      const reach = h * Math.max(aspect, 1) * 0.85 + 150;
-      const sc = light.shadow.camera;
-      sc.left = -reach;
-      sc.right = reach;
-      sc.top = reach;
-      sc.bottom = -reach;
-      sc.near = 10;
-      sc.far = 7000;
-      sc.updateProjectionMatrix();
-      light.castShadow = look.shadows;
-    }
-  });
-  return (
-    <directionalLight
-      ref={sun}
-      intensity={look.sun}
-      shadow-mapSize={[4096, 4096]}
-      shadow-bias={-0.0004}
-      shadow-normalBias={0.6}
-    />
-  );
-};
-
-// Moves plain HTML labels to the top of each pin.
-const LabelProjector = ({
-  heroes,
-  labelRefs,
-  enabled
-}: {
-  heroes: Hero[];
-  labelRefs: React.RefObject<(HTMLDivElement | null)[]>;
-  enabled: boolean;
-}) => {
-  const { camera, size } = useThree();
-  const v = React.useMemo(() => new THREE.Vector3(), []);
-  useFrame(() => {
-    heroes.forEach((h, i) => {
-      const el = labelRefs.current?.[i];
-      if (!el) return;
-      if (!enabled) {
-        el.style.display = "none";
-        return;
-      }
-      v.set(h.center[0], h.height + 82, h.center[1]).project(camera);
-      const x = (v.x * 0.5 + 0.5) * size.width;
-      const y = (-v.y * 0.5 + 0.5) * size.height;
-      const inside =
-        x > -100 && x < size.width + 100 && y > -40 && y < size.height + 40;
-      el.style.display = inside ? "block" : "none";
-      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-    });
-  });
-  return null;
-};
-
-const PALETTE_SIZE = WALL_SLOTS + ROOF_SLOTS;
 const paletteOf = (look: Look): string[] => [
   ...Array.from({ length: WALL_SLOTS }, (_, i) => look[`wall${i + 1}`]),
   ...Array.from({ length: ROOF_SLOTS }, (_, i) => look[`roof${i + 1}`])
 ];
 
-// Lambert material that colors each face from a live palette, picked by the "pal" attribute.
-const usePaletteMaterial = (palette: string[]) => {
-  const mat = React.useMemo(() => {
-    const uPalette = {
-      value: Array.from({ length: PALETTE_SIZE }, () => new THREE.Color())
-    };
-    const m = new THREE.MeshLambertMaterial({ color: "#ffffff" });
-    m.onBeforeCompile = shader => {
-      shader.uniforms.uPalette = uPalette;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-attribute float pal;
-uniform vec3 uPalette[${PALETTE_SIZE}];
-varying vec3 vPal;`
-        )
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-vPal = uPalette[int(pal + 0.5)];`
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vPal;")
-        .replace(
-          "vec4 diffuseColor = vec4( diffuse, opacity );",
-          "vec4 diffuseColor = vec4( diffuse * vPal, opacity );"
-        );
-    };
-    m.userData.uPalette = uPalette;
-    return m;
-  }, []);
-  const key = palette.join();
-  React.useEffect(() => {
-    palette.forEach((c, i) => mat.userData.uPalette.value[i].set(c));
-  }, [key, mat]);
-  return mat;
-};
+const windowLook = (look: Look): WindowLook => ({
+  windows: look.windows,
+  glass: look.glass,
+  floorHeight: look.floorHeight,
+  bayWidth: look.bayWidth
+});
 
+// Unit-sized shapes sitting on y = 0, scaled per instance.
+const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const treeTrunk = new THREE.CylinderGeometry(0.35, 0.45, 3.2, 5).translate(
   0,
   1.6,
   0
 );
-const treeCanopy = new THREE.IcosahedronGeometry(3.2, 0).translate(0, 5.6, 0);
+const treeCanopy = new THREE.IcosahedronGeometry(3.4, 1).translate(0, 5.8, 0);
 
-const Forest = ({ trees, look }: { trees: Trees; look: Look }) => {
-  const trunks = React.useRef<THREE.InstancedMesh>(null);
-  const canopies = React.useRef<THREE.InstancedMesh>(null);
-  const count = Math.floor(trees.count * look.treeAmount);
-  React.useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < count; i++) {
-      const sc = trees.data[i * 3 + 2] * look.treeSize;
-      q.setFromAxisAngle(up, i * 2.399);
-      m.compose(
-        new THREE.Vector3(trees.data[i * 3], 0, trees.data[i * 3 + 1]),
-        q,
-        new THREE.Vector3(sc, sc, sc)
-      );
-      trunks.current?.setMatrixAt(i, m);
-      canopies.current?.setMatrixAt(i, m);
-    }
-    if (trunks.current) trunks.current.instanceMatrix.needsUpdate = true;
-    if (canopies.current) canopies.current.instanceMatrix.needsUpdate = true;
-  }, [trees, count, look.treeSize]);
-  React.useLayoutEffect(() => {
-    const cols = [look.tree1, look.tree2, look.tree3].map(
-      c => new THREE.Color(c)
-    );
-    for (let i = 0; i < count; i++) {
-      canopies.current?.setColorAt(i, cols[i % 3]);
-    }
-    if (canopies.current?.instanceColor)
-      canopies.current.instanceColor.needsUpdate = true;
-  }, [count, look.tree1, look.tree2, look.tree3]);
-  if (!count) return null;
+const HeroBuilding = ({
+  hero,
+  palette,
+  look
+}: {
+  hero: Hero;
+  palette: string[];
+  look: Look;
+}) => {
+  const mat = useBuildingMaterial(
+    palette,
+    windowLook(look),
+    look.glaze ? hero.color : undefined
+  );
   return (
     <group>
-      <instancedMesh
-        key={`t${count}`}
-        ref={trunks}
-        args={[treeTrunk, undefined, count]}
-        castShadow
-      >
-        <meshLambertMaterial color={look.trunk} />
-      </instancedMesh>
-      <instancedMesh
-        key={`c${count}`}
-        ref={canopies}
-        args={[treeCanopy, undefined, count]}
-        castShadow
-      >
-        <meshLambertMaterial color="#ffffff" flatShading />
-      </instancedMesh>
+      <mesh geometry={hero.geometry} material={mat} castShadow receiveShadow />
+      {look.pins && (
+        <group position={[hero.center[0], hero.height + 4, hero.center[1]]}>
+          <mesh position={[0, 30, 0]}>
+            <cylinderGeometry args={[0.8, 0.8, 60, 6]} />
+            <meshBasicMaterial color={hero.color} />
+          </mesh>
+          <mesh position={[0, 64, 0]}>
+            <octahedronGeometry args={[7, 0]} />
+            <meshBasicMaterial color={hero.color} />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 };
 
 const City = ({ city, look }: { city: CityScene; look: Look }) => {
   const b = city.bounds;
-  const paletteMat = usePaletteMaterial(paletteOf(look));
+  const palette = paletteOf(look);
+  const buildingMat = useBuildingMaterial(palette, windowLook(look));
   return (
     <group>
       <hemisphereLight args={[look.skyLight, look.groundLight, look.ambient]} />
@@ -274,40 +93,50 @@ const City = ({ city, look }: { city: CityScene; look: Look }) => {
       <mesh geometry={city.roads} receiveShadow>
         <meshLambertMaterial color={look.roads} />
       </mesh>
+      {look.markings && (
+        <mesh geometry={city.markings} receiveShadow>
+          <meshLambertMaterial color={look.marking} />
+        </mesh>
+      )}
       <mesh
         geometry={city.buildings}
-        material={paletteMat}
+        material={buildingMat}
         castShadow
         receiveShadow
       />
-      <Forest trees={city.trees} look={look} />
+      {look.roofDetails && (
+        <React.Fragment>
+          <Instances
+            geometry={unitBox}
+            placements={city.roofUnits}
+            color={look.roofUnit}
+            receiveShadow
+          />
+          <Instances
+            geometry={unitBox}
+            placements={city.solar}
+            color={look.solar}
+            receiveShadow
+          />
+        </React.Fragment>
+      )}
+      <Instances
+        geometry={treeTrunk}
+        placements={city.trees}
+        color={look.trunk}
+        scale={look.treeSize}
+        amount={look.treeAmount}
+      />
+      <Instances
+        geometry={treeCanopy}
+        placements={city.trees}
+        colors={[look.tree1, look.tree2, look.tree3]}
+        scale={look.treeSize}
+        amount={look.treeAmount}
+        flatShading={look.flatTrees}
+      />
       {city.heroes.map(h => (
-        <group key={h.id}>
-          {look.glaze ? (
-            <mesh geometry={h.geometry} castShadow receiveShadow>
-              <meshLambertMaterial color={h.color} />
-            </mesh>
-          ) : (
-            <mesh
-              geometry={h.geometry}
-              material={paletteMat}
-              castShadow
-              receiveShadow
-            />
-          )}
-          {look.pins && (
-            <group position={[h.center[0], h.height + 4, h.center[1]]}>
-              <mesh position={[0, 30, 0]}>
-                <cylinderGeometry args={[0.8, 0.8, 60, 6]} />
-                <meshBasicMaterial color={h.color} />
-              </mesh>
-              <mesh position={[0, 64, 0]}>
-                <octahedronGeometry args={[7, 0]} />
-                <meshBasicMaterial color={h.color} />
-              </mesh>
-            </group>
-          )}
-        </group>
+        <HeroBuilding key={h.id} hero={h} palette={palette} look={look} />
       ))}
     </group>
   );
@@ -334,15 +163,9 @@ export const StockholmMap = (): React.JSX.Element => {
   const look: Look = useControls({
     Camera: folder({
       azimuth: { value: 20, min: -180, max: 180, step: 1, label: "turn (°)" },
-      elevation: {
-        value: 35.26,
-        min: 15,
-        max: 75,
-        step: 0.01,
-        label: "tilt (°)"
-      },
+      elevation: { value: 40, min: 15, max: 75, step: 0.5, label: "tilt (°)" },
       overviewHeight: {
-        value: 3300,
+        value: 3000,
         min: 800,
         max: 9000,
         step: 50,
@@ -363,7 +186,7 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "overview z"
       },
       stopHeight: {
-        value: 420,
+        value: 300,
         min: 120,
         max: 2000,
         step: 10,
@@ -378,39 +201,69 @@ export const StockholmMap = (): React.JSX.Element => {
       }
     }),
     Ground: folder({
-      background: "#EDE6D8",
-      land: "#EFE8DA",
-      water: "#86BFE3",
-      green: "#C9DFA4",
-      roads: "#FBF8F2",
-      paths: "#F4EEE2"
+      background: "#E9E7E2",
+      land: "#E6E3DD",
+      water: "#5FB4E8",
+      green: "#7CC24A",
+      roads: "#8E9297",
+      marking: "#FFFFFF",
+      markings: { value: true, label: "lane markings" },
+      paths: "#F1EEE8"
     }),
     Buildings: folder({
-      wall1: "#F3DCA8",
-      wall2: "#EEB894",
-      wall3: "#DE9374",
-      wall4: "#F6EBDA",
-      wall5: "#EDC6BE",
-      wall6: "#CFDCC6",
-      wall7: "#C3D7E4",
-      wall8: "#F1CF78",
-      roof1: "#FAF7F1",
-      roof2: "#BFC7CD",
-      roof3: "#93BBA9",
-      roof4: "#CC8A72"
+      wall1: "#F5F4F0",
+      wall2: "#ECEAE5",
+      wall3: "#E2E0DB",
+      wall4: "#F3EEE4",
+      wall5: "#DCDFE2",
+      wall6: "#EFE7D8",
+      wall7: "#E9E9E9",
+      wall8: "#D8D3C9",
+      roof1: "#F7F6F3",
+      roof2: "#D5D8DB",
+      roof3: "#C8CCD0",
+      roof4: "#E4DED2",
+      windows: true,
+      glass: "#8FC3E6",
+      floorHeight: {
+        value: 3.4,
+        min: 2.5,
+        max: 5,
+        step: 0.1,
+        label: "floor (m)"
+      },
+      bayWidth: {
+        value: 2.8,
+        min: 1.5,
+        max: 6,
+        step: 0.1,
+        label: "window (m)"
+      },
+      roofDetails: { value: true, label: "roof details" },
+      roofUnit: "#D9DCDF",
+      solar: "#2E5D9A"
     }),
     Trees: folder({
       treeAmount: { value: 1, min: 0, max: 1, step: 0.05, label: "amount" },
-      treeSize: { value: 1, min: 0.5, max: 2, step: 0.05, label: "size" },
-      tree1: "#7DB466",
-      tree2: "#5E9F5B",
-      tree3: "#A2C977",
-      trunk: "#8C6B4F"
+      treeSize: { value: 1.1, min: 0.5, max: 2, step: 0.05, label: "size" },
+      flatTrees: { value: true, label: "faceted" },
+      tree1: "#3F9A3C",
+      tree2: "#2F8037",
+      tree3: "#5DB244",
+      trunk: "#7A5A43"
     }),
     Light: folder({
       shadows: true,
-      sun: { value: 2.6, min: 0, max: 5, step: 0.05 },
-      ambient: { value: 1.0, min: 0, max: 4, step: 0.05 },
+      ao: { value: true, label: "soft contact shading" },
+      aoStrength: {
+        value: 2.5,
+        min: 0,
+        max: 6,
+        step: 0.1,
+        label: "shading strength"
+      },
+      sun: { value: 2.4, min: 0, max: 5, step: 0.05 },
+      ambient: { value: 1.15, min: 0, max: 4, step: 0.05 },
       sunAzimuth: {
         value: 330,
         min: 0,
@@ -419,19 +272,19 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "sun turn (°)"
       },
       sunElevation: {
-        value: 42,
+        value: 48,
         min: 5,
         max: 89,
         step: 1,
         label: "sun height (°)"
       },
       skyLight: "#ffffff",
-      groundLight: "#b8ad9a"
+      groundLight: "#b5b8ad"
     }),
     Markers: folder({
       pins: true,
       labels: true,
-      glaze: { value: false, label: "brand color preview" }
+      glaze: { value: true, label: "brand color" }
     })
   });
 
@@ -525,6 +378,17 @@ export const StockholmMap = (): React.JSX.Element => {
               labelRefs={labelRefs}
               enabled={look.pins && look.labels}
             />
+            {look.ao && (
+              <EffectComposer multisampling={4} enableNormalPass={false}>
+                <N8AO
+                  aoRadius={6}
+                  distanceFalloff={1.5}
+                  intensity={look.aoStrength}
+                  quality="medium"
+                  halfRes
+                />
+              </EffectComposer>
+            )}
           </Canvas>
         )}
         {city && (

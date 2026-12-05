@@ -12,6 +12,7 @@ export interface CityBuilding {
   h: number;
   mh: number;
   r: PolygonRings;
+  ri?: PolygonRings[]; // inset outline(s) for the roof parapet
 }
 
 export interface CityStop {
@@ -24,6 +25,12 @@ export interface CityStop {
   building: number;
 }
 
+export interface CityLane {
+  c: string;
+  w: number;
+  p: number[];
+}
+
 export interface CityData {
   bounds: [number, number, number, number];
   stops: CityStop[];
@@ -32,6 +39,7 @@ export interface CityData {
   green: PolygonRings[];
   roads: PolygonRings[];
   paths: PolygonRings[];
+  lanes?: CityLane[];
 }
 
 export interface Hero extends CityStop {
@@ -40,15 +48,18 @@ export interface Hero extends CityStop {
   height: number;
 }
 
-export interface Trees {
-  // x, z, scale for each tree
+// Per-instance placements, 7 floats each: x, y (base height), z, sizeX, sizeY, sizeZ, rotation.
+export interface Placements {
   data: Float32Array;
   count: number;
 }
 
 export interface CityScene {
   buildings: THREE.BufferGeometry;
-  trees: Trees;
+  trees: Placements;
+  roofUnits: Placements;
+  solar: Placements;
+  markings: THREE.BufferGeometry;
   water: THREE.BufferGeometry;
   green: THREE.BufferGeometry;
   paths: THREE.BufferGeometry;
@@ -58,6 +69,18 @@ export interface CityScene {
 }
 
 type Vec3 = [number, number, number];
+
+// Palette slots: walls use 0..WALL_SLOTS-1, roofs use the next ROOF_SLOTS.
+export const WALL_SLOTS = 8;
+export const ROOF_SLOTS = 4;
+export const PARAPET = 0.9;
+
+// Cheap stable hash so every building keeps its look between reloads.
+export const hash = (i: number, salt: number) => {
+  let x = (Math.imul(i + 1, 374761393) + Math.imul(salt, 668265263)) | 0;
+  x = Math.imul(x ^ (x >>> 13), 1274126177);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+};
 
 const ringToVec2 = (flat: Ring): THREE.Vector2[] => {
   const pts: THREE.Vector2[] = [];
@@ -91,22 +114,35 @@ const normalizePolygon = (rings: PolygonRings) => {
   return { outer, holes };
 };
 
-// Palette slots: walls use 0..WALL_SLOTS-1, roofs use WALL_SLOTS..WALL_SLOTS+ROOF_SLOTS-1.
-export const WALL_SLOTS = 8;
-export const ROOF_SLOTS = 4;
-
-// Cheap stable hash so every building keeps its color between reloads.
-const hash = (i: number, salt: number) => {
-  let x = (Math.imul(i + 1, 374761393) + Math.imul(salt, 668265263)) | 0;
-  x = Math.imul(x ^ (x >>> 13), 1274126177);
-  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+const pointInRing = (x: number, y: number, ring: THREE.Vector2[]) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i];
+    const b = ring[j];
+    if (
+      a.y > y !== b.y > y &&
+      x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x
+    )
+      inside = !inside;
+  }
+  return inside;
 };
+
+const pointInPolygon = (
+  x: number,
+  y: number,
+  outer: THREE.Vector2[],
+  holes: THREE.Vector2[][]
+) => pointInRing(x, y, outer) && !holes.some(h => pointInRing(x, y, h));
 
 class Builder {
   pos: number[] = [];
   nrm: number[] = [];
   pal: number[] = [];
+  top: number[] = [];
   slot = 0;
+  // height of the roof for wall faces (windows stop below it); 0 means no windows
+  roofTop = 0;
 
   // Adds a triangle, flipped if needed so its face points along n.
   tri(a: Vec3, b: Vec3, c: Vec3, n: Vec3) {
@@ -123,6 +159,7 @@ class Builder {
     this.pos.push(...a, ...b, ...c);
     this.nrm.push(...n, ...n, ...n);
     this.pal.push(this.slot, this.slot, this.slot);
+    this.top.push(this.roofTop, this.roofTop, this.roofTop);
   }
 
   geometry() {
@@ -130,13 +167,18 @@ class Builder {
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nrm, 3));
     g.setAttribute("pal", new THREE.Float32BufferAttribute(this.pal, 1));
+    g.setAttribute("top", new THREE.Float32BufferAttribute(this.top, 1));
     g.computeBoundingSphere();
     return g;
   }
 }
 
-const addFlat = (builder: Builder, rings: PolygonRings, y: number) => {
-  const { outer, holes } = normalizePolygon(rings);
+const addFlatShape = (
+  builder: Builder,
+  outer: THREE.Vector2[],
+  holes: THREE.Vector2[][],
+  y: number
+) => {
   if (outer.length < 3) return;
   let tris: number[][];
   try {
@@ -153,34 +195,237 @@ const addFlat = (builder: Builder, rings: PolygonRings, y: number) => {
   }
 };
 
+const addFlat = (builder: Builder, rings: PolygonRings, y: number) => {
+  const { outer, holes } = normalizePolygon(rings);
+  addFlatShape(builder, outer, holes, y);
+};
+
+// Vertical faces along a ring. CCW outer rings face out; flip=true faces them in.
+const addWalls = (
+  builder: Builder,
+  ring: THREE.Vector2[],
+  bot: number,
+  top: number,
+  flip = false
+) => {
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i];
+    const q = ring[(i + 1) % ring.length];
+    const dx = q.x - p.x;
+    const dy = q.y - p.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.05) continue;
+    const s = flip ? -1 : 1;
+    const n: Vec3 = [(s * dy) / len, 0, (s * dx) / len];
+    const pb: Vec3 = [p.x, bot, -p.y];
+    const qb: Vec3 = [q.x, bot, -q.y];
+    const qt: Vec3 = [q.x, top, -q.y];
+    const pt: Vec3 = [p.x, top, -p.y];
+    builder.tri(pb, qb, qt, n);
+    builder.tri(pb, qt, pt, n);
+  }
+};
+
 const addBuilding = (builder: Builder, b: CityBuilding, i: number) => {
   const { outer, holes } = normalizePolygon(b.r);
   if (outer.length < 3) return;
-  const top = Math.max(b.mh + 0.5, b.h);
-  const bot = b.mh;
+  const roof = Math.max(b.mh + 0.5, b.h);
+  const hasParapet = !!b.ri?.length;
+  const wallTop = hasParapet ? roof + PARAPET : roof;
+  builder.roofTop = 0;
+  // roof surface
   builder.slot = WALL_SLOTS + Math.floor(hash(i, 2) * ROOF_SLOTS);
-  addFlat(builder, b.r, top);
+  addFlatShape(builder, outer, holes, roof);
+  // outer walls and courtyard walls get windows
   builder.slot = Math.floor(hash(i, 1) * WALL_SLOTS);
-  // Outer ring is CCW, so the outward normal of edge p->q is (dy, -dx) in map space.
-  const walls = (ring: THREE.Vector2[]) => {
-    for (let i = 0; i < ring.length; i++) {
-      const p = ring[i];
-      const q = ring[(i + 1) % ring.length];
-      const dx = q.x - p.x;
-      const dy = q.y - p.y;
-      const len = Math.hypot(dx, dy);
-      if (len < 0.05) continue;
-      const n: Vec3 = [dy / len, 0, dx / len];
-      const pb: Vec3 = [p.x, bot, -p.y];
-      const qb: Vec3 = [q.x, bot, -q.y];
-      const qt: Vec3 = [q.x, top, -q.y];
-      const pt: Vec3 = [p.x, top, -p.y];
-      builder.tri(pb, qb, qt, n);
-      builder.tri(pb, qt, pt, n);
+  builder.roofTop = roof;
+  addWalls(builder, outer, b.mh, wallTop);
+  holes.forEach(h => addWalls(builder, h, b.mh, wallTop));
+  // parapet: inner faces of the raised roof edge, wall colored, no windows
+  if (hasParapet) {
+    builder.roofTop = 0;
+    b.ri!.forEach(rings => {
+      const inset = normalizePolygon(rings);
+      addWalls(builder, inset.outer, roof, wallTop, true);
+      inset.holes.forEach(h => addWalls(builder, h, roof, wallTop, true));
+    });
+  }
+};
+
+// Small boxes on roofs: rooftop units on most roofs, solar panel rows on some big ones.
+const roofProps = (city: CityData) => {
+  const units: number[] = [];
+  const solar: number[] = [];
+  city.buildings.forEach((b, i) => {
+    if (!b.ri?.length) return;
+    const { outer, holes } = normalizePolygon(b.ri[0]);
+    const area = Math.abs(signedArea(outer));
+    if (area < 120) return;
+    const roof = Math.max(b.mh + 0.5, b.h);
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    outer.forEach(p => {
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    });
+    // main direction of the building: its longest edge
+    let angle = 0;
+    let longest = 0;
+    for (let k = 0; k < outer.length; k++) {
+      const p = outer[k];
+      const q = outer[(k + 1) % outer.length];
+      const len = Math.hypot(q.x - p.x, q.y - p.y);
+      if (len > longest) {
+        longest = len;
+        angle = Math.atan2(q.y - p.y, q.x - p.x);
+      }
     }
+    const n = Math.min(5, Math.floor(area / 260) + 1);
+    let salt = 30;
+    for (let k = 0; k < n; k++) {
+      for (let tries = 0; tries < 8; tries++) {
+        const x = x0 + (x1 - x0) * hash(i, salt++);
+        const y = y0 + (y1 - y0) * hash(i, salt++);
+        if (!pointInPolygon(x, y, outer, holes)) continue;
+        const sx = 1.6 + hash(i, salt++) * 2.6;
+        const sy = 1.2 + hash(i, salt++) * 1.2;
+        const sz = 1.4 + hash(i, salt++) * 1.8;
+        units.push(x, roof, -y, sx, sy, sz, angle);
+        break;
+      }
+    }
+    // solar rows on about a third of the bigger roofs
+    if (area > 500 && hash(i, 5) < 0.35) {
+      const cx = x0 + (x1 - x0) * (0.3 + hash(i, 6) * 0.4);
+      const cy = y0 + (y1 - y0) * (0.3 + hash(i, 7) * 0.4);
+      const ca = Math.cos(angle);
+      const sa = Math.sin(angle);
+      const cols = 4 + Math.floor(hash(i, 8) * 6);
+      const rows = 2 + Math.floor(hash(i, 9) * 4);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const u = (c - (cols - 1) / 2) * 2.2;
+          const v = (r - (rows - 1) / 2) * 1.6;
+          const x = cx + u * ca - v * sa;
+          const y = cy + u * sa + v * ca;
+          if (!pointInPolygon(x, y, outer, holes)) continue;
+          solar.push(x, roof, -y, 1.9, 0.35, 1.2, angle);
+        }
+      }
+    }
+  });
+  return {
+    roofUnits: { data: new Float32Array(units), count: units.length / 7 },
+    solar: { data: new Float32Array(solar), count: solar.length / 7 }
   };
-  walls(outer);
-  holes.forEach(walls);
+};
+
+// White dashes along road centerlines.
+const laneMarkings = (lanes: CityLane[]) => {
+  const g = new Builder();
+  const dash = 3.5;
+  const gap = 5.5;
+  const half = 0.16;
+  const y = 1.15;
+  lanes.forEach(l => {
+    if (l.w < 7) return;
+    const pts = ringToVec2(l.p);
+    let carry = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const len = a.distanceTo(b);
+      if (len < 0.01) continue;
+      const ux = (b.x - a.x) / len;
+      const uy = (b.y - a.y) / len;
+      const nx = -uy * half;
+      const ny = ux * half;
+      let d = carry;
+      while (d < len) {
+        const e = Math.min(d + dash, len);
+        const p0x = a.x + ux * d;
+        const p0y = a.y + uy * d;
+        const p1x = a.x + ux * e;
+        const p1y = a.y + uy * e;
+        const A: Vec3 = [p0x + nx, y, -(p0y + ny)];
+        const B: Vec3 = [p1x + nx, y, -(p1y + ny)];
+        const C: Vec3 = [p1x - nx, y, -(p1y - ny)];
+        const D: Vec3 = [p0x - nx, y, -(p0y - ny)];
+        g.tri(A, B, C, [0, 1, 0]);
+        g.tri(A, C, D, [0, 1, 0]);
+        d += dash + gap;
+      }
+      carry = d - len;
+    }
+  });
+  return g.geometry();
+};
+
+// Scatters trees over the park polygons, weighted by triangle area, about one per spacing² m².
+export const scatterTrees = (
+  green: PolygonRings[],
+  spacing = 8
+): Placements => {
+  const tris: number[] = [];
+  let total = 0;
+  const areas: number[] = [];
+  green.forEach(rings => {
+    const { outer, holes } = normalizePolygon(rings);
+    if (outer.length < 3) return;
+    let t: number[][];
+    try {
+      t = THREE.ShapeUtils.triangulateShape(outer, holes);
+    } catch {
+      return;
+    }
+    const all = outer.concat(...holes);
+    for (const [i, j, k] of t) {
+      const a = all[i];
+      const b = all[j];
+      const c = all[k];
+      const area =
+        Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
+      if (area < 1) continue;
+      tris.push(a.x, a.y, b.x, b.y, c.x, c.y);
+      areas.push(area);
+      total += area;
+    }
+  });
+  const count = Math.min(90000, Math.floor(total / (spacing * spacing)));
+  const data = new Float32Array(count * 7);
+  // cumulative areas for weighted picks
+  const cum = new Float64Array(areas.length);
+  areas.reduce((acc, a, i) => (cum[i] = acc + a), 0);
+  for (let n = 0; n < count; n++) {
+    const r = hash(n, 7) * total;
+    let lo = 0;
+    let hi = cum.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] < r) lo = mid + 1;
+      else hi = mid;
+    }
+    let u = hash(n, 11);
+    let v = hash(n, 13);
+    if (u + v > 1) {
+      u = 1 - u;
+      v = 1 - v;
+    }
+    const o = lo * 6;
+    const x =
+      tris[o] + (tris[o + 2] - tris[o]) * u + (tris[o + 4] - tris[o]) * v;
+    const y =
+      tris[o + 1] +
+      (tris[o + 3] - tris[o + 1]) * u +
+      (tris[o + 5] - tris[o + 1]) * v;
+    const s = 0.75 + hash(n, 17) * 0.6;
+    data.set([x, 0, -y, s, s, s, n * 2.399], n * 7);
+  }
+  return { data, count };
 };
 
 export const buildCity = (city: CityData): CityScene => {
@@ -211,6 +456,8 @@ export const buildCity = (city: CityData): CityScene => {
   return {
     buildings: bld.geometry(),
     trees: scatterTrees(city.green),
+    ...roofProps(city),
+    markings: laneMarkings(city.lanes ?? []),
     water: layer(city.water, 0.3),
     green: layer(city.green, 0.6),
     paths: layer(city.paths, 0.8),
@@ -223,65 +470,4 @@ export const buildCity = (city: CityData): CityScene => {
       d: y1 - y0
     }
   };
-};
-
-// Scatters trees over the park polygons, weighted by triangle area, about one per spacing² m².
-export const scatterTrees = (green: PolygonRings[], spacing = 11): Trees => {
-  const tris: number[] = [];
-  let total = 0;
-  const areas: number[] = [];
-  green.forEach(rings => {
-    const { outer, holes } = normalizePolygon(rings);
-    if (outer.length < 3) return;
-    let t: number[][];
-    try {
-      t = THREE.ShapeUtils.triangulateShape(outer, holes);
-    } catch {
-      return;
-    }
-    const all = outer.concat(...holes);
-    for (const [i, j, k] of t) {
-      const a = all[i];
-      const b = all[j];
-      const c = all[k];
-      const area =
-        Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2;
-      if (area < 1) continue;
-      tris.push(a.x, a.y, b.x, b.y, c.x, c.y);
-      areas.push(area);
-      total += area;
-    }
-  });
-  const count = Math.min(60000, Math.floor(total / (spacing * spacing)));
-  const data = new Float32Array(count * 3);
-  // cumulative areas for weighted picks
-  const cum = new Float64Array(areas.length);
-  areas.reduce((acc, a, i) => (cum[i] = acc + a), 0);
-  for (let n = 0; n < count; n++) {
-    const r = hash(n, 7) * total;
-    let lo = 0;
-    let hi = cum.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (cum[mid] < r) lo = mid + 1;
-      else hi = mid;
-    }
-    let u = hash(n, 11);
-    let v = hash(n, 13);
-    if (u + v > 1) {
-      u = 1 - u;
-      v = 1 - v;
-    }
-    const o = lo * 6;
-    const x =
-      tris[o] + (tris[o + 2] - tris[o]) * u + (tris[o + 4] - tris[o]) * v;
-    const y =
-      tris[o + 1] +
-      (tris[o + 3] - tris[o + 1]) * u +
-      (tris[o + 5] - tris[o + 1]) * v;
-    data[n * 3] = x;
-    data[n * 3 + 1] = -y;
-    data[n * 3 + 2] = 0.75 + hash(n, 17) * 0.6;
-  }
-  return { data, count };
 };

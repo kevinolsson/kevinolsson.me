@@ -341,6 +341,14 @@ const asphaltRibbons = (lanes: CityLane[], y: number) => {
     const n = pts.length;
     if (n < 2) return;
     const half = l.w / 2;
+    // square caps: run each end on by half the width, so bends between two lines have no notch
+    const cap = (p: THREE.Vector2, q: THREE.Vector2) => {
+      const d = p.clone().sub(q);
+      const len = d.length();
+      if (len > 1e-3) p.addScaledVector(d, half / len);
+    };
+    cap(pts[0], pts[1]);
+    cap(pts[n - 1], pts[n - 2]);
     const left: THREE.Vector2[] = [];
     const right: THREE.Vector2[] = [];
     for (let i = 0; i < n; i++) {

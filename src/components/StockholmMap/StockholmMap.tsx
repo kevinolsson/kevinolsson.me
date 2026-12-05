@@ -39,7 +39,8 @@ const treeTrunk = new THREE.CylinderGeometry(0.35, 0.45, 3.2, 5).translate(
 );
 const treeCanopy = new THREE.IcosahedronGeometry(3.4, 1).translate(0, 5.8, 0);
 
-const City = ({
+// Memoized: the timeline re-renders the page every frame, the city only needs new props.
+const City = React.memo(function City({
   city,
   data,
   look,
@@ -49,7 +50,7 @@ const City = ({
   data: CityData;
   look: Look;
   tRef: React.RefObject<number>;
-}) => {
+}) {
   const b = city.bounds;
   const palette = paletteOf(look);
   const buildingMat = useBuildingMaterial(palette, windowLook(look));
@@ -129,7 +130,7 @@ const City = ({
       />
     </group>
   );
-};
+});
 
 export const StockholmMap = (): React.JSX.Element => {
   const [city, setCity] = React.useState<CityScene | null>(null);
@@ -418,6 +419,16 @@ export const StockholmMap = (): React.JSX.Element => {
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // leave arrows alone in Tweak panel fields and other text inputs
+      const el = e.target as HTMLElement;
+      if (
+        el.isContentEditable ||
+        el.tagName === "TEXTAREA" ||
+        (el.tagName === "INPUT" && (el as HTMLInputElement).type !== "range")
+      )
+        return;
+      // the timeline slider would otherwise nudge itself and cancel the glide
+      if (e.key.startsWith("Arrow")) e.preventDefault();
       const at = glideTarget.current ?? tRef.current;
       if (e.key === "ArrowRight" || e.key === "ArrowDown")
         glideTo(Math.floor(at + 1.0001));
@@ -494,20 +505,24 @@ export const StockholmMap = (): React.JSX.Element => {
             />
             {(look.ao || look.tiltShift) && (
               <EffectComposer multisampling={4} enableNormalPass={false}>
-                <N8AO
-                  aoRadius={6}
-                  distanceFalloff={1.5}
-                  intensity={look.ao ? look.aoStrength : 0}
-                  quality="medium"
-                  halfRes
-                />
-                <TiltShift2
-                  blur={look.tiltShift ? look.tiltBlur : 0}
-                  taper={look.tiltTaper}
-                  start={[0, 0.5]}
-                  end={[1, 0.5]}
-                  samples={10}
-                />
+                {look.ao && (
+                  <N8AO
+                    aoRadius={6}
+                    distanceFalloff={1.5}
+                    intensity={look.aoStrength}
+                    quality="medium"
+                    halfRes
+                  />
+                )}
+                {look.tiltShift && (
+                  <TiltShift2
+                    blur={look.tiltBlur}
+                    taper={look.tiltTaper}
+                    start={[0, 0.5]}
+                    end={[1, 0.5]}
+                    samples={10}
+                  />
+                )}
               </EffectComposer>
             )}
           </Canvas>

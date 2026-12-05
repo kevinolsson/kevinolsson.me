@@ -46,7 +46,7 @@ const sunAt = (t: number, look: Look) => {
  * Orthographic camera at a fixed turn and tilt that follows the timeline.
  * The sun moves with the view so shadows stay sharp at every zoom.
  */
-export const CameraRig = ({
+export const CameraRig = React.memo(function CameraRig({
   keys,
   tRef,
   look
@@ -54,7 +54,7 @@ export const CameraRig = ({
   keys: Keyframe[];
   tRef: React.RefObject<number>;
   look: Look;
-}) => {
+}) {
   const { camera, size } = useThree();
   const cur = React.useRef<Keyframe | null>(null);
   const sun = React.useRef<THREE.DirectionalLight>(null);
@@ -78,6 +78,8 @@ export const CameraRig = ({
       z + Math.cos(az) * Math.cos(el) * 4000
     );
     cam.lookAt(x, 0, z);
+    // refresh now, so labels projected this frame use this frame's camera
+    cam.updateMatrixWorld();
     const aspect = size.width / size.height;
     cam.top = h / 2;
     cam.bottom = -h / 2;
@@ -124,4 +126,4 @@ export const CameraRig = ({
       shadow-normalBias={0.6}
     />
   );
-};
+});

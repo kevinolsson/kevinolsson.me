@@ -19,7 +19,7 @@ const trunk = new THREE.CylinderGeometry(0.16, 0.22, 2.4, 5).translate(
   1.2,
   0
 );
-const canopy = new THREE.IcosahedronGeometry(2.3, 1).translate(0, 4.2, 0);
+const canopy = new THREE.IcosahedronGeometry(2.3, 0).translate(0, 4.2, 0);
 
 // Frees a built geometry's GPU buffers once it is replaced or unmounted.
 const useDispose = (g: THREE.BufferGeometry) =>

@@ -16,7 +16,8 @@ import {
 // Sidewalk band from the road edge (w/2) outwards. People walk at w/2 + 1.5 on y = 0.9.
 export const SIDEWALK = 3;
 export const SIDEWALK_Y = 0.9;
-export const CURB_Y = 0.95;
+// between the road paving (0.95) and the asphalt (1.0), so the curb never z-fights the paving
+export const CURB_Y = 0.97;
 export const CROSSWALK_Y = 1.16;
 
 const NO_SIDEWALK = new Set(["motorway", "trunk"]);

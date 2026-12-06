@@ -1,7 +1,7 @@
 """Turn a TrueType font into the small three.js typeface JSON the hero logos are extruded from.
 
 Usage: python scripts/stockholm/make_font.py /usr/share/fonts/google-noto/NotoSans-SemiCondensedBlackItalic.ttf \
-           src/components/StockholmMap/heroFont.json
+           src/components/StockholmMap/heroFont.json [chars]
 
 Only the glyphs the map can need are kept (printable ASCII and Swedish letters). The format is the
 one three's Font class reads: per glyph an advance (ha) and an outline string of m/l/q commands,
@@ -12,6 +12,9 @@ from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 
 CHARS = [chr(c) for c in range(32, 127)] + list("ÅÄÖåäöé")
+# or just the ones given as a third argument
+if len(sys.argv) > 3:
+    CHARS = list(dict.fromkeys(" " + sys.argv[3]))
 
 
 class OutlinePen(BasePen):

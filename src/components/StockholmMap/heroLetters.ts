@@ -2,14 +2,17 @@ import * as THREE from "three";
 import { Font, FontData } from "three/examples/jsm/loaders/FontLoader.js";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import italicJson from "./heroFont.json";
+import blackJson from "./heroFontBlack.json";
 
 /*
  * Raised lettering for the workplaces' wordmarks: one extruded mesh per letter so each can pop
- * out on its own, from a font (a small subset made by scripts/stockholm/make_font.py: a black
- * italic, for ComeOn) or from a brand's own SVG wordmark (Handelsbanken).
+ * out on its own, from a font (small subsets made by scripts/stockholm/make_font.py: a black
+ * italic for ComeOn, an upright black with just Påmind's letters and the calculator's keys) or
+ * from a brand's own SVG wordmark (Handelsbanken).
  */
 export const FONTS = {
-  italic: new Font(italicJson as unknown as FontData)
+  italic: new Font(italicJson as unknown as FontData),
+  black: new Font(blackJson as unknown as FontData)
 };
 
 export interface Letter {

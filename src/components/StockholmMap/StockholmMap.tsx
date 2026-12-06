@@ -226,6 +226,13 @@ export const StockholmMap = (): React.JSX.Element => {
         step: 10,
         label: "Handelsbanken zoom (m)"
       },
+      pamindHeight: {
+        value: 220,
+        min: 60,
+        max: 2000,
+        step: 10,
+        label: "Påmind zoom (m)"
+      },
       ubiquitiHeight: {
         value: 180,
         min: 60,
@@ -247,6 +254,13 @@ export const StockholmMap = (): React.JSX.Element => {
         max: 75,
         step: 0.5,
         label: "Ubiquiti tilt (°)"
+      },
+      pamindTurn: {
+        value: -20,
+        min: -180,
+        max: 180,
+        step: 1,
+        label: "Påmind turn (°)"
       },
       zoomTime: {
         value: 2.2,
@@ -478,7 +492,12 @@ export const StockholmMap = (): React.JSX.Element => {
     const stops = city.heroes.map(h => ({
       x: h.center[0],
       z: h.center[1],
-      az: h.id === "ubiquiti" ? look.ubiquitiTurn : look.azimuth,
+      az:
+        h.id === "ubiquiti"
+          ? look.ubiquitiTurn
+          : h.id === "pamind"
+            ? look.pamindTurn
+            : look.azimuth,
       el: h.id === "ubiquiti" ? look.ubiquitiTilt : look.elevation,
       h:
         h.id === "comeon"
@@ -487,7 +506,9 @@ export const StockholmMap = (): React.JSX.Element => {
             ? look.handelsbankenHeight
             : h.id === "ubiquiti"
               ? look.ubiquitiHeight
-              : look.stopHeight
+              : h.id === "pamind"
+                ? look.pamindHeight
+                : look.stopHeight
     }));
     return [overview, ...stops];
   }, [
@@ -499,8 +520,10 @@ export const StockholmMap = (): React.JSX.Element => {
     look.comeonHeight,
     look.handelsbankenHeight,
     look.ubiquitiHeight,
+    look.pamindHeight,
     look.ubiquitiTurn,
     look.ubiquitiTilt,
+    look.pamindTurn,
     look.azimuth,
     look.elevation
   ]);

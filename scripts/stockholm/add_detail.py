@@ -45,8 +45,9 @@ HEROES = {
 }
 
 # Neighbours a workplace takes in when it builds up into its exaggerated version, as a map point
-# (m) inside each: ComeOn's long slab to the south, under its giant roulette.
-ANNEX = {"comeon": [(-795, 1800)]}
+# (m) inside each: ComeOn's long slab to the south, under its giant roulette; the block east of
+# Påmind, which its giant P's bowl reaches into.
+ANNEX = {"comeon": [(-795, 1800)], "pamind": [(440, -110)]}
 
 # Left out: construction sites (and Hagastaden's unbuilt plots), so the woods north of ComeOn fill them.
 DROP = {1445275484, 1445273909, 1445273911}  # Getingen, Genomet, Lipiden

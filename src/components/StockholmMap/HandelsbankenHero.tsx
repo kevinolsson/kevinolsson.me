@@ -125,7 +125,7 @@ export const useHandelsbankenControls = () =>
         wordmark: true,
         wordColor: { value: "#FFFFFF", label: "color" },
         wordHeight: {
-          value: 8.4,
+          value: 11.9,
           min: 2,
           max: 20,
           step: 0.5,
@@ -140,7 +140,7 @@ export const useHandelsbankenControls = () =>
         },
         wordGlow: { value: 0.2, min: 0, max: 1, step: 0.01, label: "glow" },
         wordTop: {
-          value: 3,
+          value: 5,
           min: 0,
           max: 15,
           step: 0.5,

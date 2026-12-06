@@ -284,8 +284,12 @@ export const laneNet = (data: CityData): PathNet =>
 // Footways at their centerline, plus sidewalks on both sides of minor and tertiary roads.
 export const peopleNet = (data: CityData): PathNet =>
   buildNet([
-    ...(data.walks ?? []).map(pts => ({
+    ...(data.walks ?? []).map((pts, i) => ({
       pts,
+      // over the water the walk rises onto its bridge
+      lift: data.walkE?.[i]
+        ? Float32Array.from(data.walkE[i], e => e / 100)
+        : undefined,
       off: 0,
       y: 0.8,
       cls: WALK,

@@ -77,6 +77,8 @@ export interface CityData {
   railbed?: PolygonRings[];
   platforms?: PolygonRings[];
   bridges?: CityBridge[];
+  // footbridges over the water (add_detail.py): a deck w m wide along p, lifted by e per point
+  footbridges?: { n: string; w: number; p: number[]; e: number[] }[];
   // [x, y, e, ...] posts under lifted bridges
   pillars?: number[];
   trains?: CityTrain[];
@@ -93,6 +95,8 @@ export interface CityData {
   };
   // footway and pedestrian street centerlines, flat [x, y, x, y, ...] in decimeters
   walks?: number[][];
+  // lift per point of the walks that cross the water (by walk index), % of the bridge height
+  walkE?: Record<string, number[]>;
 }
 
 export interface Hero extends CityStop {

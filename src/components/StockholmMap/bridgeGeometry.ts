@@ -164,6 +164,71 @@ export const deckOutline = (net: StreetNet): DeckOutline => {
   return { runs, slabs };
 };
 
+/*
+ * Footbridges over the water (city.json footbridges, add_detail.py): a deck w m wide along the
+ * centerline, lifted by e per point (% of the bridge height). Their deck edges and slabs join the
+ * road bridges' outline (same sides, underside and parapets); their walking surface is its own
+ * mesh, just above the paths, so the walkers on it (life.ts) stand on it.
+ */
+export const FOOT_Y = 0.85;
+
+export const footOutline = (
+  footbridges: { w: number; p: number[]; e: number[] }[]
+): DeckOutline & { tops: number[] } => {
+  const runs: number[] = [];
+  const slabs: number[] = [];
+  // per segment: left and right corners at its start, lift, the same at its end (like slabs)
+  const tops: number[] = [];
+  footbridges.forEach(f => {
+    const n = f.p.length / 2;
+    if (n < 2 || f.e.length !== n) return;
+    const xy = new Float64Array(f.p.length);
+    for (let i = 0; i < f.p.length; i++) xy[i] = f.p[i] / 10;
+    const left = leftEdge(xy, n, f.w / 2);
+    const edge = (i: number, side: number, k: number) =>
+      side > 0 ? left[2 * i + k] : 2 * xy[2 * i + k] - left[2 * i + k];
+    for (let i = 0; i < n - 1; i++) {
+      const e0 = f.e[i] / 100;
+      const e1 = f.e[i + 1] / 100;
+      if (e0 <= 0 && e1 <= 0) continue;
+      const seg = [
+        edge(i, 1, 0),
+        edge(i, 1, 1),
+        edge(i, -1, 0),
+        edge(i, -1, 1),
+        e0,
+        edge(i + 1, 1, 0),
+        edge(i + 1, 1, 1),
+        edge(i + 1, -1, 0),
+        edge(i + 1, -1, 1),
+        e1
+      ];
+      slabs.push(...seg);
+      tops.push(...seg);
+      for (const side of [1, -1]) {
+        const ax = edge(i, side, 0);
+        const ay = edge(i, side, 1);
+        const dx = edge(i + 1, side, 0) - ax;
+        const dy = edge(i + 1, side, 1) - ay;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.01) continue;
+        runs.push(
+          ax,
+          ay,
+          e0,
+          ax + dx,
+          ay + dy,
+          e1,
+          (-dy / len) * side,
+          (dx / len) * side,
+          FOOT_Y
+        );
+      }
+    }
+  });
+  return { runs, slabs, tops };
+};
+
 type Corner = [x: number, y: number, z: number, lift: number];
 
 // Flat-shaded triangles with a lift per corner.
@@ -376,4 +441,21 @@ export const buildBridges = (
     parapets: parapets.geometry(),
     pillars: posts.geometry()
   };
+};
+
+// The footbridges' walking surface, facing up, with a lift per corner.
+export const footTops = (tops: number[]) => {
+  const top = new Solid();
+  for (let o = 0; o < tops.length; o += 10) {
+    top.quad(
+      at(tops[o], tops[o + 1], FOOT_Y, tops[o + 4]),
+      at(tops[o + 2], tops[o + 3], FOOT_Y, tops[o + 4]),
+      at(tops[o + 7], tops[o + 8], FOOT_Y, tops[o + 9]),
+      at(tops[o + 5], tops[o + 6], FOOT_Y, tops[o + 9]),
+      0,
+      1,
+      0
+    );
+  }
+  return top.geometry();
 };

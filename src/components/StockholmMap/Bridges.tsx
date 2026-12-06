@@ -2,11 +2,18 @@ import React from "react";
 import { useControls } from "leva";
 import { CityData } from "./cityGeometry";
 import { bridgeHeight, liftDepthMaterial, liftShader } from "./bridgeLift";
-import { buildBridges, deckOutline, DeckOutline } from "./bridgeGeometry";
+import {
+  buildBridges,
+  deckOutline,
+  DeckOutline,
+  footOutline,
+  footTops
+} from "./bridgeGeometry";
 import { streetNet } from "./streetGeometry";
 
 /*
- * The lifted road bridges over the railway: deck sides, parapets and pillars.
+ * The lifted bridges: the road bridges over the railway and over the water, and the footbridges
+ * over the water: deck sides, parapets and pillars, and the footbridges' walking surface.
  * Owns the "Bridges" folder in the Tweak panel. Its height also lifts the roads, sidewalks,
  * cars and people on the bridges: one shared uniform, so dragging it rebuilds nothing.
  */
@@ -37,7 +44,8 @@ export const Bridges = ({
       max: 4,
       step: 0.05,
       label: "side depth (m)"
-    }
+    },
+    footDeck: { value: "#EDE8DE", label: "footbridge deck" }
   });
 
   React.useLayoutEffect(() => {
@@ -45,16 +53,26 @@ export const Bridges = ({
   }, [c.bridgeHeight]);
 
   // the outline only depends on the data; the meshes are rebuilt for the side depth
-  const outline = React.useMemo(
-    () => baked ?? deckOutline(streetNet(data)),
-    [baked, data]
-  );
+  const foot = React.useMemo(() => footOutline(data.footbridges ?? []), [data]);
+  const outline = React.useMemo(() => {
+    const roads = baked ?? deckOutline(streetNet(data));
+    return {
+      runs: [...roads.runs, ...foot.runs],
+      slabs: [...roads.slabs, ...foot.slabs]
+    };
+  }, [baked, data, foot]);
+  const tops = React.useMemo(() => footTops(foot.tops), [foot]);
+  React.useEffect(() => () => tops.dispose(), [tops]);
   const geo = React.useMemo(
     () =>
       buildBridges(
         outline,
         data.pillars ?? [],
-        data.bridges ?? [],
+        // pillars stand square to the nearest bridge, footbridges too
+        [
+          ...(data.bridges ?? []),
+          ...(data.footbridges ?? []).map(f => ({ ...f, l: 1 }))
+        ],
         c.deckDepth
       ),
     [outline, data, c.deckDepth]
@@ -80,6 +98,9 @@ export const Bridges = ({
         receiveShadow
       >
         <meshLambertMaterial color={c.deckSide} onBeforeCompile={liftShader} />
+      </mesh>
+      <mesh geometry={tops} customDepthMaterial={depthMat} receiveShadow>
+        <meshLambertMaterial color={c.footDeck} onBeforeCompile={liftShader} />
       </mesh>
       {c.parapet && (
         <mesh

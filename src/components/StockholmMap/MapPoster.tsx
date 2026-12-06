@@ -1,5 +1,6 @@
 import React from "react";
 import "./MapPoster.css";
+import { LoadPhase, useLoadPhase } from "./loadPhase";
 
 /*
  * The loading poster: a blurred picture of the overview (public/stockholm/overview-preview.webp,
@@ -48,6 +49,97 @@ export const posterReady = (wait = 1500): Promise<void> => {
   return poster;
 };
 
+// what the loader says in each phase (loadPhase.ts): each line is a step that's really happening
+const COPY: Record<LoadPhase, string> = {
+  fetch: "Fetching Stockholm…",
+  streets: "Laying the streets…",
+  buildings: "Raising the buildings…",
+  wake: "Waking up the city…"
+};
+// the pink line under the words: how far along, roughly, each phase is
+const PROGRESS: Record<LoadPhase, number> = {
+  fetch: 0.2,
+  streets: 0.48,
+  buildings: 0.74,
+  wake: 0.94
+};
+
+// A tiny toy building going up floor by floor, a crane swinging beside it: the map's own
+// construction, drawn small. Isometric, in the map's colors, with a pink roof for the site.
+const FLOORS = [0, 1, 2, 3];
+const LoaderBuilding = (): React.JSX.Element => (
+  <svg
+    className="sm-loader-art"
+    viewBox="0 0 48 48"
+    width="40"
+    height="40"
+    aria-hidden="true"
+  >
+    <polygon className="sm-la-ground" points="4,42 24,52 44,42 24,32" />
+    {FLOORS.map(k => {
+      const b = 42 - k * 5;
+      return (
+        <g key={k} className={`sm-la-floor sm-la-f${k}`}>
+          <polygon
+            className="sm-la-left"
+            points={`14,${b - 5} 24,${b} 24,${b - 5} 14,${b - 10}`}
+          />
+          <polygon
+            className="sm-la-right"
+            points={`24,${b} 34,${b - 5} 34,${b - 10} 24,${b - 5}`}
+          />
+          <polygon
+            className="sm-la-win"
+            points={`17,${b - 4.7} 21,${b - 2.7} 21,${b - 4.9} 17,${b - 6.9}`}
+          />
+          <polygon
+            className="sm-la-win"
+            points={`27,${b - 2.7} 31,${b - 4.7} 31,${b - 6.9} 27,${b - 4.9}`}
+          />
+          {k === FLOORS.length - 1 && (
+            <polygon
+              className="sm-la-roof"
+              points={`14,${b - 10} 24,${b - 5} 34,${b - 10} 24,${b - 15}`}
+            />
+          )}
+        </g>
+      );
+    })}
+    <g className="sm-la-crane">
+      <rect x="39.2" y="8" width="1.6" height="34" />
+      <g className="sm-la-jib">
+        <rect x="22" y="7" width="22" height="1.6" />
+        <line x1="27" y1="8.6" x2="27" y2="13" />
+      </g>
+    </g>
+  </svg>
+);
+
+const MapLoader = ({ error }: { error?: string }): React.JSX.Element => {
+  const phase = useLoadPhase();
+  return (
+    // read out once ("Loading the map"); the playful lines change too often to announce
+    <div className="sm-loader" role="status">
+      {error ? (
+        <span className="sm-loader-text">{error}</span>
+      ) : (
+        <React.Fragment>
+          <span className="sm-sr">Loading the map</span>
+          <LoaderBuilding />
+          <span className="sm-loader-words" aria-hidden="true">
+            <span key={phase} className="sm-loader-text">
+              {COPY[phase]}
+            </span>
+            <span className="sm-loader-bar">
+              <span style={{ transform: `scaleX(${PROGRESS[phase]})` }} />
+            </span>
+          </span>
+        </React.Fragment>
+      )}
+    </div>
+  );
+};
+
 export const MapPoster = ({
   message,
   gone = false,
@@ -78,10 +170,11 @@ export const MapPoster = ({
         decoding="sync"
         fetchPriority="high"
       />
+      {/* any message turns the loader on; a failure shows as it is */}
       {message && (
-        <div className="sm-poster-msg" role="status">
-          {message}
-        </div>
+        <MapLoader
+          error={message.startsWith("Could not") ? message : undefined}
+        />
       )}
     </div>
   );

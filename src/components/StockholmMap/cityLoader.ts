@@ -11,6 +11,7 @@ import { PathNet, seedLife } from "./life";
 import { DeckOutline } from "./bridgeGeometry";
 import { bakeStreets } from "./streetGeometry";
 import { loadCityText } from "./MapPoster";
+import { setLoadPhase } from "./loadPhase";
 
 /*
  * Loads the city once: city.json's text (fetched early by the poster), parsed here for the
@@ -79,7 +80,19 @@ export const loadCity = () => {
   city ??= loadCityText()
     .then(async text => {
       performance.mark("sm:build-start");
-      const built = Promise.all([runJob(text, "city"), runJob(text, "extras")]);
+      // the loader's copy follows the two workers: streets first; once they're in, the buildings
+      // if that worker is still busy
+      setLoadPhase("streets");
+      let cityDone = false;
+      const cityJob = runJob(text, "city").then(r => {
+        cityDone = true;
+        return r;
+      });
+      const extrasJob = runJob(text, "extras").then(r => {
+        if (!cityDone) setLoadPhase("buildings");
+        return r;
+      });
+      const built = Promise.all([cityJob, extrasJob]);
       const data = JSON.parse(text) as CityData;
       if (import.meta.env.DEV) warnIfUnsplit(data);
       const scene = await built
@@ -93,6 +106,7 @@ export const loadCity = () => {
         })
         .catch(() => buildHere(data));
       performance.mark("sm:build-end");
+      setLoadPhase("wake");
       return { data, scene };
     })
     .catch(e => {

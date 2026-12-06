@@ -14,7 +14,7 @@ export const ErrorMessage = ({
   headingClassName = "type-h1"
 }: IErrorMessage): React.JSX.Element => (
   <React.Fragment>
-    <Meta title={`Oops! - error ${code || "🤷‍♂️"}`} />
+    <Meta title={`Oops! - error ${code || "🤷‍♂️"}`} noindex />
     <Button to="/" startIcon={<ArrowBackIcon />}>
       Take me home
     </Button>

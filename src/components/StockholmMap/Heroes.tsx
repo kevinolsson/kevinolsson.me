@@ -12,9 +12,20 @@ import {
   signedArea,
   PARAPET
 } from "./cityGeometry";
-import { useBuildingMaterial, WindowLook } from "./buildingMaterial";
+import { useBuildingMaterial } from "./buildingMaterial";
 import { Look } from "./CameraRig";
 import { Nav } from "./nav";
+import {
+  anims,
+  HeroAnim,
+  HeroPin,
+  spring,
+  targetAt,
+  windowLook
+} from "./heroShared";
+
+export { windowLook };
+import { ComeOnHero } from "./ComeOnHero";
 
 /*
  * The workplace buildings (heroes), their pins and their HTML labels.
@@ -26,18 +37,6 @@ import { Nav } from "./nav";
  * facade bottom to top, the pin drops away and the rooftop sign pops up, then the roof details
  * pop in. Leaving plays the same steps backwards.
  */
-
-export const windowLook = (look: Look): WindowLook => ({
-  windows: look.windows,
-  glass: look.glass,
-  floorHeight: look.floorHeight,
-  bayWidth: look.bayWidth,
-  windowHeight: look.windowHeight,
-  mullion: look.mullion,
-  roofRed: look.roofRed,
-  roofGreen: look.roofGreen,
-  tagColors: look.tagColors
-});
 
 const MAX_FLOORS = 4;
 // Where each step happens along the build progress p.
@@ -132,63 +131,12 @@ interface Shapes {
   unitBox: THREE.BoxGeometry;
 }
 
-// Animation state per hero. The labels read top and pin.
-interface HeroAnim {
-  p: number;
-  // spring values and speeds
-  x: Float32Array;
-  v: Float32Array;
-  // current roof height and pin size
-  top: number;
-  pin: number;
-}
-const anims = new WeakMap<Hero, HeroAnim>();
-
 // Scratch objects for per-frame matrix work.
 const UP = new THREE.Vector3(0, 1, 0);
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpP = new THREE.Vector3();
 const tmpS = new THREE.Vector3();
-
-/*
- * 1 when the camera is at this workplace. Arriving, it builds up over the last share of the trip
- * ("builds up over"); leaving, it comes down over the first share ("comes down over"). "built from
- * trip" is how far short of the end it already counts as built. Every other workplace is 0.
- */
-const ramp = (x: number, w: number, hold: number) => {
-  const a = (1 - hold - x) / w;
-  return a <= 0 ? 1 : a >= 1 ? 0 : 1 - a;
-};
-const targetAt = (nav: Nav, stop: number, c: HeroConfig) => {
-  let t = 0;
-  if (nav.to === stop) t = ramp(nav.u, c.arrive, c.hold);
-  if (nav.from === stop) t = Math.max(t, ramp(1 - nav.u, c.leave, c.hold));
-  return t;
-};
-
-// Damped spring toward target, in small steps so it stays stable on slow frames.
-const spring = (
-  x: Float32Array,
-  v: Float32Array,
-  i: number,
-  target: number,
-  dt: number,
-  w: number,
-  zeta: number
-) => {
-  if (dt <= 0 || (x[i] === target && v[i] === 0)) return;
-  const n = Math.ceil(dt * 240);
-  const h = dt / n;
-  for (let s = 0; s < n; s++) {
-    v[i] += (w * w * (target - x[i]) - 2 * zeta * w * v[i]) * h;
-    x[i] += v[i] * h;
-  }
-  if (Math.abs(target - x[i]) < 1e-4 && Math.abs(v[i]) < 1e-3) {
-    x[i] = target;
-    v[i] = 0;
-  }
-};
 
 // White text on dark brand colors, ink on light ones.
 const textOn = (bg: string) => {
@@ -619,19 +567,11 @@ const HeroBuilding = ({
         />
       </group>
       {look.pins && (
-        <group
+        <HeroPin
           ref={pinRef}
+          color={hero.color}
           position={[hero.center[0], roof + 4, hero.center[1]]}
-        >
-          <mesh position={[0, 30, 0]}>
-            <cylinderGeometry args={[0.8, 0.8, 60, 6]} />
-            <meshBasicMaterial color={hero.color} />
-          </mesh>
-          <mesh position={[0, 64, 0]}>
-            <octahedronGeometry args={[7, 0]} />
-            <meshBasicMaterial color={hero.color} />
-          </mesh>
-        </group>
+        />
       )}
     </group>
   );
@@ -668,19 +608,32 @@ export const Heroes = ({
   );
   return (
     <group>
-      {heroes.map((h, i) => (
-        <HeroBuilding
-          key={h.id}
-          hero={h}
-          stop={i + 1}
-          building={data.buildings[h.building]}
-          palette={palette}
-          look={look}
-          cfg={cfg}
-          shapes={shapes}
-          navRef={navRef}
-        />
-      ))}
+      {heroes.map((h, i) =>
+        h.id === "comeon" ? (
+          <ComeOnHero
+            key={h.id}
+            hero={h}
+            stop={i + 1}
+            building={data.buildings[h.building]}
+            palette={palette}
+            look={look}
+            timeline={cfg}
+            navRef={navRef}
+          />
+        ) : (
+          <HeroBuilding
+            key={h.id}
+            hero={h}
+            stop={i + 1}
+            building={data.buildings[h.building]}
+            palette={palette}
+            look={look}
+            cfg={cfg}
+            shapes={shapes}
+            navRef={navRef}
+          />
+        )
+      )}
     </group>
   );
 };

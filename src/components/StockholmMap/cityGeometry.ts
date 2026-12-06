@@ -86,6 +86,8 @@ export interface CityData {
   woods?: PolygonRings[];
   // groves: old parks and churchyards (add_green.py), green with big tall trees close together
   groves?: PolygonRings[];
+  // lawns with no trees: green at the map's edge, past what the camera shows (trim_city.py)
+  lawns?: PolygonRings[];
   // hand-picked landmarks (scripts/stockholm/add_landmarks.py)
   landmarks?: {
     // Sergels torg's sunken plaza
@@ -794,7 +796,12 @@ export const buildCity = (city: CityData): CityScene => {
     markings: laneMarkings(city.lanes ?? []),
     water: layer(city.water, 0.3),
     green: layer(
-      [...city.green, ...(city.woods ?? []), ...(city.groves ?? [])],
+      [
+        ...city.green,
+        ...(city.woods ?? []),
+        ...(city.groves ?? []),
+        ...(city.lawns ?? [])
+      ],
       0.6
     ),
     paths: layer(city.paths, 0.8),

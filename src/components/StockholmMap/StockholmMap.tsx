@@ -247,11 +247,12 @@ export const StockholmMap = (): React.JSX.Element => {
     }),
     Ground: folder({
       background: "#E9E7E2",
-      land: "#E4DFD5",
+      // open ground is grass: a cartoon city (sidewalks, paths and roads keep their colors)
+      land: "#79C744",
       water: "#4FB0E6",
       green: "#6CC13A",
       roads: "#4A4D52",
-      paving: { value: "#CCCFD1", label: "plazas" },
+      paving: { value: "#79C744", label: "plazas" },
       marking: "#FFFFFF",
       markings: { value: true, label: "lane markings" },
       paths: "#EDE8DE"

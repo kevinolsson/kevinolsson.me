@@ -76,6 +76,8 @@ const hideAt = (m: Float32Array, i: number) => m.fill(0, i * 16, i * 16 + 16);
 const Tracks = ({ data }: { data: CityData }) => {
   const c = useControls("Railway", {
     tracks: { value: true },
+    // gravel under the whole yard; off, the ground between the tracks is grass
+    bed: { value: false, label: "gravel between tracks" },
     gravel: "#A39788",
     sleepers: "#7A6F63",
     rails: "#E1E3E6",
@@ -120,9 +122,11 @@ const Tracks = ({ data }: { data: CityData }) => {
   if (!c.tracks) return null;
   return (
     <group>
-      <mesh geometry={bed} receiveShadow>
-        <meshLambertMaterial color={c.gravel} />
-      </mesh>
+      {c.bed && (
+        <mesh geometry={bed} receiveShadow>
+          <meshLambertMaterial color={c.gravel} />
+        </mesh>
+      )}
       <mesh geometry={tracks} material={mat} receiveShadow />
       {c.platforms && (
         <mesh geometry={platforms} castShadow receiveShadow>

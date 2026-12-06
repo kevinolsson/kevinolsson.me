@@ -465,6 +465,310 @@ for path in sorted(glob.glob("scripts/stockholm/overrides/*-bridge.json")):
         city.setdefault("pillars", []).extend([round(q.x * 10), round(q.y * 10), 100])
     print("bridge", spec["name"], "on lane", li, round(b - a), "m long", file=sys.stderr)
 
+
+# --- Bridges over the water -------------------------------------------------------------------
+# Every street and footway that crosses water is a bridge. It rises off the quay into a low arch
+# (WATER_LIFT % of the bridge height, reached WATER_RAMP m out), with its deck, parapets and a few
+# pillars near the shores, so boats keep the middle of the channel. Streets get a lift per point on
+# their lane, like the bridges over the tracks (the bridge's own lift wins where it is higher).
+# Footways that cross on their own become footbridges (city["footbridges"], drawn with the road
+# bridges' deck, parapets and pillars) and their walks get a lift per point (city["walkE"], so
+# people walk over them); footways beside a lifted street (its sidewalks) rise with the street.
+# The flat paving, paths and lawn left on the water under a bridge are cut away. Names come from
+# OpenStreetMap's bridges (the add_rail.py cache).
+from shapely.prepared import prep
+
+WATER_LIFT = 60  # % of the bridge height, streets
+FOOT_LIFT = 45  # and footbridges
+WATER_RAMP = 18.0  # m from the quay to full height, streets
+FOOT_RAMP = 10.0  # and footbridges
+INLAND = 3.0  # the rise starts this far before the quay
+GAP = 20.0  # land shorter than this between two water stretches stays under one deck
+MIN_SPAN = 5.0  # shorter dips into the water are shore noise
+STEP = 3.0  # m between points on a bridge
+PILLAR_EVERY = 30.0
+PILLAR_SHORE = 25.0  # pillars only this close to a shore: the middle of the channel stays open
+PILLAR_SPAN = 25.0  # shorter crossings are one arch, without pillars
+
+
+def dec_poly(rings):
+    def ring(f):
+        return [(f[i] / 10, f[i + 1] / 10) for i in range(0, len(f), 2)]
+    pp = Polygon(ring(rings[0]), [ring(r) for r in rings[1:] if len(r) >= 6])
+    return pp if pp.is_valid else pp.buffer(0)
+
+
+def dec_pts(flat):
+    return [(flat[i] / 10, flat[i + 1] / 10) for i in range(0, len(flat), 2)]
+
+
+def smooth01(u):
+    u = min(max(u, 0.0), 1.0)
+    return u * u * (3 - 2 * u)
+
+
+water_u = unary_union([dec_poly(r) for r in city["water"]])
+water_in = prep(water_u)
+shore = water_u.boundary
+
+
+def lines_of(g):
+    if g.is_empty:
+        return []
+    if isinstance(g, LineString):
+        return [g]
+    return [q for q in getattr(g, "geoms", []) if isinstance(q, LineString)]
+
+
+def crossing_spans(pts, side):
+    """Stretches (from, to in m along the line) where it crosses water, with water on both sides."""
+    line = LineString(pts)
+    spans = []
+    for g in lines_of(line.intersection(water_u)):
+        a, b = sorted((line.project(Point(g.coords[0])), line.project(Point(g.coords[-1]))))
+        spans.append([a, b])
+    spans.sort()
+    merged = []
+    for a, b in spans:
+        if merged and a - merged[-1][1] < GAP:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    out = []
+    for a, b in merged:
+        if b - a < MIN_SPAN:
+            continue
+        across = 0
+        for u in (0.25, 0.5, 0.75):
+            s0 = a + (b - a) * u
+            q0, q1 = line.interpolate(max(s0 - 1, 0)), line.interpolate(min(s0 + 1, line.length))
+            dx, dy = q1.x - q0.x, q1.y - q0.y
+            dl = math.hypot(dx, dy) or 1
+            q = line.interpolate(s0)
+            nx, ny = -dy / dl * side, dx / dl * side
+            if water_in.contains(Point(q.x + nx, q.y + ny)) and water_in.contains(Point(q.x - nx, q.y - ny)):
+                across += 1
+        if across:
+            # an end inside the water is a joint with the next piece of the same bridge: no ramp
+            out.append((a, b, a > 0.5 or not water_in.contains(Point(pts[0])),
+                        b < line.length - 0.5 or not water_in.contains(Point(pts[-1]))))
+    return line, out
+
+
+def arch(s, spans, top, ramp):
+    e = 0.0
+    for a, b, ramp_a, ramp_b in spans:
+        if s < a - INLAND or s > b + INLAND:
+            continue
+        da = s - (a - INLAND) if ramp_a else 1e9
+        db = (b + INLAND) - s if ramp_b else 1e9
+        e = max(e, top * smooth01(min(da, db) / ramp))
+    return e
+
+
+def resample(line, spans, ramp):
+    """The line's own points plus one every STEP m on and around the bridge stretches."""
+    pts = list(line.coords)
+    cum = [0.0]
+    for i in range(1, len(pts)):
+        cum.append(cum[-1] + math.dist(pts[i - 1], pts[i]))
+    ss = set(cum)
+    for a, b, _, _ in spans:
+        s = max(a - INLAND, 0.0)
+        while s <= min(b + INLAND, line.length):
+            ss.add(round(s, 2))
+            s += STEP
+    return sorted(ss)
+
+
+def close_dips(ss, es, reach=35.0, floor=20):
+    """A short sag between two lifted stretches (a rail bridge's ramp next to the water) is filled."""
+    out = list(es)
+    for i, s in enumerate(ss):
+        if es[i] >= floor:
+            continue
+        left = max((es[j] for j in range(i) if s - ss[j] <= reach), default=0)
+        right = max((es[j] for j in range(i + 1, len(ss)) if ss[j] - s <= reach), default=0)
+        if left >= floor and right >= floor:
+            out[i] = max(es[i], min(left, right))
+    return out
+
+
+# OpenStreetMap's bridges, for names and widths
+osm_bridges = []
+try:
+    for el in json.load(open("scripts/stockholm/cache/rail.json"))["elements"]:
+        tg = el.get("tags", {})
+        if el.get("type") == "way" and tg.get("bridge") and "highway" in tg and el.get("geometry"):
+            osm_bridges.append((tg.get("name"), num(tg.get("width")), tg["highway"],
+                                LineString([ll(g["lon"], g["lat"]) for g in el["geometry"]])))
+except (OSError, KeyError, ValueError):
+    pass
+FOOT_KINDS = {"footway", "cycleway", "path", "pedestrian", "steps"}
+
+
+def bridge_name(q, foot):
+    best, bestd = None, 15.0
+    for name, w, hw, g in osm_bridges:
+        if not name or (hw in FOOT_KINDS) != foot:
+            continue
+        d = g.distance(q)
+        if d < bestd:
+            best, bestd = name, d
+    return best or ("footbridge" if foot else "bridge")
+
+
+corridors = []
+pillars_w = []
+water_bridges = 0
+lifted_runs = []  # (LineString of a lifted stretch, half width + sidewalk, lifts along it) for the walks
+for lane in city["lanes"]:
+    pts = dec_pts(lane["p"])
+    half = lane["w"] / 2
+    line, spans = crossing_spans(pts, half + 3)
+    old = lane.get("e")
+    if spans:
+        ss = resample(line, spans, WATER_RAMP)
+        cum = [0.0]
+        for i in range(1, len(pts)):
+            cum.append(cum[-1] + math.dist(pts[i - 1], pts[i]))
+
+        def old_at(s):
+            if not old:
+                return 0
+            for i in range(1, len(cum)):
+                if s <= cum[i] or i == len(cum) - 1:
+                    t = 0 if cum[i] == cum[i - 1] else min(max((s - cum[i - 1]) / (cum[i] - cum[i - 1]), 0), 1)
+                    return old[i - 1] + (old[i] - old[i - 1]) * t
+            return 0
+
+        es = [max(old_at(s), arch(s, spans, WATER_LIFT, WATER_RAMP)) for s in ss]
+        es = close_dips(ss, es)
+        qs = [line.interpolate(s) for s in ss]
+        lane["p"] = [v for q in qs for v in (round(q.x * 10), round(q.y * 10))]
+        lane["e"] = [round(e) for e in es]
+        for a, b, _, _ in spans:
+            run = [(q.x, q.y) for q, s in zip(qs, ss) if a - INLAND <= s <= b + INLAND]
+            run_e = [e for e, s in zip(es, ss) if a - INLAND <= s <= b + INLAND]
+            if len(run) < 2:
+                continue
+            mid = line.interpolate((a + b) / 2)
+            city["bridges"].append({"n": bridge_name(mid, False), "w": lane["w"], "l": 1,
+                                    "p": [round(v * 10) for xy in run for v in xy], "e": [round(e) for e in run_e]})
+            if b - a >= PILLAR_SPAN:
+                s = a + PILLAR_EVERY / 2
+                while s < b:
+                    q = line.interpolate(s)
+                    e = arch(s, spans, WATER_LIFT, WATER_RAMP)
+                    if water_in.contains(q) and q.distance(shore) <= PILLAR_SHORE and e >= 0.6 * WATER_LIFT:
+                        pillars_w += [round(q.x * 10), round(q.y * 10), round(e)]
+                    s += PILLAR_EVERY
+            water_bridges += 1
+        old = lane["e"]
+        pts = dec_pts(lane["p"])
+    # every lifted stretch over water (new or from the bridges over the tracks): cut under it,
+    # and let the sidewalks beside it follow it
+    if old:
+        run, run_e = [], []
+        for xy, e in zip(pts, old):
+            if e > 15:
+                run.append(xy)
+                run_e.append(e)
+            else:
+                if len(run) > 1:
+                    lifted_runs.append((LineString(run), half + 4, run_e))
+                run, run_e = [], []
+        if len(run) > 1:
+            lifted_runs.append((LineString(run), half + 4, run_e))
+for g, reach, _ in lifted_runs:
+    if g.intersects(water_u):
+        corridors.append(g.buffer(reach, cap_style=2))
+print("bridges over water (streets):", water_bridges, file=sys.stderr)
+
+lift_tree = STRtree([g for g, _, _ in lifted_runs])
+
+
+def street_lift(q, reach_extra=3.0):
+    """The lift of the lifted street beside point q (0 when there is none)."""
+    best, bestd = 0, 1e9
+    for k in lift_tree.query(q.buffer(20)):
+        g, reach, es = lifted_runs[k]
+        d = g.distance(q)
+        if d <= reach + reach_extra and d < bestd:
+            cs = list(g.coords)
+            i = min(range(len(cs)), key=lambda j: (cs[j][0] - q.x) ** 2 + (cs[j][1] - q.y) ** 2)
+            best, bestd = es[i], d
+    return best
+
+
+paved_u = unary_union([dec_poly(r) for r in city["roads"]] + [dec_poly(r) for r in city["paths"]])
+footbridges = []
+walk_e = {}
+for wi, flat in enumerate(city["walks"]):
+    pts = dec_pts(flat)
+    if len(pts) < 2:
+        continue
+    line, spans = crossing_spans(pts, 3.0)
+    if not spans:
+        continue
+    ss = resample(line, spans, FOOT_RAMP)
+    qs = [line.interpolate(s) for s in ss]
+    es = [0.0] * len(ss)
+    for span in spans:
+        a, b = span[0], span[1]
+        mid = line.interpolate((a + b) / 2)
+        if street_lift(mid) > 0:
+            # a sidewalk of a lifted street: it rises with the street
+            for i, s in enumerate(ss):
+                if a - INLAND - WATER_RAMP <= s <= b + INLAND + WATER_RAMP:
+                    es[i] = max(es[i], street_lift(qs[i]))
+            continue
+        # a footbridge on its own: as wide as the paving it crosses on (3 to 14 m)
+        seg = LineString([line.interpolate(a).coords[0]]
+                         + [(q.x, q.y) for q, s in zip(qs, ss) if a < s < b]
+                         + [line.interpolate(b).coords[0]])
+        if seg.length < 1:
+            continue
+        under = paved_u.intersection(seg.buffer(8, cap_style=2)).intersection(water_u).area
+        w = min(max(under / seg.length, 3.0), 14.0)
+        for i, s in enumerate(ss):
+            es[i] = max(es[i], arch(s, [span], FOOT_LIFT, FOOT_RAMP))
+        run = [(q.x, q.y) for q, s in zip(qs, ss) if a - INLAND <= s <= b + INLAND]
+        run_e = [arch(s, [span], FOOT_LIFT, FOOT_RAMP) for s in ss if a - INLAND <= s <= b + INLAND]
+        footbridges.append({"n": bridge_name(mid, True), "w": round(w, 1),
+                            "p": [round(v * 10) for xy in run for v in xy], "e": [round(e) for e in run_e]})
+        corridors.append(LineString(run).buffer(w / 2 + 1, cap_style=2))
+        if b - a >= PILLAR_SPAN:
+            s = a + PILLAR_EVERY / 2
+            while s < b:
+                q = line.interpolate(s)
+                e = arch(s, [span], FOOT_LIFT, FOOT_RAMP)
+                if water_in.contains(q) and q.distance(shore) <= PILLAR_SHORE and e >= 0.6 * FOOT_LIFT:
+                    pillars_w += [round(q.x * 10), round(q.y * 10), round(e)]
+                s += PILLAR_EVERY
+    if max(es) > 0:
+        city["walks"][wi] = [v for q in qs for v in (round(q.x * 10), round(q.y * 10))]
+        walk_e[str(wi)] = [round(e) for e in es]
+city["footbridges"] = footbridges
+city["walkE"] = walk_e
+city["pillars"] = city.get("pillars", []) + pillars_w
+print("footbridges:", len(footbridges), "walks lifted:", len(walk_e), "pillars in the water:", len(pillars_w) // 3,
+      file=sys.stderr)
+
+# the flat paving, paths and lawn on the water under the bridges
+cut = unary_union(corridors).intersection(water_u.buffer(1.0))
+for key in ("roads", "paths", "green", "woods", "groves"):
+    kept = []
+    for rings in city.get(key, []):
+        pp = dec_poly(rings)
+        if not pp.intersects(cut):
+            kept.append(rings)
+            continue
+        for q in polys(pp.difference(cut)):
+            if q.area > 4:
+                kept.append(enc_poly(q))
+    city[key] = kept
+
 with open(CITY, "w") as fh:
     json.dump(city, fh, separators=(",", ":"))
 print("size", round(os.path.getsize(CITY) / 1e6, 2), "MB", file=sys.stderr)

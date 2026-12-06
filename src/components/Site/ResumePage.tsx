@@ -125,6 +125,7 @@ const EducationEntry = ({
           className={linkClass}
         >
           {e.award.link.text}
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </p>
     </div>

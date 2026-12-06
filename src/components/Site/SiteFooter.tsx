@@ -32,6 +32,7 @@ export const SiteFooter = ({
           rel="noopener noreferrer"
         >
           LinkedIn
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
         <a
           className={link}
@@ -40,6 +41,7 @@ export const SiteFooter = ({
           rel="noopener noreferrer"
         >
           Storybook
+          <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </span>
     </footer>

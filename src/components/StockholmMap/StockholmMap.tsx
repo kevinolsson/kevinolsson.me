@@ -226,6 +226,13 @@ export const StockholmMap = (): React.JSX.Element => {
         step: 10,
         label: "Handelsbanken zoom (m)"
       },
+      ubiquitiHeight: {
+        value: 220,
+        min: 60,
+        max: 2000,
+        step: 10,
+        label: "Ubiquiti zoom (m)"
+      },
       zoomTime: {
         value: 2.2,
         min: 0.3,
@@ -459,7 +466,9 @@ export const StockholmMap = (): React.JSX.Element => {
           ? look.comeonHeight
           : h.id === "handelsbanken"
             ? look.handelsbankenHeight
-            : look.stopHeight
+            : h.id === "ubiquiti"
+              ? look.ubiquitiHeight
+              : look.stopHeight
     }));
     return [overview, ...stops];
   }, [
@@ -469,7 +478,8 @@ export const StockholmMap = (): React.JSX.Element => {
     look.overviewHeight,
     look.stopHeight,
     look.comeonHeight,
-    look.handelsbankenHeight
+    look.handelsbankenHeight,
+    look.ubiquitiHeight
   ]);
   const stops = Math.max(keys.length - 1, 0);
 

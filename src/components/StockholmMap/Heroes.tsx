@@ -26,6 +26,7 @@ import {
 
 export { windowLook };
 import { ComeOnHero } from "./ComeOnHero";
+import { UbiquitiHero } from "./UbiquitiHero";
 import {
   HandelsbankenExtras,
   handelsbankenRemap,
@@ -639,6 +640,17 @@ export const Heroes = ({
             stop={i + 1}
             building={data.buildings[h.building]}
             buildings={data.buildings}
+            palette={palette}
+            look={look}
+            timeline={cfg}
+            navRef={navRef}
+          />
+        ) : h.id === "ubiquiti" ? (
+          <UbiquitiHero
+            key={h.id}
+            hero={h}
+            stop={i + 1}
+            building={data.buildings[h.building]}
             palette={palette}
             look={look}
             timeline={cfg}

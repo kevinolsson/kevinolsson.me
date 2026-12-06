@@ -123,6 +123,8 @@ export interface ScaffoldPart {
   ring: XZ[];
   top: number;
   base?: number;
+  // takes up room (others' scaffold gives way to it) but gets none of its own
+  bare?: boolean;
 }
 
 /*
@@ -165,6 +167,7 @@ export const scaffoldAround = (
   const poles: Pole[] = [];
   const bays: Bay[] = [];
   parts.forEach((part, pi) => {
+    if (part.bare) return;
     const line = offsetRing(part.ring, out);
     const sign = Math.sign(ringArea(line)) || 1;
     const pts: XZ[] = [];

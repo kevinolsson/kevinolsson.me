@@ -130,6 +130,19 @@ export const ResumePage = (): React.JSX.Element => {
   }, [setScene]);
 
   const earlier = roles.findIndex(r => r.place === "overview");
+  // the scroll hint fades out over the first bit of scrolling
+  const hintRef = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => {
+    const fade = () => {
+      if (hintRef.current)
+        hintRef.current.style.opacity = String(
+          Math.max(0, 1 - window.scrollY / 120)
+        );
+    };
+    fade();
+    window.addEventListener("scroll", fade, { passive: true });
+    return () => window.removeEventListener("scroll", fade);
+  }, []);
   // phones have no rail: a slim progress bar under the nav instead
   const phone = !useMediaQuery("(min-width: 1024px)");
 
@@ -138,12 +151,29 @@ export const ResumePage = (): React.JSX.Element => {
       <Meta title="Kevin Olsson" />
       {phone && <RoleProgressBar roles={roles} />}
       <div data-place="overview">
-        <div className="pt-24 pb-20">
+        {/* the first screen: the intro centered in it, Experience below the fold */}
+        <section className="relative flex site-screen flex-col justify-center">
           <h1 className="mt-0 mb-5 site-h1 text-foreground">{intro.heading}</h1>
           <p className="m-0 site-sub text-foreground/70">{intro.sub}</p>
-        </div>
-        {/* no divider: room instead, so the intro stands on its own before Experience */}
-        <div className="pt-[max(26vh,9rem)]">
+          <p
+            ref={hintRef}
+            className="absolute inset-x-0 bottom-8 m-0 flex items-center gap-2 type-body2 text-foreground/60 transition-opacity duration-200"
+          >
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
+              <path d="M3 5l4 4 4-4" />
+            </svg>
+            {intro.hint}
+          </p>
+        </section>
+        <div className="pt-16">
           <h2 id={RAIL_START_ID} className="mt-0 mb-3 site-h2 text-foreground">
             {experience.heading}
           </h2>

@@ -170,6 +170,13 @@
 @utility site-h2 {
   @apply font-sans text-xl font-bold tracking-[-0.5px] md:text-2xl;
 }
+/* A first screen: the window's height under the nav (on phones, under the face and the nav). */
+@utility site-screen {
+  min-height: calc(100svh - 180px);
+  @media (min-width: 1024px) {
+    min-height: calc(100svh - 92px);
+  }
+}
 /* a company in the resume, a decision on a project page */
 @utility site-h3 {
   @apply font-sans text-lg font-bold tracking-[-0.3px] md:text-xl;

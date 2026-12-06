@@ -8,7 +8,7 @@ import { cn } from "util/cn";
 const LINE = 0.45;
 // where the nav keeps a slot for the phone's progress bar (SiteNav)
 export const NAV_PROGRESS_ID = "nav-progress";
-// the element the rail fades in at (the resume's Experience heading)
+// the resume's Experience heading (the rail only shows on a page that has it)
 export const RAIL_START_ID = "experience";
 
 // a role without a brand color (the earlier ones) is drawn in the text color
@@ -17,7 +17,7 @@ const brand = (r: Role) => r.color ?? "var(--color-foreground)";
 /*
  * How far the resume has been read, per role: the fill of each role's line (written straight to
  * the elements registered in `fills`, every scroll frame) and, through React, which role is being
- * read, how many are done and whether the rail shows (from the Experience heading until the
+ * read, how many are done and whether the rail shows (on the resume, from the top until the
  * last role is read, or the page's end). Roles that aren't on the page count as unread.
  */
 const useRoleProgress = (
@@ -56,10 +56,10 @@ const useRoleProgress = (
         window.scrollY + vh >= document.documentElement.scrollHeight - 4;
       setActive(now);
       setRead(done);
+      // on the resume from the top (all greyed out until the first role is reached), until done
       setVisible(
         !!start &&
           !!last &&
-          start.getBoundingClientRect().top < vh * 0.3 &&
           last.getBoundingClientRect().bottom > mid &&
           !bottom
       );
@@ -96,7 +96,8 @@ type State = "read" | "active" | "upcoming" | "idle" | "off";
  * scroll flies the map there.
  *
  * It sits fixed at the left edge of the page column, beside the map's divider, and slides with it.
- * It shows on the resume from the Experience heading until just after the last role. In full
+ * It shows on the resume from the top, all greyed out until the first role is reached, and
+ * fades out once the last role is read or the page ends. In full
  * screen it stays, over the map: a click flies the camera to that workplace, and the earlier roles
  * are greyed out since they have no stop on the map.
  */

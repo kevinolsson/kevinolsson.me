@@ -18,7 +18,9 @@ export const avatar = "/images/uploads/avatar.jpg";
 
 export const intro = {
   heading: "Hi! I'm Kevin Olsson.",
-  sub: "A design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces."
+  sub: "A design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.",
+  // at the bottom of the first screen, fading out as you scroll
+  hint: "Scroll down to read about my experiences."
 };
 
 export const experience = {

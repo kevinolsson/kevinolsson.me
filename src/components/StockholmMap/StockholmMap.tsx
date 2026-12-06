@@ -205,7 +205,7 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "overview z"
       },
       stopHeight: {
-        value: 300,
+        value: 180,
         min: 120,
         max: 2000,
         step: 10,

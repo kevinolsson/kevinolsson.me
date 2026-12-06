@@ -290,7 +290,7 @@ const useComeOnControls = () =>
         bpm: { value: 124, min: 40, max: 200, step: 1, label: "beat (bpm)" },
         bulbs: { value: "#FFE3A3", label: "string lights" },
         balloons: true,
-        confetti: true
+        confetti: false
       },
       { collapsed: true }
     ),

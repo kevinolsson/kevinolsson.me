@@ -8,7 +8,7 @@ import { XZ } from "./construction";
 
 /*
  * A rooftop deck with a party: wood floor, glass railing, planters and trees, a bar at one end,
- * a DJ booth and a light-up dance floor at the other, sofas under parasols, string lights, and a
+ * a DJ booth at the other with the dancers in front of it, sofas under parasols, string lights, and a
  * crowd in the city's people style: dancers bob to the beat (some with their arms up), people
  * hang at the bar and along the railing. Local x runs along the deck toward the bar end.
  */
@@ -124,7 +124,7 @@ interface Person {
 
 const FIG = 1.4; // people size, as in the street crowds
 
-// the crowd: bar first, then the dance floor, then the lounge and the railing
+// the crowd: bar first, then the dancers by the DJ, then the lounge and the railing
 const crowdOf = (L: number, W: number, count: number): Person[] => {
   const out: Person[] = [];
   let salt = 0;
@@ -167,7 +167,7 @@ const crowdOf = (L: number, W: number, count: number): Person[] => {
     () => 0,
     false
   );
-  // the dance floor, facing the DJ
+  // dancing in front of the DJ, facing it
   place(
     Math.round(n * 0.55),
     dj + 2.5,
@@ -238,7 +238,6 @@ export const RooftopDeck = ({
   const torsoRef = React.useRef<THREE.InstancedMesh>(null);
   const headRef = React.useRef<THREE.InstancedMesh>(null);
   const armsRef = React.useRef<THREE.InstancedMesh>(null);
-  const floorRef = React.useRef<THREE.InstancedMesh>(null);
   const groupRef = React.useRef<THREE.Group>(null);
   const armIdx = React.useMemo(
     () => crowd.map((p, i) => (p.arms ? i : -1)).filter(i => i >= 0),
@@ -268,34 +267,6 @@ export const RooftopDeck = ({
     for (const m of [torsoRef.current, headRef.current, armsRef.current])
       if (m?.instanceColor) m.instanceColor.needsUpdate = true;
   }, [crowd, armIdx, colors.shirts, colors.skins]);
-
-  // the dance floor: tiles that light up to the beat
-  const tiles = React.useMemo(() => {
-    const dj = -L / 2 + 2.5;
-    const x0 = dj + 2.2;
-    const x1 = dj + 2.5 + L * 0.36;
-    const hw = W / 2 - 2.2;
-    const size = 1.6;
-    const nx = Math.max(1, Math.floor((x1 - x0) / size));
-    const nz = Math.max(1, Math.floor((2 * hw) / size));
-    const list: [number, number][] = [];
-    for (let i = 0; i < nx; i++)
-      for (let j = 0; j < nz; j++)
-        list.push([x0 + (i + 0.5) * size, -hw + (j + 0.5) * size]);
-    return { list, size };
-  }, [L, W]);
-  React.useLayoutEffect(() => {
-    const m = floorRef.current;
-    if (!m) return;
-    const o = new THREE.Object3D();
-    tiles.list.forEach(([x, z], i) => {
-      o.position.set(x, 0.27, z);
-      o.scale.set(tiles.size * 0.94, 0.06, tiles.size * 0.94);
-      o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-    });
-    m.instanceMatrix.needsUpdate = true;
-  }, [tiles]);
 
   // string lights zigzagging over the deck: cable segments and bulbs
   const lights = React.useMemo(() => {
@@ -346,13 +317,6 @@ export const RooftopDeck = ({
       c: new THREE.Color()
     }),
     []
-  );
-  const tileColors = React.useMemo(
-    () =>
-      [colors.brand, "#FFFFFF", "#16181B", "#FF5FA2", "#38B6FF"].map(
-        h => new THREE.Color(h)
-      ),
-    [colors.brand]
   );
   useFrame((_, delta) => {
     const g = groupRef.current;
@@ -407,16 +371,6 @@ export const RooftopDeck = ({
       armsRef.current
     ])
       if (m) m.instanceMatrix.needsUpdate = true;
-    // the dance floor flashes on the beat
-    const f = floorRef.current;
-    if (f) {
-      const b = Math.floor(beat);
-      tiles.list.forEach((_, i) => {
-        const pick = Math.floor(hash(i + b * 131, 5) * tileColors.length);
-        f.setColorAt(i, tileColors[pick]);
-      });
-      if (f.instanceColor) f.instanceColor.needsUpdate = true;
-    }
   });
 
   const hw = W / 2;
@@ -526,16 +480,6 @@ export const RooftopDeck = ({
             </mesh>
           ))}
         </group>
-        {/* light-up dance floor */}
-        <instancedMesh
-          key={tiles.list.length}
-          ref={floorRef}
-          args={[undefined, undefined, tiles.list.length]}
-          frustumCulled={false}
-        >
-          <boxGeometry />
-          <meshBasicMaterial toneMapped={false} />
-        </instancedMesh>
         {/* sofas under parasols */}
         {lounge.map((x, i) => (
           <group key={i} position={[x, 0, (i % 2 ? 1 : -1) * (hw - 3.6)]}>

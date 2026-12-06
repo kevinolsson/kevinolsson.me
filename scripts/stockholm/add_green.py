@@ -9,8 +9,10 @@ between workplaces. The rest of the city stays as the map data has it.
 - Sites listed in WOODS (the Hagastaden construction site north of ComeOn) become dense woods:
   city.woods (also green ground; the viewer plants trees closer together there).
 - scripts/stockholm/overrides/*-green.json, hand-checked against Google Maps:
-  {"green": [polygons], "woods": [polygons], "paved": [polygons]}, each polygon a list of
-  [x, y] in map meters (x east, y north). Paved areas never turn green.
+  {"green": [polygons], "woods": [polygons], "groves": [polygons], "paved": [polygons]}, each
+  polygon a list of [x, y] in map meters (x east, y north). Paved areas never turn green. Groves
+  are old parks and churchyards full of big trees: city.groves (green ground, the viewer plants
+  big tall trees close together there).
 """
 import glob, json, math, sys
 from shapely.geometry import LineString, Point, Polygon, box
@@ -27,7 +29,7 @@ MIN_AREA = 150  # m²
 WOODS = [box(-1560, 1880, -560, 2290)]
 
 city = json.load(open(CITY))
-extra = {"green": [], "woods": [], "paved": []}
+extra = {"green": [], "woods": [], "groves": [], "paved": []}
 for path in sorted(glob.glob("scripts/stockholm/overrides/*-green.json")):
     spec = json.load(open(path))
     for key in extra:
@@ -108,7 +110,9 @@ for key, out in (("green", lawns), ("woods", woods)):
             out.append(p)
 city["green"] = city.get("green", []) + [enc_poly(p) for p in lawns]
 city["woods"] = [enc_poly(p) for p in woods]
+city["groves"] = [enc_poly(p) for q in extra["groves"] for p in polys(q)]
 with open(CITY, "w") as fh:
     json.dump(city, fh, separators=(",", ":"))
 print("focus area", round(focus.area / 1e6, 2), "km²; new lawns", len(lawns), round(sum(p.area for p in lawns)),
-      "m²; woods", len(woods), round(sum(p.area for p in woods)), "m²", file=sys.stderr)
+      "m²; woods", len(woods), round(sum(p.area for p in woods)), "m²; groves", len(city["groves"]),
+      file=sys.stderr)

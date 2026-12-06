@@ -80,6 +80,8 @@ export interface CityData {
   trains?: CityTrain[];
   // dense woods (scripts/stockholm/add_green.py), drawn as green with trees close together
   woods?: PolygonRings[];
+  // groves: old parks and churchyards (add_green.py), green with big tall trees close together
+  groves?: PolygonRings[];
   // hand-picked landmarks (scripts/stockholm/add_landmarks.py)
   landmarks?: {
     // Sergels torg's sunken plaza
@@ -592,7 +594,9 @@ export const scatterTrees = (
   green: PolygonRings[],
   spacing = 8,
   salt = 0,
-  max = 90000
+  max = 90000,
+  // the trees' size (1 = the city's usual trees)
+  size = 1
 ): Placements => {
   const tris: number[] = [];
   let total = 0;
@@ -647,7 +651,7 @@ export const scatterTrees = (
       tris[o + 1] +
       (tris[o + 3] - tris[o + 1]) * u +
       (tris[o + 5] - tris[o + 1]) * v;
-    const s = 0.75 + hash(k, 17) * 0.6;
+    const s = (0.75 + hash(k, 17) * 0.6) * size;
     data.set([x, 0, -y, s, s, s, k * 2.399], n * 7);
   }
   return { data, count };
@@ -703,13 +707,20 @@ export const buildCity = (city: CityData): CityScene => {
     buildings: bld.geometry(),
     trees: mergePlacements(
       scatterTrees(city.green),
-      // woods: trees close together
-      scatterTrees(city.woods ?? [], 4.2, 1, 60000)
+      mergePlacements(
+        // woods: trees close together
+        scatterTrees(city.woods ?? [], 4.2, 1, 60000),
+        // groves: big old trees, close together
+        scatterTrees(city.groves ?? [], 6.5, 2, 20000, 1.6)
+      )
     ),
     ...roofProps(city, heroIdx),
     markings: laneMarkings(city.lanes ?? []),
     water: layer(city.water, 0.3),
-    green: layer([...city.green, ...(city.woods ?? [])], 0.6),
+    green: layer(
+      [...city.green, ...(city.woods ?? []), ...(city.groves ?? [])],
+      0.6
+    ),
     paths: layer(city.paths, 0.8),
     roads: layer(city.roads, 0.95),
     asphalt: asphaltRibbons(city.lanes ?? [], 1.0),

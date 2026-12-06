@@ -4,6 +4,7 @@ import { CityData, Hero, hash } from "./cityGeometry";
 import { Nav } from "./nav";
 import { flightCtx, hopLength, isLongHop } from "./flight";
 import { popTexture, setPop } from "./routePops";
+import { motion } from "./lifeClock";
 
 /*
  * On a long hop, buildings near the route pop as the camera comes by, like the Silicon Valley
@@ -63,6 +64,7 @@ export const RoutePops = ({
     const b = keys[nav.to];
     const on =
       s.pops &&
+      !motion.reduced &&
       nav.from > 0 &&
       nav.to > 0 &&
       nav.from !== nav.to &&

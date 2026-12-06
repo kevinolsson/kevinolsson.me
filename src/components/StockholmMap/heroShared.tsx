@@ -1,4 +1,5 @@
 import React from "react";
+import { motion } from "./lifeClock";
 import * as THREE from "three";
 import { Hero } from "./cityGeometry";
 import { WindowLook } from "./buildingMaterial";
@@ -51,6 +52,8 @@ const ramp = (x: number, w: number, hold: number) => {
   return a <= 0 ? 1 : a >= 1 ? 0 : 1 - a;
 };
 export const targetAt = (nav: Nav, stop: number, c: TimelineConfig) => {
+  // reduced motion: every hero shows finished
+  if (motion.reduced) return 1;
   // a long hop: the hero left behind comes down at once, the one ahead rises on the approach
   const trip = tripNow(nav);
   if (trip.long) {
@@ -79,6 +82,7 @@ export const chase = (
   nav: Nav,
   stop: number
 ) => {
+  if (motion.reduced) return target;
   let up = 1 / buildTime;
   let down = 1 / downTime;
   const trip = tripNow(nav);
@@ -104,6 +108,11 @@ export const spring = (
   w: number,
   zeta: number
 ) => {
+  if (motion.reduced) {
+    x[i] = target;
+    v[i] = 0;
+    return;
+  }
   if (dt <= 0 || (x[i] === target && v[i] === 0)) return;
   const n = Math.ceil(dt * 240);
   const h = dt / n;

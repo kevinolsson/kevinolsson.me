@@ -2,7 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { hash } from "./cityGeometry";
-import { useLifeClock } from "./lifeClock";
+import { motion, useLifeClock } from "./lifeClock";
 
 /*
  * Party dressing for a finished workplace: balloon bunches tied to anchor points (they sway in
@@ -137,7 +137,7 @@ export const Party = ({
     const k = THREE.MathUtils.clamp(rig.k, 0, 1);
     g.visible = k > 0.001;
     if (!g.visible) return;
-    st.acc += Math.min(delta, 0.1);
+    st.acc += motion.reduced ? 0 : Math.min(delta, 0.1);
     if (!clock.tick) return;
     st.t += st.acc;
     st.acc = 0;

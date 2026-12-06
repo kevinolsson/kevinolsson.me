@@ -27,7 +27,9 @@ import { Streets } from "./Streets";
 import {
   createLifeClock,
   LifeClockContext,
-  LifeClockDriver
+  LifeClockDriver,
+  motion,
+  useReducedMotion
 } from "./lifeClock";
 import { CHAPTERS } from "./chapters";
 import { createNav, Leg, Nav, placeOf, tourLegs } from "./nav";
@@ -243,6 +245,8 @@ export const StockholmMap = ({
   const [view, setView] = React.useState({ from: 0, to: 0, u: 0 });
   const sliderRef = React.useRef<HTMLInputElement>(null);
   const [playing, setPlaying] = React.useState(false);
+  // prefers-reduced-motion, live: trips cut, no tour or drift, life and the heroes hold still
+  const reduced = useReducedMotion();
 
   // The data is fetched once (MapPoster starts it early) and built once, in a worker
   // (cityLoader.ts); mounting the map holds up the page a moment, so only once the poster shows.
@@ -750,6 +754,10 @@ export const StockholmMap = ({
           done_ = now - start >= leg.wait * 1000;
         } else if (from === to) {
           done_ = true;
+        } else if (motion.reduced) {
+          // reduced motion: cut straight to the place
+          setNav(from, to, 1, 1);
+          done_ = true;
         } else {
           const secs =
             from && to
@@ -832,7 +840,8 @@ export const StockholmMap = ({
   // Embedded: fly to the place the page asks for, or tour every place slowly, round and round.
   React.useEffect(() => {
     if (!embedded || !city) return;
-    if (tour) {
+    // reduced motion: no tour, the map rests where the page puts it (the overview on Projects)
+    if (tour && !reduced) {
       let alive = true;
       const loop = () => {
         if (alive)
@@ -846,7 +855,7 @@ export const StockholmMap = ({
     }
     const i = CHAPTERS.findIndex(c => c.id === place);
     runLegs([{ to: Math.max(i, 0) }]);
-  }, [embedded, city, tour, place, stops, runLegs, stopTrip]);
+  }, [embedded, city, tour, place, stops, runLegs, stopTrip, reduced]);
   const tweak =
     !embedded || new URLSearchParams(window.location.search).has("tweak");
 

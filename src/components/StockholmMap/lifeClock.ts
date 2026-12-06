@@ -37,6 +37,34 @@ export const createLifeClock = (): LifeClock => ({
   rate: 1
 });
 
+/*
+ * Reduced motion (prefers-reduced-motion: reduce): the map stops moving on its own. Camera trips
+ * cut instead of flying, the overview doesn't drift, the Projects tour rests on the overview, life
+ * holds still (this clock stops), and the heroes show finished, with no construction, route pops or
+ * flying saucer. Read motion.reduced in useFrame; useReducedMotion (in StockholmMap) keeps it in
+ * step with the media query, live.
+ */
+const reducedQuery = () =>
+  typeof window !== "undefined" && window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+export const motion = { reduced: !!reducedQuery()?.matches };
+export const useReducedMotion = () => {
+  const [reduced, setReduced] = React.useState(motion.reduced);
+  React.useEffect(() => {
+    const q = reducedQuery();
+    if (!q) return;
+    const on = () => {
+      motion.reduced = q.matches;
+      setReduced(q.matches);
+    };
+    on();
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, []);
+  return reduced;
+};
+
 export const LifeClockContext =
   React.createContext<LifeClock>(createLifeClock());
 
@@ -106,7 +134,9 @@ export const LifeClockDriver = ({
         held.current = 0;
       }
     } else held.current = 0;
-    clock.rate = c.baseSpeed * clock.boost;
+    clock.rate = motion.reduced ? 0 : c.baseSpeed * clock.boost;
+    // reduced motion: life holds still (every frame a tick, so things settle where they are)
+    if (motion.reduced) clock.tick = true;
     clock.dt = step * clock.rate;
     clock.time += clock.dt;
     clock.t = t;

@@ -9,7 +9,7 @@ import { CityBuilding, Hero, hash, normalizePolygon } from "./cityGeometry";
 import { useBuildingMaterial } from "./buildingMaterial";
 import { Look } from "./CameraRig";
 import { Nav } from "./nav";
-import { useLifeClock } from "./lifeClock";
+import { motion, useLifeClock } from "./lifeClock";
 import {
   anims,
   HeroAnim,
@@ -1894,7 +1894,7 @@ export const UbiquitiHero = ({
   const live = (dt: number) => {
     st.life += dt;
     const tick = Math.floor(st.life * 6);
-    const sweep = (st.life - st.onAt) * 26;
+    const sweep = motion.reduced ? Infinity : (st.life - st.onAt) * 26;
     const col = st.col;
     rack.units.forEach((u, ui) => {
       const m = glowRefs.current[ui];
@@ -1958,7 +1958,7 @@ export const UbiquitiHero = ({
     st.sauT += dt;
     const leaving = target < p - 1e-4;
     const wanted = c.pavilion && p >= DOME_AT && !(c.saucer && leaving);
-    if (!c.saucer) st.saucer = wanted ? 1 : 0;
+    if (!c.saucer || motion.reduced) st.saucer = wanted ? 1 : 0;
     else {
       // on a long hop the building has to be down soon after the camera leaves: so is the saucer
       const trip = tripNow(navRef.current);
@@ -2047,7 +2047,7 @@ export const UbiquitiHero = ({
       st.acc = 0;
     }
     saucer(dt, target, anim.p);
-    st.lifeAcc += dt;
+    st.lifeAcc += motion.reduced ? 0 : dt;
     if (clock.tick) {
       live(st.lifeAcc);
       st.lifeAcc = 0;

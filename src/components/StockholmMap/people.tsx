@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hash } from "./cityGeometry";
-import { useLifeClock } from "./lifeClock";
+import { motion, useLifeClock } from "./lifeClock";
 
 /*
  * Small crowds for the workplaces' rooftops, in the street people's style (box legs, shirt and
@@ -125,7 +125,8 @@ export const Crowd = ({
   if (st.since.length !== people.length)
     st.since = new Float32Array(people.length).fill(-1);
   useFrame((_, delta) => {
-    st.acc += Math.min(delta, 0.1);
+    // reduced motion: people stand where they belong, still
+    st.acc += motion.reduced ? 0 : Math.min(delta, 0.1);
     const shown = Math.round(
       THREE.MathUtils.clamp(rig.shown, 0, 1) * people.length
     );
@@ -156,7 +157,7 @@ export const Crowd = ({
         const dx = p.x - p.from[0];
         const dz = p.z - p.from[1];
         const dist = Math.hypot(dx, dz);
-        const went = (st.t - st.since[i]) * WALK;
+        const went = motion.reduced ? dist : (st.t - st.since[i]) * WALK;
         if (went < dist) {
           walking = true;
           st.walking = true;

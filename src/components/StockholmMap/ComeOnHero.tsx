@@ -6,7 +6,7 @@ import { CityBuilding, Hero, hash, normalizePolygon } from "./cityGeometry";
 import { useBuildingMaterial } from "./buildingMaterial";
 import { Look } from "./CameraRig";
 import { Nav } from "./nav";
-import { useLifeClock } from "./lifeClock";
+import { motion, useLifeClock } from "./lifeClock";
 import { FONTS, wordLetters } from "./heroLetters";
 import {
   anims,
@@ -1202,7 +1202,7 @@ export const ComeOnHero = ({
       build(anim.p, st.acc);
       st.acc = 0;
     }
-    st.lifeAcc += dt;
+    st.lifeAcc += motion.reduced ? 0 : dt;
     if (clock.tick) {
       live(st.lifeAcc);
       st.lifeAcc = 0;

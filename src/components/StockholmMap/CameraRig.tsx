@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { cameraAt, Nav } from "./nav";
 import { useFlightControls } from "./flightControls";
 import { flightCtx, isLongHop } from "./flight";
-import { useLifeClock } from "./lifeClock";
+import { motion, useLifeClock } from "./lifeClock";
 
 export type Look = Record<string, any>;
 export interface Keyframe {
@@ -104,12 +104,6 @@ export const CameraRig = React.memo(function CameraRig({
     // the points, not the object (it's new every render)
     [drift?.pts]
   );
-  const still = React.useMemo(
-    () =>
-      typeof window !== "undefined" &&
-      !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
-    []
-  );
   const ds = React.useMemo(
     () => ({ t: 0, ease: 0, p: new THREE.Vector3() }),
     []
@@ -117,7 +111,7 @@ export const CameraRig = React.memo(function CameraRig({
   useFrame((_, dt) => {
     const nav = navRef.current;
     const o = keys[0];
-    if (o && curve && drift && (!drift.on || still)) {
+    if (o && curve && drift && (!drift.on || motion.reduced)) {
       // off: the overview is the middle again
       ds.t = 0;
       o.x = drift.pts[0][0];
@@ -147,7 +141,10 @@ export const CameraRig = React.memo(function CameraRig({
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
     // on a glide, whip, glide hop it follows tighter, so it's still on the path after the whip
-    const k = 1 - Math.exp(-dt * (long && fc.whip ? fc.follow : 10));
+    // reduced motion: no easing after it, the camera is just there
+    const k = motion.reduced
+      ? 1
+      : 1 - Math.exp(-dt * (long && fc.whip ? fc.follow : 10));
     const px = cur.current.x;
     const pz = cur.current.z;
     cur.current.x += (target.x - cur.current.x) * k;
@@ -169,7 +166,7 @@ export const CameraRig = React.memo(function CameraRig({
       const m = Math.hypot(mx, my);
       const blur = flightCtx.blur;
       blur.strength =
-        fc.whip && m > 0
+        fc.whip && m > 0 && !motion.reduced
           ? THREE.MathUtils.smoothstep(m, fc.blurFrom, fc.blurFull)
           : 0;
       const len = Math.min(m, fc.blurMax);

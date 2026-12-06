@@ -1,6 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
+import { motion } from "./lifeClock";
 import { folder, useControls } from "leva";
 import wordmarkSvg from "./assets/handelsbanken-wordmark.svg?raw";
 import {
@@ -910,7 +911,7 @@ export const HandelsbankenExtras = ({
     const a = anims.get(hero);
     if (!a) return;
     const dt = Math.min(delta, 0.1);
-    st.t += dt;
+    st.t += motion.reduced ? 0 : dt;
     const p = a.p;
     const w = Math.PI * 2 * 2.5;
     const zeta = 0.52;

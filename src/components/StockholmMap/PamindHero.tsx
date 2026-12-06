@@ -8,7 +8,9 @@ import {
   CityBuilding,
   Hero,
   hash,
-  normalizePolygon
+  normalizePolygon,
+  pointInPolygon,
+  signedArea
 } from "./cityGeometry";
 import { useBuildingMaterial } from "./buildingMaterial";
 import { Look } from "./CameraRig";
@@ -38,6 +40,8 @@ import {
 } from "./construction";
 import { FONTS } from "./heroLetters";
 import { useLifeClock } from "./lifeClock";
+import { DeckColors, DeckRig, DeckSpot, RooftopDeck } from "./rooftop";
+import { Party, PartyRig, XYZ } from "./party";
 
 /*
  * Påmind, exaggerated (Kevin's sketch, after the Silicon Valley logo): the block turns into a
@@ -75,6 +79,11 @@ const LIGHTS_AT = 0.8;
 // the piggy bank in the courtyard: pops in once the building is up
 const PIG = 3;
 const PIG_AT = 0.8;
+// the party on the roof south of the P, and balloons, once it's all done
+const PARTY = 4;
+const PARTY_AT = 0.84;
+const CROWD_FROM = 0.86;
+const CROWD_TO = 0.97;
 // a coin every so often (life seconds), each flying this long, a few in the air at once
 const COIN_EVERY = 2.4;
 const COIN_FLIGHT = 1.4;
@@ -234,6 +243,21 @@ const usePamindControls = () =>
           label: "length (m)"
         },
         pigColor: { value: "#F7A8B8", label: "pig" }
+      },
+      { collapsed: true }
+    ),
+    Party: folder(
+      {
+        balloons: { value: true, label: "balloons" },
+        party: { value: true, label: "rooftop party (south)" },
+        partyPeople: {
+          value: 26,
+          min: 0,
+          max: 60,
+          step: 1,
+          label: "people"
+        },
+        deckWood: { value: "#B98A5E", label: "decking" }
       },
       { collapsed: true }
     ),
@@ -671,6 +695,157 @@ export const PamindHero = ({
   const courtRef = React.useRef<THREE.Group>(null);
   const coinRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const clock = useLifeClock();
+
+  /*
+   * The party: on the roof of the block just south of the P (the one in front of its stem), a wood
+   * deck with a bar, a DJ and a crowd walking out of the stair hut, placed along that roof clear of
+   * its roof units; balloon bunches tied at its corners and on the P's roof corners (away from
+   * the courtyard), a few let go to float up. Pink, white and a soft mint.
+   */
+  const south = React.useMemo(() => {
+    const [px, py] = toMap(fr, dims.S / 2, -6);
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      const r = b.r[0];
+      if (
+        !r ||
+        Math.abs(r[0] / 10 - px) > 300 ||
+        Math.abs(r[1] / 10 - py) > 300
+      )
+        continue;
+      const { outer, holes } = normalizePolygon(b.r);
+      if (pointInPolygon(px, py, outer, holes)) return { b, i };
+    }
+    return null;
+  }, [buildings, fr, dims]);
+  const deck = React.useMemo(() => {
+    if (!south) return null;
+    const { b, i } = south;
+    const roof = Math.max(b.mh + 0.5, b.h);
+    const { outer } = normalizePolygon(b.ri?.[0] ?? b.r);
+    // the city's roof units on that roof (the same picks as roofProps), to keep clear of
+    const units: [number, number, number][] = [];
+    if (b.ri?.length && Math.abs(signedArea(outer)) >= 120) {
+      const xs = outer.map(q => q.x);
+      const ys = outer.map(q => q.y);
+      const [x0, x1, y0, y1] = [
+        Math.min(...xs),
+        Math.max(...xs),
+        Math.min(...ys),
+        Math.max(...ys)
+      ];
+      const n = Math.min(5, Math.floor(Math.abs(signedArea(outer)) / 260) + 1);
+      let salt = 30;
+      for (let k = 0; k < n; k++)
+        for (let tries = 0; tries < 8; tries++) {
+          const x = x0 + (x1 - x0) * hash(i, salt++);
+          const y = y0 + (y1 - y0) * hash(i, salt++);
+          if (!pointInPolygon(x, y, outer, [])) continue;
+          const sx = 1.6 + hash(i, salt++) * 2.6;
+          salt++;
+          const sz = 1.4 + hash(i, salt++) * 1.8;
+          units.push([x, y, Math.hypot(sx, sz) / 2]);
+          break;
+        }
+    }
+    // the roof in the P's frame: slide a deck down it from the P's end until it is clear
+    const ring = outer.map(q => toUV(fr, q.x, q.y));
+    const us = ring.map(q => q[0]);
+    const vs = ring.map(q => q[1]);
+    const [u0, u1, v0, v1] = [
+      Math.min(...us),
+      Math.max(...us),
+      Math.min(...vs),
+      Math.max(...vs)
+    ];
+    const W = u1 - u0 - 5;
+    const L = Math.min(30, v1 - v0 - 5);
+    if (W < 8 || L < 10) return null;
+    const um = (u0 + u1) / 2;
+    let vm = v1 - 2.5 - L / 2;
+    for (; vm - L / 2 > v0 + 2.5; vm -= 2) {
+      const clear = units.every(([x, y, r]) => {
+        const [uu, vv] = toUV(fr, x, y);
+        return (
+          Math.abs(uu - um) > W / 2 + r + 1 || Math.abs(vv - vm) > L / 2 + r + 1
+        );
+      });
+      if (clear) break;
+    }
+    const [cx, cy] = toMap(fr, um, vm);
+    // local x runs along the block, away from the P
+    const spot: DeckSpot = {
+      x: cx,
+      z: -cy,
+      yaw: Math.atan2(-fr.V[1], -fr.V[0]),
+      length: L,
+      width: W
+    };
+    return { spot, y: roof + 0.4 };
+  }, [south, fr]);
+  const deckRig = React.useMemo<DeckRig>(() => ({ k: 0, crowd: 0 }), []);
+  const partyRig = React.useMemo<PartyRig>(() => ({ k: 0 }), []);
+  const balloons = React.useMemo(() => {
+    const anchors: XYZ[] = [];
+    if (deck) {
+      const { spot, y } = deck;
+      const cs = Math.cos(spot.yaw);
+      const sn = Math.sin(spot.yaw);
+      for (const [lx, lz] of [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1]
+      ]) {
+        const x = lx * (spot.length / 2 - 1);
+        const z = lz * (spot.width / 2 - 1);
+        anchors.push([
+          spot.x + x * cs + z * sn,
+          y + 1.4,
+          spot.z - x * sn + z * cs
+        ]);
+      }
+    }
+    // the P's roof: the stem's two corners on the street and the bowl's far end
+    const roofY = H + c.ledgeHeight;
+    const { S, L, Hb, W } = dims;
+    for (const [u, v] of [
+      [1.5, 1.5],
+      [1.5, L - 1.5],
+      [W - 1.5, L - Hb / 2],
+      [S - 1.5, 1.5]
+    ] as UV[]) {
+      const [x, y] = toMap(fr, u, v);
+      anchors.push([x, roofY, -y]);
+    }
+    const [ax, ay] = toMap(fr, dims.W / 2, dims.L / 2);
+    return {
+      anchors,
+      area: { x: ax, z: -ay, r: 40, top: H + 25, bottom: 2 },
+      colors: ["#FD968F", "#F4F4F2", "#9ED9C4", "#FD968F", "#F4F4F2"]
+    };
+  }, [deck, fr, dims, H, c.ledgeHeight]);
+  const deckColors = React.useMemo<DeckColors>(
+    () => ({
+      wood: c.deckWood,
+      brand: c.roof,
+      planter: "#2C2F34",
+      glass: "#BFE3F2",
+      bulbs: "#FFE3A3",
+      shirts: [
+        "#FD968F",
+        "#F4F4F2",
+        "#2E6FD8",
+        "#9ED9C4",
+        "#1D3557",
+        "#F2C94C",
+        "#E76F51"
+      ],
+      skins: ["#EDC3A0", "#C98E64", "#8D5A3B", "#F3D2B5"],
+      pants: "#2F3540"
+    }),
+    [c.deckWood, c.roof]
+  );
   const badgeRef = React.useRef<THREE.Group>(null);
 
   const windows = React.useMemo(
@@ -942,6 +1117,11 @@ export const PamindHero = ({
       pigRef.current.visible = gk > 0.001;
       pigRef.current.scale.setScalar(Math.max(gk, 0.001));
     }
+
+    // the party: the deck pops on, people come up, balloons go up
+    deckRig.k = pop(PARTY, p >= PARTY_AT);
+    deckRig.crowd = frac(CROWD_FROM, CROWD_TO, p);
+    partyRig.k = deckRig.k;
 
     const pin = pop(PIN, p < 0.02);
     anim.pin = pin;
@@ -1313,6 +1493,31 @@ export const PamindHero = ({
           </group>
         )}
       </group>
+
+      {/* the rooftop party south of the P, and balloons */}
+      {c.party && deck && (
+        <RooftopDeck
+          spot={deck.spot}
+          y={deck.y}
+          colors={deckColors}
+          people={c.partyPeople}
+          bpm={118}
+          rig={deckRig}
+        />
+      )}
+      {c.balloons && (
+        <Party
+          anchors={
+            c.party ? balloons.anchors : balloons.anchors.slice(deck ? 4 : 0)
+          }
+          release={balloons.anchors}
+          area={balloons.area}
+          colors={balloons.colors}
+          confetti={false}
+          floaters={8}
+          rig={partyRig}
+        />
+      )}
 
       {/* construction */}
       <instancedMesh

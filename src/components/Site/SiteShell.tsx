@@ -47,6 +47,18 @@ export const SiteShell = (): React.JSX.Element => {
   }, [full]);
 
   const width = full ? 100 : resume ? 50 : 30;
+  // The divider animates only while it slides between pages or into full screen, never while the
+  // window is resized (the vw-based widths would then lag behind the window).
+  const lastWidth = React.useRef(width);
+  const [sliding, setSliding] = React.useState(false);
+  const slide = sliding || lastWidth.current !== width;
+  React.useLayoutEffect(() => {
+    if (lastWidth.current === width) return;
+    lastWidth.current = width;
+    setSliding(true);
+    const t = window.setTimeout(() => setSliding(false), SLIDE_MS + 80);
+    return () => window.clearTimeout(t);
+  }, [width]);
   const shown: MapScene =
     full && fullPlace ? { place: fullPlace, tour: false } : scene;
 
@@ -54,13 +66,21 @@ export const SiteShell = (): React.JSX.Element => {
     <MapSceneContext.Provider value={setMapScene}>
       <div className="min-h-screen overflow-x-clip bg-background">
         {desktop && (
-          <MapColumn width={width} scene={shown} full={full} onFull={setFull} />
+          <MapColumn
+            width={width}
+            scene={shown}
+            full={full}
+            onFull={setFull}
+            slide={slide}
+          />
         )}
         {/* the timeline rail: beside the divider on the resume, over the map in full screen */}
         {desktop && (
           <RoleRail
             roles={roles}
-            left={full ? "28px" : `calc(${width}vw + 28px)`}
+            // beside the divider; in full screen at the right edge, over the map
+            left={full ? "calc(100% - 64px)" : `calc(${width}vw + 28px)`}
+            slide={slide}
             full={full}
             shown={resume}
             place={shown.place}
@@ -74,7 +94,9 @@ export const SiteShell = (): React.JSX.Element => {
             desktop
               ? {
                   marginLeft: `${width}vw`,
-                  transition: `margin-left ${SLIDE_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`
+                  transition: slide
+                    ? `margin-left ${SLIDE_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`
+                    : "none"
                 }
               : undefined
           }

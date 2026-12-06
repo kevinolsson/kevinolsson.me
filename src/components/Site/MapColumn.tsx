@@ -27,13 +27,16 @@ export const MapColumn = ({
   width,
   scene,
   full,
-  onFull
+  onFull,
+  slide
 }: {
   // vw
   width: number;
   scene: MapScene;
   full: boolean;
   onFull: (full: boolean) => void;
+  // animate width changes (only while sliding between pages, not on window resizes)
+  slide: boolean;
 }): React.JSX.Element => {
   const [inner, setInner] = React.useState(width);
   React.useEffect(() => {
@@ -59,7 +62,9 @@ export const MapColumn = ({
       )}
       style={{
         width: `${width}vw`,
-        transition: `width ${SLIDE_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`
+        transition: slide
+          ? `width ${SLIDE_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`
+          : "none"
       }}
     >
       <div

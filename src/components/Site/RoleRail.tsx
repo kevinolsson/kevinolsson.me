@@ -97,12 +97,13 @@ type State = "read" | "active" | "upcoming" | "idle" | "off";
  * It sits fixed at the left edge of the page column, beside the map's divider, and slides with it.
  * It shows on the resume from the top, all greyed out until the first role is reached, and
  * fades out once the last role is read or the page ends. In full
- * screen it stays, over the map: a click flies the camera to that workplace, and the earlier roles
+ * screen it moves to the right edge, over the map: a click flies the camera to that workplace, and the earlier roles
  * are greyed out since they have no stop on the map.
  */
 export const RoleRail = ({
   roles,
   left,
+  slide,
   full,
   shown,
   place,
@@ -111,6 +112,8 @@ export const RoleRail = ({
   roles: Role[];
   // where it sits from the window's left edge (follows the divider)
   left: string;
+  // animate a change of `left` (the divider sliding), not a window resize
+  slide: boolean;
   full: boolean;
   // on the page (not full screen): whether this page has the resume
   shown: boolean;
@@ -143,7 +146,10 @@ export const RoleRail = ({
       aria-hidden={!on}
       inert={!on}
       className={cn(
-        "fixed top-[26vh] z-30 flex h-[50vh] min-h-[340px] w-9 flex-col items-center transition-[left,opacity] duration-[400ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
+        "fixed top-[26vh] z-30 flex h-[50vh] min-h-[340px] w-9 flex-col items-center ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
+        slide
+          ? "transition-[left,opacity] duration-[400ms]"
+          : "transition-opacity duration-300",
         on ? "opacity-100" : "pointer-events-none opacity-0",
         full && "drop-shadow-[0_2px_6px_rgb(0_0_0/0.45)]"
       )}
@@ -211,7 +217,11 @@ export const RoleRail = ({
               {/* the label, on hover and keyboard focus */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-full z-20 ml-3 -translate-y-1/2 rounded-full border border-border bg-background px-3 py-1 font-sans text-sm font-bold whitespace-nowrap text-foreground opacity-0 shadow-[0_1px_6px_rgb(0_0_0/0.08)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                className={cn(
+                  "pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 rounded-full border border-border bg-background px-3 py-1 font-sans text-sm font-bold whitespace-nowrap text-foreground opacity-0 shadow-[0_1px_6px_rgb(0_0_0/0.08)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
+                  // on the page it opens to the right; in full screen (at the right edge) to the left
+                  full ? "right-full mr-3" : "left-full ml-3"
+                )}
               >
                 {label}
               </span>

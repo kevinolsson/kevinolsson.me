@@ -6,7 +6,7 @@ import { Avatar } from "../Avatar/Avatar";
 import { MapColumn, SLIDE_MS } from "./MapColumn";
 import { MapScene, MapSceneContext, OVERVIEW, useMapScene } from "./siteMap";
 import { ErrorMessage } from "../ErrorMessage/ErrorMessage";
-import { SiteNav } from "./SiteNav";
+import { NavActions, SiteNav } from "./SiteNav";
 import { SiteFooter } from "./SiteFooter";
 import { RoleRail } from "./RoleRail";
 import { cn } from "util/cn";
@@ -123,16 +123,23 @@ export const SiteShell = (): React.JSX.Element => {
               desktop && (resume ? "pr-8 pl-[76px]" : "px-16")
             )}
           >
+            {/* on phones: the avatar, with LinkedIn and the theme toggle on the same row */}
             {!desktop && (
-              <Link
-                to="/"
-                aria-label="Kevin Olsson, home"
-                className="mt-6 block w-fit rounded-full border border-border"
-              >
-                <Avatar src={avatar} alt="" className="size-16" />
-              </Link>
+              <div className="mt-6 flex items-center justify-between gap-4">
+                <Link
+                  to="/"
+                  aria-label="Kevin Olsson, home"
+                  className="block w-fit rounded-full border border-border"
+                >
+                  <Avatar src={avatar} alt="" className="size-16" />
+                </Link>
+                <NavActions />
+              </div>
             )}
-            <SiteNav className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm" />
+            <SiteNav
+              actions={desktop}
+              className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm"
+            />
             <div
               className={cn(
                 "mx-auto w-full",

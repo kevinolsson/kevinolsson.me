@@ -72,17 +72,32 @@ const LinkedInLink = (): React.JSX.Element => (
   </a>
 );
 
-/** The three pages on the left; LinkedIn and the light/dark toggle on the right. */
-export const SiteNav = ({
+/** LinkedIn and the light/dark toggle: in the nav bar on desktop, beside the avatar on phones. */
+export const NavActions = ({
   className
 }: {
   className?: string;
 }): React.JSX.Element => (
+  <div className={cn("flex items-center gap-1", className)}>
+    <LinkedInLink />
+    <ThemeToggle />
+  </div>
+);
+
+/**
+ * The three pages on the left; LinkedIn and the light/dark toggle on the right. On phones the
+ * shell puts those two on the avatar's row instead (`actions={false}`), so nothing wraps.
+ */
+export const SiteNav = ({
+  className,
+  actions = true
+}: {
+  className?: string;
+  actions?: boolean;
+}): React.JSX.Element => (
   <header
     className={cn(
-      // wraps on the narrowest phones (320px), so LinkedIn and the theme toggle drop to a
-      // second row instead of being cut off at the edge
-      "relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-6",
+      "relative flex items-center justify-between gap-4 py-6",
       className
     )}
   >
@@ -106,10 +121,7 @@ export const SiteNav = ({
         ))}
       </ul>
     </nav>
-    <div className="ml-auto flex items-center gap-1">
-      <LinkedInLink />
-      <ThemeToggle />
-    </div>
+    {actions && <NavActions className="ml-auto" />}
     {/* on phones, the resume's progress bar sits along the nav's bottom edge (RoleRail) */}
     <div id={NAV_PROGRESS_ID} className="absolute inset-x-0 bottom-0" />
   </header>

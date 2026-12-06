@@ -7,7 +7,6 @@
  * still to be written; the site shows it as a visible placeholder.
  */
 import legacyProjects from "./legacyProjects.json";
-import settings from "./settings.json";
 
 // The map's places: a workplace's stop id (see components/StockholmMap/chapters.ts), or the overview.
 export type MapPlace =
@@ -332,17 +331,3 @@ export const projectsCopy = {
 
 export const projectBySlug = (slug?: string): Project | undefined =>
   projects.find(p => p.slug === slug && p.story);
-
-// Contact: links only. (The phone number in the doc stays off the site until Kevin says so.)
-export const contact = {
-  title: "Contact",
-  heading: "Say hej, kamusta!",
-  emailLabel: "Email",
-  copy: "Copy",
-  copied: "Copied",
-  linkedInLabel: "LinkedIn",
-  linkedInText: "Kevin Olsson on LinkedIn",
-  email: "hi@kevinolsson.com",
-  linkedIn: settings.socialMedia.linkedIn,
-  location: "Stockholm, Sweden"
-};

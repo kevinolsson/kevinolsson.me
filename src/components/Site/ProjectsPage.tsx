@@ -85,7 +85,8 @@ const Card = ({ project: p }: { project: Project }): React.JSX.Element => {
 
 /** Straight into a grid: the two projects with their own page first, then the rest on Behance. */
 export const ProjectsPage = (): React.JSX.Element => {
-  useMapScene("overview", true);
+  // the map rests on the overview here (with its slow drift), no tour
+  useMapScene("overview");
   return (
     <React.Fragment>
       <Meta title={projectsCopy.heading} />

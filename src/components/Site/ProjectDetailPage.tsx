@@ -47,10 +47,10 @@ const Section = ({
 /*
  * A project's own page (CLVR Benefits, Draft Dota): back link, title and one line, the hero, a
  * row of facts, then the story. Sections that aren't written yet are left out; a [gap] shows.
- * The map keeps its slow tour, since these aren't workplaces.
+ * The map rests on the overview (with its slow drift), since these aren't workplaces.
  */
 export const ProjectDetailPage = (): React.JSX.Element => {
-  useMapScene("overview", true);
+  useMapScene("overview");
   const { slug } = useParams();
   const project = projectBySlug(slug);
   if (!project?.story) return <ErrorMessage code={404} />;

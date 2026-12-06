@@ -115,6 +115,7 @@ export interface DeckRig {
 // the crowd: bar first, then the dancers by the DJ, then the lounge and the railing
 const crowdOf = (L: number, W: number, count: number): Person[] => {
   const out: Person[] = [];
+  const door: [number, number] = [L / 2 - 3.4, W / 2 - 1.8];
   let salt = 0;
   const near = (x: number, z: number, d: number) =>
     out.some(p => Math.hypot(p.x - x, p.z - z) < d);
@@ -137,7 +138,9 @@ const crowdOf = (L: number, W: number, count: number): Person[] => {
         yaw: face(x, z) + (hash(salt++, 41) - 0.5) * 0.8,
         pose: dancer ? "dance" : "stand",
         arms: dancer && hash(salt++, 41) < 0.45,
-        phase: hash(salt++, 41) * Math.PI * 2
+        phase: hash(salt++, 41) * Math.PI * 2,
+        // everyone comes up through the door beside the bar
+        from: door
       });
       i++;
     }
@@ -297,8 +300,22 @@ export const RooftopDeck = ({
             </group>
           ))
         )}
-        {/* trees by the bar */}
-        {[-1, 1].map(s => (
+        {/* the stair hut people come up through, and a tree by the bar */}
+        <group position={[L / 2 - 1.5, 0, hw - 1.8]}>
+          <mesh position={[0, 1.6, 0]} castShadow>
+            <boxGeometry args={[2.6, 3.2, 2.6]} />
+            <meshLambertMaterial color="#2C2F34" />
+          </mesh>
+          <mesh position={[-1.32, 1.2, 0]}>
+            <boxGeometry args={[0.05, 2.2, 1.3]} />
+            <meshLambertMaterial
+              color={colors.brand}
+              emissive={colors.brand}
+              emissiveIntensity={0.45}
+            />
+          </mesh>
+        </group>
+        {[-1].map(s => (
           <group key={s} position={[L / 2 - 1.6, 0, s * (hw - 1.6)]}>
             <mesh position={[0, 0.6, 0]} castShadow>
               <boxGeometry args={[1.8, 0.9, 1.8]} />

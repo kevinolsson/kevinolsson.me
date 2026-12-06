@@ -28,6 +28,7 @@ export { windowLook };
 import { ComeOnHero } from "./ComeOnHero";
 import {
   HandelsbankenExtras,
+  handelsbankenRemap,
   useHandelsbankenControls
 } from "./HandelsbankenHero";
 
@@ -42,7 +43,7 @@ import {
  * pop in. Leaving plays the same steps backwards.
  */
 
-const MAX_FLOORS = 4;
+const MAX_FLOORS = 8;
 // Where each step happens along the build progress p.
 const FLOORS_END = 0.3;
 const GLAZE_FROM = 0.3;
@@ -333,7 +334,9 @@ const HeroBuilding = ({
   shapes,
   navRef,
   plain = false,
-  buildTime
+  buildTime,
+  extraFloors,
+  remap
 }: {
   hero: Hero;
   stop: number;
@@ -347,6 +350,10 @@ const HeroBuilding = ({
   plain?: boolean;
   // its own build time (s), instead of the shared one
   buildTime?: number;
+  // its own number of extra floors
+  extraFloors?: number;
+  // its own timing: maps the build progress onto the shared steps (floors, color, pin)
+  remap?: (p: number) => number;
 }) => {
   const showSign = cfg.sign && !plain;
   // the brand color is always set; how much of it shows is driven per frame below
@@ -439,14 +446,14 @@ const HeroBuilding = ({
       Math.max(target - anim.p, -dt / cfg.downTime),
       dt / (buildTime ?? cfg.buildTime)
     );
-    const p = anim.p;
+    const p = remap ? remap(anim.p) : anim.p;
     const x = anim.x;
     const v = anim.v;
     const w = Math.PI * 2 * cfg.popSpeed;
     const zeta = 1 - cfg.bounce * 0.8;
 
     // extra floors stack on one at a time; the mesh grows in y from its base
-    const n = cfg.extraFloors;
+    const n = Math.min(extraFloors ?? cfg.extraFloors, MAX_FLOORS);
     let floors = 0;
     for (let k = 0; k < MAX_FLOORS; k++) {
       const on = k < n && p > (FLOORS_END * k) / n + 0.001;
@@ -646,6 +653,8 @@ export const Heroes = ({
               navRef={navRef}
               plain
               buildTime={hb.buildTime}
+              extraFloors={hb.floors}
+              remap={handelsbankenRemap}
             />
             <HandelsbankenExtras
               hero={h}

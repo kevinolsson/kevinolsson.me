@@ -9,7 +9,8 @@ import { useLifeClock } from "./lifeClock";
  * Small crowds for the workplaces' rooftops, in the street people's style (box legs, shirt and
  * head, size 1.4). Each person has a pose: standing (a slow sway), sitting (on a chair), dancing
  * (bob and twist on the beat, arms pumping if they have them) or playing (stepping side to side,
- * as at a ping pong table). They move on the life clock, so they step with the timelapse.
+ * as at a ping pong table). People with a door walk out of it to their spot as they arrive.
+ * They move on the life clock, so they step with the timelapse.
  * Positions are in the parent's frame; local +x is where a person faces.
  */
 
@@ -25,6 +26,8 @@ export interface Person {
   phase: number;
   // how far a player steps side to side (m)
   reach?: number;
+  // a door they walk out of to get to their spot (else they are just there)
+  from?: [number, number];
 }
 
 // What the build drives: how much of the crowd has arrived (0..1), in list order.
@@ -40,6 +43,7 @@ export interface CrowdColors {
 
 export const FIG = 1.4; // people size, as in the street crowds
 const SEAT = 0.45; // how much lower a seated person is (at size 1)
+const WALK = 4.5; // walking speed (m/s), brisk: it is a timelapse
 
 const box = (
   w: number,
@@ -107,9 +111,19 @@ export const Crowd = ({
   }, [people, armIdx, colors.shirts, colors.skins]);
 
   const st = React.useMemo(
-    () => ({ t: 0, acc: 0, o: new THREE.Object3D(), last: -1 }),
+    () => ({
+      t: 0,
+      acc: 0,
+      o: new THREE.Object3D(),
+      last: -1,
+      walking: false,
+      // when each person came out of the door (-1 not there)
+      since: new Float32Array(0)
+    }),
     []
   );
+  if (st.since.length !== people.length)
+    st.since = new Float32Array(people.length).fill(-1);
   useFrame((_, delta) => {
     st.acc += Math.min(delta, 0.1);
     const shown = Math.round(
@@ -117,22 +131,45 @@ export const Crowd = ({
     );
     // nothing to move while nobody is there
     if (shown === 0 && st.last === 0) return;
-    if (!clock.tick && shown === st.last) return;
+    if (!clock.tick && shown === st.last && !st.walking) return;
     st.last = shown;
     st.t += st.acc;
     st.acc = 0;
     const beat = (st.t * bpm) / 60;
     const o = st.o;
     let a = 0;
+    st.walking = false;
     for (let i = 0; i < people.length; i++) {
       const p = people[i];
       const on = i < shown;
+      if (!on) st.since[i] = -1;
+      else if (st.since[i] < 0) st.since[i] = st.t;
       const ph = beat * Math.PI * 2 + p.phase;
       let px = p.x;
       let pz = p.z;
       let lift = 0;
       let turn = Math.sin(ph / 8) * 0.15;
-      if (p.pose === "dance") {
+      // on the way out of the door: walk, bobbing a little with each step
+      let yaw = p.yaw;
+      let walking = false;
+      if (on && p.from) {
+        const dx = p.x - p.from[0];
+        const dz = p.z - p.from[1];
+        const dist = Math.hypot(dx, dz);
+        const went = (st.t - st.since[i]) * WALK;
+        if (went < dist) {
+          walking = true;
+          st.walking = true;
+          px = p.from[0] + (dx / dist) * went;
+          pz = p.from[1] + (dz / dist) * went;
+          yaw = Math.atan2(-dz, dx);
+          lift = Math.abs(Math.sin(went * 2.2)) * 0.12;
+          turn = 0;
+        }
+      }
+      if (walking) {
+        // already set
+      } else if (p.pose === "dance") {
         lift = Math.abs(Math.sin(ph / 2)) * 0.35;
         turn = Math.sin(ph / 4) * 0.5;
       } else if (p.pose === "sit") {
@@ -147,7 +184,7 @@ export const Crowd = ({
       }
       const s = on ? FIG : 0.0001;
       o.position.set(px, y + lift, pz);
-      o.rotation.set(0, p.yaw + turn, 0);
+      o.rotation.set(0, yaw + turn, 0);
       o.scale.set(s, s, s);
       o.updateMatrix();
       legsRef.current?.setMatrixAt(i, o.matrix);

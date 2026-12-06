@@ -329,6 +329,8 @@ export interface Project {
   // a Behance link; projects without one open their own page here
   external?: string;
   story?: ProjectStory;
+  // left off the site for now (its grid card and its page); see TODO.md
+  hidden?: boolean;
 }
 
 // the grid's captions, from the doc
@@ -356,10 +358,12 @@ const nameOf = (title: string): string => {
 
 const clvr = legacyProjects.find(p => p.name.endsWith("clvr-benefits"));
 
-// The two projects with their own page here.
+// The two projects with their own page here. Both are hidden until Kevin has written them
+// (TODO.md): flip `hidden` off to bring a project back.
 const featured: Project[] = [
   {
     slug: "clvr-benefits",
+    hidden: true,
     name: "CLVR Benefits",
     caption: CAPTIONS["CLVR Benefits"],
     thumbnail: clvr?.thumbnail,
@@ -389,6 +393,7 @@ const featured: Project[] = [
   },
   {
     slug: "draft-dota",
+    hidden: true,
     name: "Draft Dota",
     caption: CAPTIONS["Draft Dota"],
     story: {
@@ -422,7 +427,9 @@ const behance: Project[] = legacyProjects
     };
   });
 
-export const projects: Project[] = [...featured, ...behance];
+export const projects: Project[] = [...featured, ...behance].filter(
+  p => !p.hidden
+);
 export const projectsCopy = {
   heading: "Projects",
   missingThumbnail: "Thumbnail to come",

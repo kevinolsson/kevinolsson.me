@@ -56,7 +56,8 @@
   --color-grey-700: #453751;
 
   /* Theme-dependent colors. Light values here, dark values in `.dark` below. */
-  --color-primary: #d7398d;
+  /* a touch deeper than the old #d7398d so links on white pass WCAG AA (5.0:1) */
+  --color-primary: #c92e82;
   --color-secondary: #30815a;
   --color-foreground: #27222c;
   --color-background: #ffffff;

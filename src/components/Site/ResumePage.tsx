@@ -211,7 +211,7 @@ export const ResumePage = (): React.JSX.Element => {
           </div>
           <p
             ref={hintRef}
-            className="absolute inset-x-0 bottom-8 m-0 flex items-center gap-2 type-body2 text-foreground/60 transition-opacity duration-200"
+            className="absolute inset-x-0 bottom-8 m-0 flex items-center gap-2 type-body2 text-foreground/70 transition-opacity duration-200"
           >
             <svg
               aria-hidden="true"

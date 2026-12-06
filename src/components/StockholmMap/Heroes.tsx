@@ -14,6 +14,7 @@ import {
 } from "./cityGeometry";
 import { useBuildingMaterial, WindowLook } from "./buildingMaterial";
 import { Look } from "./CameraRig";
+import { Nav } from "./nav";
 
 /*
  * The workplace buildings (heroes), their pins and their HTML labels.
@@ -71,20 +72,26 @@ const useHeroControls = () =>
       step: 0.1,
       label: "take down (s)"
     },
-    hold: { value: 0.05, min: 0, max: 0.4, step: 0.01, label: "hold at stop" },
+    hold: {
+      value: 0.05,
+      min: 0,
+      max: 0.4,
+      step: 0.01,
+      label: "built from zoom"
+    },
     leave: {
       value: 0.3,
       min: 0.02,
       max: 1,
       step: 0.01,
-      label: "leave window"
+      label: "comes down over"
     },
     arrive: {
-      value: 0.3,
+      value: 0.35,
       min: 0.02,
       max: 1,
       step: 0.01,
-      label: "arrive window"
+      label: "builds up over"
     },
     bounce: { value: 0.6, min: 0, max: 1, step: 0.05, label: "pop bounce" },
     popSpeed: {
@@ -143,10 +150,15 @@ const tmpQ = new THREE.Quaternion();
 const tmpP = new THREE.Vector3();
 const tmpS = new THREE.Vector3();
 
-// 1 while parked at the stop, ramping to 0 over the leave window after it and the arrive window before it.
-const targetAt = (t: number, stop: number, c: HeroConfig) => {
-  const d = t - stop;
-  const a = (Math.abs(d) - c.hold) / (d > 0 ? c.leave : c.arrive);
+/*
+ * 1 when the camera is zoomed in on this stop, ramping down to 0 as it zooms out. The ramp spans the
+ * last share of the zoom ("builds up over" coming in, "comes down over" going out); "built from zoom"
+ * is how far short of full zoom it already counts as built. Every other stop is 0.
+ */
+const targetAt = (nav: Nav, stop: number, c: HeroConfig) => {
+  if (nav.stop !== stop) return 0;
+  const w = nav.dir < 0 ? c.leave : c.arrive;
+  const a = (1 - c.hold - nav.z) / w;
   return a <= 0 ? 1 : a >= 1 ? 0 : 1 - a;
 };
 
@@ -362,7 +374,7 @@ const HeroBuilding = ({
   look,
   cfg,
   shapes,
-  tRef
+  navRef
 }: {
   hero: Hero;
   stop: number;
@@ -371,7 +383,7 @@ const HeroBuilding = ({
   look: Look;
   cfg: HeroConfig;
   shapes: Shapes;
-  tRef: React.RefObject<number>;
+  navRef: React.RefObject<Nav>;
 }) => {
   // the brand color is always set; how much of it shows is driven per frame below
   const mat = useBuildingMaterial(palette, windowLook(look), hero.color);
@@ -458,7 +470,7 @@ const HeroBuilding = ({
   // before the default priority, so the labels read this frame's heights
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
-    const target = targetAt(tRef.current ?? 0, stop, cfg);
+    const target = targetAt(navRef.current, stop, cfg);
     anim.p += Math.min(
       Math.max(target - anim.p, -dt / cfg.downTime),
       dt / cfg.buildTime
@@ -625,14 +637,14 @@ export const Heroes = ({
   heroes,
   palette,
   look,
-  // timeline value, read in useFrame (0 = overview, i = stop i)
-  tRef
+  // where the camera is, read in useFrame
+  navRef
 }: {
   data: CityData;
   heroes: Hero[];
   palette: string[];
   look: Look;
-  tRef: React.RefObject<number>;
+  navRef: React.RefObject<Nav>;
 }) => {
   const cfg = useHeroControls();
   const shapes = React.useMemo<Shapes>(
@@ -661,7 +673,7 @@ export const Heroes = ({
           look={look}
           cfg={cfg}
           shapes={shapes}
-          tRef={tRef}
+          navRef={navRef}
         />
       ))}
     </group>
@@ -672,17 +684,25 @@ export const Heroes = ({
 export const LabelProjector = ({
   heroes,
   labelRefs,
-  enabled
+  enabled,
+  screen
 }: {
   heroes: Hero[];
   labelRefs: React.RefObject<(HTMLDivElement | null)[]>;
   enabled: boolean;
+  // where each workplace is on screen (x, y per hero, in px), for picking one by pointer
+  screen?: React.RefObject<number[]>;
 }) => {
   const { camera, size } = useThree();
   const v = React.useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
     for (let i = 0; i < heroes.length; i++) {
       const h = heroes[i];
+      if (screen?.current) {
+        v.set(h.center[0], h.height, h.center[1]).project(camera);
+        screen.current[2 * i] = (v.x * 0.5 + 0.5) * size.width;
+        screen.current[2 * i + 1] = (-v.y * 0.5 + 0.5) * size.height;
+      }
       const el = labelRefs.current?.[i];
       if (!el) continue;
       const a = anims.get(h);

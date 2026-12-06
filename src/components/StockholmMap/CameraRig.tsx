@@ -1,6 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
+import { Nav, zoomPath } from "./nav";
 
 export type Look = Record<string, any>;
 export interface Keyframe {
@@ -11,29 +12,13 @@ export interface Keyframe {
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
-// Camera position along the timeline: overview first, then each stop in career order.
-const sampleCamera = (keys: Keyframe[], t: number, arc: number): Keyframe => {
-  if (!keys.length) return { x: 0, z: 0, h: 1000 };
-  const i = Math.min(Math.floor(t), keys.length - 2);
-  const u = smooth(Math.min(Math.max(t - i, 0), 1));
-  const a = keys[i];
-  const b = keys[i + 1] ?? keys[i];
-  const dist = Math.hypot(b.x - a.x, b.z - a.z);
-  return {
-    x: a.x + (b.x - a.x) * u,
-    z: a.z + (b.z - a.z) * u,
-    // pull back while traveling, more for longer trips (eased in, so a stop stays close a moment)
-    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) ** 2 * dist * arc
-  };
-};
-
 /*
- * The sun during a flight between two stops: a timelapse day. It turns a full circle (or more)
- * around the city, dips lower mid-flight so shadows stretch, and warms toward its sunset color.
- * Parked on a stop it is exactly the dialed-in sun, so every stop looks the same.
+ * The sun while zooming between the overview and a stop: a timelapse day. It turns a full circle
+ * (or more) around the city, dips lower half way so shadows stretch, and warms toward its sunset
+ * color. At the overview and at every stop it is exactly the dialed-in sun.
  */
-const sunAt = (t: number, look: Look) => {
-  const u = Math.min(Math.max(t - Math.floor(t), 0), 1);
+const sunAt = (z: number, look: Look) => {
+  const u = 1 - Math.min(Math.max(z, 0), 1);
   const mid = Math.sin(Math.PI * u);
   return {
     az: look.sunAzimuth + 360 * look.sunTurns * smooth(u),
@@ -43,16 +28,17 @@ const sunAt = (t: number, look: Look) => {
 };
 
 /*
- * Orthographic camera at a fixed turn and tilt that follows the timeline.
+ * Orthographic camera at a fixed turn and tilt, zooming between the overview (keys[0]) and the
+ * stop in focus (keys[nav.stop]).
  * The sun moves with the view so shadows stay sharp at every zoom.
  */
 export const CameraRig = React.memo(function CameraRig({
   keys,
-  tRef,
+  navRef,
   look
 }: {
   keys: Keyframe[];
-  tRef: React.RefObject<number>;
+  navRef: React.RefObject<Nav>;
   look: Look;
 }) {
   const { camera, size } = useThree();
@@ -61,7 +47,9 @@ export const CameraRig = React.memo(function CameraRig({
   const day = React.useMemo(() => new THREE.Color(), []);
   const dusk = React.useMemo(() => new THREE.Color(), []);
   useFrame((_, dt) => {
-    const target = sampleCamera(keys, tRef.current ?? 0, look.flightArc);
+    const nav = navRef.current;
+    const o = keys[0] ?? { x: 0, z: 0, h: 1000 };
+    const target = zoomPath(o, keys[nav.stop] ?? o, nav.stop ? nav.z : 0);
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
     const k = 1 - Math.exp(-dt * 10);
@@ -92,7 +80,7 @@ export const CameraRig = React.memo(function CameraRig({
 
     const light = sun.current;
     if (light) {
-      const s = sunAt(tRef.current ?? 0, look);
+      const s = sunAt(nav.stop ? nav.z : 0, look);
       const saz = THREE.MathUtils.degToRad(s.az);
       const sel = THREE.MathUtils.degToRad(s.el);
       day.set(look.sunColor);

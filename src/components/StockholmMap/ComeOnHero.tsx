@@ -7,6 +7,7 @@ import { useBuildingMaterial } from "./buildingMaterial";
 import { Look } from "./CameraRig";
 import { Nav } from "./nav";
 import { motion, useLifeClock } from "./lifeClock";
+import { tripNow } from "./flight";
 import { FONTS, wordLetters } from "./heroLetters";
 import {
   anims,
@@ -56,7 +57,10 @@ import { Party, PartyRig, XYZ } from "./party";
  * come down floor by floor, then the whole complex rises on one floor clock inside one scaffold,
  * the drum tops out and the second crane lowers the wheel onto it, the tower tops out, the logo
  * pops out letter by letter, the flag goes up, the accent lines light, and the site clears.
- * Leaving plays it backwards. Owns the "ComeOn" Tweak folder.
+ * Leaving, it goes down the slot: the wheel spins up hard, the ball flies out of it, the party pops
+ * away and the whole casino drops into the ground in one go, a green ring glowing where the drum
+ * went, then the old blocks rise back up (with the slot exit off, or caught half built, it plays
+ * the construction backwards). Owns the "ComeOn" Tweak folder.
  */
 
 const BRAND = "#39F56A";
@@ -277,7 +281,15 @@ const useComeOnControls = () =>
         cone: { value: "#3B3F46", label: "cone" },
         chrome: { value: "#DADDE1", label: "chrome" },
         rpm: { value: 2.5, min: 0, max: 30, step: 0.5, label: "spin (rpm)" },
-        ball: true
+        ball: true,
+        slot: { value: true, label: "goes down the slot when leaving" },
+        slotTime: {
+          value: 1.6,
+          min: 0.5,
+          max: 5,
+          step: 0.1,
+          label: "slot exit (s)"
+        }
       },
       { collapsed: true }
     ),
@@ -912,6 +924,19 @@ export const ComeOnHero = ({
   const flagRef = React.useRef<THREE.Group>(null);
   const letterRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const pinRef = React.useRef<THREE.Group>(null);
+  const ringRef = React.useRef<THREE.Mesh>(null);
+  const ringMat = React.useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: BRAND,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: false
+      }),
+    []
+  );
+  React.useEffect(() => () => ringMat.dispose(), [ringMat]);
   const truckRefs = React.useRef<(THREE.Group | null)[]>([]);
   const mixerRefs = React.useRef<(THREE.Group | null)[]>([]);
 
@@ -959,7 +984,16 @@ export const ComeOnHero = ({
       spin: 0,
       ball: 0,
       ballOn: false,
-      tmp: [0, 0, 0]
+      tmp: [0, 0, 0],
+      // the slot exit: its clock (0..1) and length, whether it's on, whether the casino is gone
+      exit: 0,
+      exitTime: 1,
+      exiting: false,
+      gone: false,
+      // the ball, once it flies out of the wheel: where it is and how fast (wheel space)
+      ballFly: false,
+      bp: new THREE.Vector3(),
+      bv: new THREE.Vector3()
     }),
     []
   );
@@ -1148,10 +1182,10 @@ export const ComeOnHero = ({
   const live = (dt: number) => {
     st.life += dt;
     const omega = (c.rpm * Math.PI * 2) / 60;
-    st.spin += omega * dt;
+    if (!st.exiting) st.spin += omega * dt;
     if (wheel.rotor) wheel.rotor.rotation.y = st.spin;
     const ball = wheel.ball;
-    if (ball && st.ballOn) {
+    if (ball && st.ballOn && !st.ballFly) {
       // one game every 12 s: laps against the wheel, spirals in, rides in a pocket
       const PERIOD = 12;
       const ph = (st.life % PERIOD) / PERIOD;
@@ -1185,6 +1219,82 @@ export const ComeOnHero = ({
     for (const d of mixerRefs.current) if (d) d.rotation.x += dt * 2.5;
   };
 
+  /*
+   * Going down the slot, every frame on its own clock (st.exit, 0..1): the wheel spins up hard,
+   * the ball flies out in an arc, the deck and the party pop away, then the whole complex (tower,
+   * drum, wings, all their windows) drops into the ground, faster and faster, a green ring glowing
+   * round the drum's foot, and the old blocks rise back up as it goes.
+   */
+  const sinkables = () => [
+    towerRef.current,
+    drumRef.current,
+    winRef.current,
+    ...wingRefs.current
+  ];
+  const endExit = (gone: boolean) => {
+    st.exiting = false;
+    st.gone = gone;
+    st.ballFly = false;
+    for (const o of sinkables()) if (o) o.position.y = 0;
+    if (wheel.ball) wheel.ball.scale.setScalar(1);
+    if (ringRef.current) ringRef.current.visible = false;
+    if (gone) {
+      // nothing left to pop back out: the springs start from nothing next time
+      anim.x.fill(0);
+      anim.v.fill(0);
+      st.acc = 1e3;
+    }
+  };
+  const slotExit = (dt: number) => {
+    st.exit = Math.min(1, st.exit + dt / st.exitTime);
+    const e = st.exit;
+    // the wheel spins up hard
+    const base = (c.rpm * Math.PI * 2) / 60;
+    st.spin += THREE.MathUtils.lerp(base, 16, smooth(0, 0.45, e)) * dt;
+    if (wheel.rotor) wheel.rotor.rotation.y = st.spin;
+    // the whole complex drops into the ground, faster and faster
+    const k = THREE.MathUtils.clamp((e - 0.22) / 0.78, 0, 1);
+    const depth = (H + c.pole + 6) * k * k;
+    for (const o of sinkables()) if (o) o.position.y = -depth;
+    // the ball flies out of the wheel in an arc, held to its course as the drum drops
+    const ball = wheel.ball;
+    if (ball && st.ballOn) {
+      if (!st.ballFly && e >= 0.1) {
+        st.ballFly = true;
+        st.bp.copy(ball.position);
+        const r = Math.hypot(st.bp.x, st.bp.z) || 1;
+        st.bv.set((st.bp.x / r) * 0.9 * R, 1.4 * R, (st.bp.z / r) * 0.9 * R);
+      }
+      if (st.ballFly) {
+        st.bv.y -= 2.2 * R * dt;
+        st.bp.addScaledVector(st.bv, dt);
+        ball.visible = true;
+        ball.position.set(st.bp.x, st.bp.y + depth, st.bp.z);
+        ball.scale.setScalar(3.5);
+      }
+    }
+    // the party pops away first
+    const party = Math.max(0, 1 - e / 0.12);
+    deckRig.k = Math.min(deckRig.k, party);
+    partyRig.k = Math.min(partyRig.k, party);
+    // a green ring glows round the drum's foot while it goes
+    const ring = ringRef.current;
+    if (ring) {
+      ring.visible = e > 0.2 && e < 1;
+      ring.scale.setScalar(1 + 0.08 * Math.sin(e * 40));
+      ringMat.opacity =
+        0.9 * Math.min(1, (e - 0.2) / 0.1) * (1 - smooth(0.85, 1, e));
+    }
+    // the old blocks rise back up as the casino goes
+    const back = smooth(0.78, 1, e);
+    for (const m of oldRefs.current) {
+      if (!m) continue;
+      m.visible = back > 0;
+      m.scale.y = Math.max(back, 0.001);
+    }
+    if (e >= 1) endExit(true);
+  };
+
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const target = targetAt(navRef.current, stop, timeline);
@@ -1197,11 +1307,36 @@ export const ComeOnHero = ({
       navRef.current,
       stop
     );
+    const leaving = target < anim.p - 1e-4;
+    if (
+      !st.exiting &&
+      !st.gone &&
+      leaving &&
+      anim.p >= 0.9 &&
+      c.slot &&
+      wheelOn &&
+      !motion.reduced
+    ) {
+      // on a long hop it's down by the end of the camera's glide out
+      const nav = navRef.current;
+      const trip = tripNow(nav);
+      st.exitTime =
+        trip.long && nav.from === stop
+          ? Math.min(c.slotTime, Math.max(trip.secs * trip.outK, 0.5))
+          : c.slotTime;
+      st.exiting = true;
+      st.exit = 0;
+      st.ballFly = false;
+    }
+    // coming back while it's going down or gone: back to the construction, from where it is
+    if ((st.exiting || st.gone) && target > anim.p + 1e-4) endExit(false);
     st.acc += dt;
     if (st.acc >= (c.steps > 0 ? 1 / c.steps : 0)) {
-      build(anim.p, st.acc);
+      // while it goes down the slot the complex stays whole; once gone, only the old blocks
+      build(st.exiting ? 1 : st.gone ? 0 : anim.p, st.acc);
       st.acc = 0;
     }
+    if (st.exiting) slotExit(dt);
     st.lifeAcc += motion.reduced ? 0 : dt;
     if (clock.tick) {
       live(st.lifeAcc);
@@ -1330,6 +1465,19 @@ export const ComeOnHero = ({
             />
           </group>
         </group>
+      )}
+
+      {/* the slot exit's green ring round the drum's foot */}
+      {wheelOn && (
+        <mesh
+          ref={ringRef}
+          position={[cx.drum.x, 0.5, cx.drum.z]}
+          rotation-x={Math.PI / 2}
+          material={ringMat}
+          visible={false}
+        >
+          <torusGeometry args={[R + 1.2, 1.2, 8, 64]} />
+        </mesh>
       )}
 
       {/* the annexes */}

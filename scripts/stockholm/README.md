@@ -30,3 +30,16 @@ cp scripts/stockholm/cache/city.base.json public/stockholm/city.json
 python3 scripts/stockholm/add_detail.py && python3 scripts/stockholm/add_green.py
 python3 scripts/stockholm/split_roads.py
 ```
+
+## Editing and loading
+
+The browser builds the 3D city from `city.json` when the page loads, in two web workers
+(`src/components/StockholmMap/cityWorker.ts`), so there is nothing to bake or regenerate by hand:
+
+- **An override or the map data:** re-run the chain above from `cp …city.base.json` to
+  `split_roads.py`, then reload. In dev the page warns in the console if `split_roads.py` was
+  skipped (the map still works, it just builds slower).
+- **An area, a hero or any other component:** just save; the dev server reloads it.
+- **A color, a size or a toggle:** Tweak panel, live, no rebuild.
+- **The loading picture** (`public/stockholm/overview-preview.webp`) only goes stale when the
+  overview changes a lot: re-run `make_preview.mjs` with the dev server up.

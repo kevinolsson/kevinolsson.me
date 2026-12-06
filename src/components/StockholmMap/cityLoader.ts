@@ -62,6 +62,18 @@ const buildHere = (data: CityData): CityScene => {
   return scene;
 };
 
+// In dev: the road surface should come cut into tiles (scripts/stockholm/split_roads.py), or it
+// takes seconds to triangulate.
+const warnIfUnsplit = (data: CityData) => {
+  const heavy = data.roads.filter(rings => rings.length > 41).length;
+  if (heavy)
+    // eslint-disable-next-line no-console -- a dev-only hint for whoever edits the map data
+    console.warn(
+      `Stockholm map: ${heavy} road polygon(s) with more than 40 holes. ` +
+        "Run python3 scripts/stockholm/split_roads.py (see scripts/stockholm/README.md)."
+    );
+};
+
 let city: Promise<{ data: CityData; scene: CityScene }> | null = null;
 export const loadCity = () => {
   city ??= loadCityText()
@@ -69,6 +81,7 @@ export const loadCity = () => {
       performance.mark("sm:build-start");
       const built = Promise.all([runJob(text, "city"), runJob(text, "extras")]);
       const data = JSON.parse(text) as CityData;
+      if (import.meta.env.DEV) warnIfUnsplit(data);
       const scene = await built
         .then(([packed, extras]) => {
           const s = unpackScene(packed);

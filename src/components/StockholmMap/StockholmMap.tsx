@@ -36,6 +36,8 @@ import { createNav, Leg, Nav, placeOf, tourLegs } from "./nav";
 import { resetControls } from "./levaDefaults";
 import { loadCityText, MapPoster, posterReady } from "./MapPoster";
 import { loadCity } from "./cityLoader";
+import { NightDriver, NightSky } from "./Night";
+import { nightLook, nightUniforms } from "./night";
 import "./StockholmMap.css";
 
 const paletteOf = (look: Look): string[] => [
@@ -116,7 +118,13 @@ const City = React.memo(function City({
   const buildingMat = useBuildingMaterial(palette, windowLook(look));
   return (
     <group>
-      <hemisphereLight args={[look.skyLight, look.groundLight, look.ambient]} />
+      {/* the sky light: the Light folder's by day, navy and dimmer at night (Night.tsx) */}
+      <NightSky
+        sky={look.skyLight}
+        ground={look.groundLight}
+        ambient={look.ambient}
+        background={look.background}
+      />
       <mesh position={[b.cx, 0, b.cz]} rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[b.w, b.d]} />
         <meshLambertMaterial color={look.land} />
@@ -214,14 +222,34 @@ export interface StockholmMapProps {
   embedded?: boolean;
   place?: string;
   tour?: boolean;
+  // the night look (the site's dark mode); left out, the Night folder's mode decides
+  night?: boolean;
 }
+
+// Is the page in dark mode (ThemeProvider's .dark on <html>)? Follows it live.
+const useDarkPage = () => {
+  const read = () =>
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("dark");
+  const [dark, setDark] = React.useState(read);
+  React.useEffect(() => {
+    const o = new MutationObserver(() => setDark(read()));
+    o.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+    return () => o.disconnect();
+  }, []);
+  return dark;
+};
 // seconds the embedded tour rests at each place
 const TOUR_PAUSE = 6;
 
 export const StockholmMap = ({
   embedded = false,
   place = "overview",
-  tour = false
+  tour = false,
+  night: nightProp
 }: StockholmMapProps = {}): React.JSX.Element => {
   const [city, setCity] = React.useState<CityScene | null>(null);
   const [data, setData] = React.useState<CityData | null>(null);
@@ -596,8 +624,92 @@ export const StockholmMap = ({
       pins: false,
       labels: false,
       glaze: { value: true, label: "brand color" }
-    })
+    }),
+    // the night look (night.ts): the site's dark mode, or set here; lamps and car lights have
+    // theirs in the same folder (Streets, Life)
+    Night: folder(
+      {
+        nightMode: {
+          value: "theme",
+          options: ["theme", "day", "night"],
+          label: "mode"
+        },
+        nightFade: {
+          value: 1,
+          min: 0,
+          max: 4,
+          step: 0.1,
+          label: "day to night (s)"
+        },
+        nightBackground: { value: "#0E1630", label: "sky" },
+        nightSky: { value: "#2A3A6E", label: "sky light" },
+        nightGround: { value: "#0C0F1A", label: "ground light" },
+        nightAmbient: {
+          value: 0.55,
+          min: 0,
+          max: 3,
+          step: 0.05,
+          label: "sky light strength"
+        },
+        moonColor: { value: "#7F98E0", label: "moon color" },
+        moon: { value: 0.32, min: 0, max: 4, step: 0.05, label: "moon" },
+        litShare: {
+          value: 0.42,
+          min: 0,
+          max: 1,
+          step: 0.01,
+          label: "lit windows"
+        },
+        litColor: { value: "#FFC56E", label: "window light" },
+        windowGlow: {
+          value: 1.1,
+          min: 0,
+          max: 3,
+          step: 0.05,
+          label: "window glow"
+        },
+        signGlow: {
+          value: 0.9,
+          min: 0,
+          max: 3,
+          step: 0.05,
+          label: "sign glow"
+        }
+      },
+      { collapsed: true }
+    )
   });
+
+  // night: the page's dark mode (the site passes it), or the Night folder's mode on its own page
+  const darkPage = useDarkPage();
+  const isNight =
+    nightProp ??
+    (look.nightMode === "night" || (look.nightMode === "theme" && darkPage));
+  React.useEffect(() => {
+    nightLook.fade = look.nightFade;
+    nightLook.background.set(look.nightBackground);
+    nightLook.sky.set(look.nightSky);
+    nightLook.ground.set(look.nightGround);
+    nightLook.ambient = look.nightAmbient;
+    nightLook.moonColor.set(look.moonColor);
+    nightLook.moon = look.moon;
+    nightLook.signGlow = look.signGlow;
+    nightUniforms.uLitShare.value = look.litShare;
+    nightUniforms.uLitColor.value.set(look.litColor);
+    nightUniforms.uWinGlow.value = look.windowGlow;
+  }, [
+    look.nightFade,
+    look.nightBackground,
+    look.nightSky,
+    look.nightGround,
+    look.nightAmbient,
+    look.moonColor,
+    look.moon,
+    look.signGlow,
+    look.litShare,
+    look.litColor,
+    look.windowGlow
+  ]);
 
   const keys: Keyframe[] = React.useMemo(() => {
     if (!city) return [];
@@ -875,7 +987,7 @@ export const StockholmMap = ({
   return (
     <div
       className={embedded ? "sm-layout sm-embedded" : "sm-layout"}
-      style={{ background: look.background }}
+      style={{ background: isNight ? look.nightBackground : look.background }}
     >
       <Leva hidden={!tweak} collapsed={false} titleBar={{ title: "Tweak" }} />
       <section
@@ -911,6 +1023,7 @@ export const StockholmMap = ({
             frameloop={warm ? "always" : "never"}
           >
             <color attach="background" args={[look.background]} />
+            <NightDriver on={isNight} />
             <FirstFrame onDrawn={() => setDrawn(true)} />
             <LifeClockDriver
               clock={clock}

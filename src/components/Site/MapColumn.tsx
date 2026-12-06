@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { avatar } from "data/site";
 import { MapPoster } from "../StockholmMap/MapPoster";
+import { useTheme } from "../ThemeProvider/ThemeProvider";
 import { Avatar } from "../Avatar/Avatar";
 import { SiteFooter } from "./SiteFooter";
 import type { MapScene } from "./siteMap";
@@ -38,6 +39,8 @@ export const MapColumn = ({
   // animate width changes (only while sliding between pages, not on window resizes)
   slide: boolean;
 }): React.JSX.Element => {
+  // dark mode is night on the map
+  const { theme } = useTheme();
   const [inner, setInner] = React.useState(width);
   React.useEffect(() => {
     if (width >= inner) {
@@ -72,7 +75,12 @@ export const MapColumn = ({
         style={{ width: `${inner}vw` }}
       >
         <React.Suspense fallback={<MapPoster message="Loading the map…" />}>
-          <StockholmMap embedded place={scene.place} tour={scene.tour} />
+          <StockholmMap
+            embedded
+            place={scene.place}
+            tour={scene.tour}
+            night={theme === "dark"}
+          />
         </React.Suspense>
       </div>
 

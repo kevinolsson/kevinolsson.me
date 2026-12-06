@@ -5,6 +5,7 @@ import { cameraAt, Nav } from "./nav";
 import { useFlightControls } from "./flightControls";
 import { flightCtx, isLongHop } from "./flight";
 import { motion, useLifeClock } from "./lifeClock";
+import { night, nightLook } from "./night";
 
 export type Look = Record<string, any>;
 export interface Keyframe {
@@ -211,6 +212,12 @@ export const CameraRig = React.memo(function CameraRig({
       dusk.set(look.sunsetColor);
       light.color.copy(day).lerp(dusk, s.warm);
       light.intensity = look.sun * (1 + look.sunPunch * s.on);
+      // at night the sun gives way to a dim, cool moon (same place behind us, so shadows still read)
+      const ne = night.e;
+      if (ne > 0) {
+        light.color.lerp(nightLook.moonColor, ne);
+        light.intensity += (nightLook.moon - light.intensity) * ne;
+      }
       light.position.set(
         x + Math.sin(saz) * Math.cos(sel) * 3000,
         Math.sin(sel) * 3000,

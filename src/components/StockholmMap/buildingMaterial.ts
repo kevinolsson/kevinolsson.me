@@ -2,6 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import { WALL_SLOTS, ROOF_SLOTS, ROOF_CODE } from "./cityGeometry";
 import { popTexture, POPS_H, POPS_W } from "./routePops";
+import { nightUniforms } from "./night";
 
 export const PALETTE_SIZE = WALL_SLOTS + ROOF_SLOTS;
 
@@ -55,7 +56,9 @@ export const useBuildingMaterial = (
       uMullion: { value: 0.32 },
       // route pops (RoutePops): per building, its stretch and its base height
       uPops: { value: popTexture },
-      uPopsSize: { value: new THREE.Vector2(POPS_W, POPS_H) }
+      uPopsSize: { value: new THREE.Vector2(POPS_W, POPS_H) },
+      // night (night.ts): shared by every building material, so one write updates them all
+      ...nightUniforms
     };
     const m = new THREE.MeshLambertMaterial({ color: "#ffffff" });
     m.onBeforeCompile = shader => {
@@ -121,6 +124,10 @@ uniform float uFloor;
 uniform float uBay;
 uniform float uWinH;
 uniform float uMullion;
+uniform float uNight;
+uniform float uLitShare;
+uniform vec3 uLitColor;
+uniform float uWinGlow;
 varying vec3 vPal;
 varying vec3 vWorld;
 varying vec3 vFaceNormal;
@@ -130,6 +137,8 @@ varying float vTop;`
           "vec4 diffuseColor = vec4( diffuse, opacity );",
           `vec3 base = mix(vPal, uOverride, uUseOverride * step(vWorld.y, uGlazeY));
 vec3 surface = base;
+// at night some windows are lit: they glow warm (added to the emissive below)
+vec3 nightGlow = vec3(0.0);
 if (uWindows > 0.5 && vTop > 0.0 && abs(vFaceNormal.y) < 0.5) {
   float y = vWorld.y;
   float along = dot(vWorld.xz, vec2(-vFaceNormal.z, vFaceNormal.x));
@@ -142,9 +151,24 @@ if (uWindows > 0.5 && vTop > 0.0 && abs(vFaceNormal.y) < 0.5) {
   vec3 near = mix(base, uGlass, win);
   vec3 far = mix(base, uGlass, 0.2);
   float px = max(fwidth(y / uFloor), fwidth(along / uBay));
-  surface = mix(near, far, smoothstep(0.12, 0.3, px));
+  float farness = smoothstep(0.12, 0.3, px);
+  surface = mix(near, far, farness);
+  if (uNight > 0.0) {
+    // which windows are lit: a hash of the floor, the bay and the wall's direction
+    vec2 cellId = vec2(floor(y / uFloor), floor(along / uBay));
+    float h = fract(sin(dot(cellId + vFaceNormal.xz * 17.0, vec2(12.9898, 78.233))) * 43758.5453);
+    float lit = step(h, uLitShare) * win;
+    // far away the windows blur into the wall: a faint even glow instead
+    float glow = mix(lit, uLitShare * 0.07 * step(3.0, y) * step(y, vTop - 1.2), farness);
+    nightGlow = uLitColor * glow * uWinGlow * uNight;
+  }
 }
 vec4 diffuseColor = vec4( diffuse * surface, opacity );`
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+totalEmissiveRadiance += nightGlow;`
         );
     };
     m.userData.uniforms = uniforms;

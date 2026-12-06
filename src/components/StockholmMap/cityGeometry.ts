@@ -30,6 +30,8 @@ export interface CityStop {
   x: number;
   y: number;
   building: number;
+  // neighbours the workplace takes in when it builds up (indices into buildings)
+  annex?: number[];
 }
 
 export interface CityLane {
@@ -93,6 +95,8 @@ export interface Hero extends CityStop {
   geometry: THREE.BufferGeometry;
   center: [number, number];
   height: number;
+  // the neighbours it takes in, drawn as the city has them until the hero builds up
+  annexes: { building: number; geometry: THREE.BufferGeometry }[];
 }
 
 // Per-instance placements, 7 floats each: x, y (base height), z, sizeX, sizeY, sizeZ, rotation.
@@ -379,11 +383,11 @@ export const addBuilding = (builder: Builder, b: CityBuilding, i: number) => {
 };
 
 // Small boxes on roofs: rooftop units on most roofs, solar panel rows on some big ones.
-const roofProps = (city: CityData) => {
+const roofProps = (city: CityData, skip: Set<number>) => {
   const units: number[] = [];
   const solar: number[] = [];
   city.buildings.forEach((b, i) => {
-    if (!b.ri?.length) return;
+    if (!b.ri?.length || skip.has(i)) return;
     const { outer, holes } = normalizePolygon(b.ri[0]);
     const area = Math.abs(signedArea(outer));
     if (area < 120) return;
@@ -657,7 +661,10 @@ const mergePlacements = (a: Placements, b: Placements): Placements => {
 };
 
 export const buildCity = (city: CityData): CityScene => {
-  const heroIdx = new Set(city.stops.map(s => s.building));
+  // workplaces and the neighbours they take in are drawn by the heroes, not the city mesh
+  const heroIdx = new Set(
+    city.stops.flatMap(s => [s.building, ...(s.annex ?? [])])
+  );
   const bld = new Builder();
   city.buildings.forEach((b, i) => {
     if (!heroIdx.has(i)) addBuilding(bld, b, i);
@@ -677,7 +684,18 @@ export const buildCity = (city: CityData): CityScene => {
     const c = pts
       .reduce((acc, p) => acc.add(p), new THREE.Vector2())
       .divideScalar(pts.length);
-    return { ...s, geometry: g.geometry(), center: [c.x, -c.y], height: b.h };
+    const annexes = (s.annex ?? []).map(i => {
+      const a = new Builder();
+      addBuilding(a, city.buildings[i], i);
+      return { building: i, geometry: a.geometry() };
+    });
+    return {
+      ...s,
+      geometry: g.geometry(),
+      center: [c.x, -c.y],
+      height: b.h,
+      annexes
+    };
   });
 
   const [x0, y0, x1, y1] = city.bounds.map(v => v / 10);
@@ -688,7 +706,7 @@ export const buildCity = (city: CityData): CityScene => {
       // woods: trees close together
       scatterTrees(city.woods ?? [], 4.2, 1, 60000)
     ),
-    ...roofProps(city),
+    ...roofProps(city, heroIdx),
     markings: laneMarkings(city.lanes ?? []),
     water: layer(city.water, 0.3),
     green: layer([...city.green, ...(city.woods ?? [])], 0.6),

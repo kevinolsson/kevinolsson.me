@@ -615,6 +615,7 @@ export const Heroes = ({
             hero={h}
             stop={i + 1}
             building={data.buildings[h.building]}
+            buildings={data.buildings}
             palette={palette}
             look={look}
             timeline={cfg}

@@ -44,6 +44,10 @@ HEROES = {
     "ubiquiti": {"osm": [24968208, 1377375560, 1377375559], "c": "#EEEDE9", "rc": "#BABEC3"},
 }
 
+# Neighbours a workplace takes in when it builds up into its exaggerated version, as a map point
+# (m) inside each: ComeOn's long slab to the south, under its giant roulette.
+ANNEX = {"comeon": [(-795, 1800)]}
+
 # Left out: construction sites (and Hagastaden's unbuilt plots), so the woods north of ComeOn fill them.
 DROP = {1445275484, 1445273909, 1445273911}  # Getingen, Genomet, Lipiden
 
@@ -398,6 +402,15 @@ for s in city["stops"]:
         d = bpolys[best].distance(pt)
     s.update({"building": best, "dist": round(d, 1), "footprint": round(bpolys[best].area),
               "height": city["buildings"][best]["h"]})
+    annex = []
+    for x, y in ANNEX.get(s["id"], []):
+        inside = [i for i, pp in enumerate(bpolys) if pp.contains(Point(x, y)) and i != best]
+        if inside:
+            annex.append(max(inside, key=lambda i: city["buildings"][i]["h"]))
+    if annex:
+        s["annex"] = annex
+    else:
+        s.pop("annex", None)
     print(s["name"], "-> building", best, "h", city["buildings"][best]["h"], "area", round(bpolys[best].area), file=sys.stderr)
 
 with open(CITY, "w") as fh:

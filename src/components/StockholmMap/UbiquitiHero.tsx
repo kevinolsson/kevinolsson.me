@@ -186,14 +186,14 @@ const useUbiquitiControls = () =>
         logo: true,
         logoColor: { value: "#FFFFFF", label: "color" },
         logoHeight: {
-          value: 5.4,
+          value: 5.8,
           min: 1,
           max: 20,
           step: 0.1,
-          label: "height (m)"
+          label: "wordmark height (m)"
         },
         logoDepth: {
-          value: 1,
+          value: 1.4,
           min: 0.2,
           max: 4,
           step: 0.1,
@@ -258,10 +258,10 @@ const useUbiquitiControls = () =>
         },
         apColor: { value: "#F7F7F5", label: "dome" },
         ring: { value: "#3B8BFF", label: "light ring" },
-        drumColor: { value: "#9CC7E6", label: "drum" },
+        drumColor: { value: "#9CC7E6", label: "glass" },
         mark: { value: "#BFC2C6", label: "U" },
         markSize: {
-          value: 0.3,
+          value: 0.16,
           min: 0.1,
           max: 1,
           step: 0.01,
@@ -686,35 +686,31 @@ export const UbiquitiHero = ({
     [pl, nicheRing, H, Hr, podium, lift, ap, c.pavilion, drumR, drumH]
   );
 
-  // ---- the roof deck round the pavilion, in the building's frame around the pavilion's center
+  // ---- the roof: a wood deck over the left of it round the pavilion, a little park over the right;
+  // in the building's frame around the pavilion's center
   const deck = React.useMemo(() => {
     if (!ap || !c.deck) return null;
     const [au, av] = toUV(ap.x, ap.z);
     const R = ap.R;
-    let poly: UV[] = [
-      [au - R - 9, av - R - 6],
-      [au + R + 9, av - R - 6],
-      [au + R + 9, av + R + 9],
-      [au - R - 9, av + R + 9]
-    ];
-    // inside the roof (1.5 m in from its edges) and clear of the band over the niche
-    const roof = normalizePolygon(building.r).outer.map(q => toUV(q.x, -q.y));
-    const sign = Math.sign(ringArea(roof as XZ[])) || 1;
-    for (let i = 0; i < roof.length; i++) {
-      const a = roof[i];
-      const b = roof[(i + 1) % roof.length];
+    // the roof, 1.5 m in from its edges
+    const roofUV = normalizePolygon(building.r).outer.map(q => toUV(q.x, -q.y));
+    const sign = Math.sign(ringArea(roofUV as XZ[])) || 1;
+    let roof: UV[] = roofUV;
+    for (let i = 0; i < roofUV.length; i++) {
+      const a = roofUV[i];
+      const b = roofUV[(i + 1) % roofUV.length];
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      // inward normal
       const nu = (-sign * (b[1] - a[1])) / len;
       const nv = (sign * (b[0] - a[0])) / len;
-      poly = clip(poly, q => (q[0] - a[0]) * nu + (q[1] - a[1]) * nv - 1.5);
+      roof = clip(roof, q => (q[0] - a[0]) * nu + (q[1] - a[1]) * nv - 1.5);
     }
-    poly = clip(poly, q => pl.uS - 2 - q[0]);
+    const split = Math.min(au + R + 7, pl.uR - 8);
+    const toLocal = (poly: UV[]) => poly.map(([u, v]): UV => [u - au, v - av]);
+    const poly = toLocal(clip(roof, q => split - q[0]));
+    const parkPoly = toLocal(clip(roof, q => q[0] - split - 0.4));
     if (poly.length < 3) return null;
-    const local = poly.map(([u, v]): UV => [u - au, v - av]);
-    // furniture: a row of loungers along the front, two lounge corners, planters
-    const us = local.map(q => q[0]);
-    const vs = local.map(q => q[1]);
+    const us = poly.map(q => q[0]);
+    const vs = poly.map(q => q[1]);
     const u0 = Math.min(...us);
     const u1 = Math.max(...us);
     const v0 = Math.min(...vs);
@@ -725,9 +721,10 @@ export const UbiquitiHero = ({
         [u + m, v - m],
         [u + m, v + m],
         [u - m, v + m]
-      ].every(([x, y]) => inRing(x, y, local as XZ[]));
+      ].every(([x, y]) => inRing(x, y, poly as XZ[]));
     const clearOfDrum = (u: number, v: number, m: number) =>
       Math.hypot(u, v) > drumR + m;
+    // a row of loungers along the front, sofa corners, planters, people in pairs
     const loungers: UV[] = [];
     for (let u = u0 + 3; u <= u1 - 3; u += 3.2) {
       const v = v1 - 3;
@@ -735,8 +732,9 @@ export const UbiquitiHero = ({
     }
     const corners: UV[] = (
       [
-        [u0 + 5.5, (v0 + v1) / 2 - 2],
-        [u1 - 5.5, (v0 + v1) / 2 - 2]
+        [u0 + 5.5, v0 + 6],
+        [u0 + 5.5, (v0 + v1) / 2 + 2],
+        [u1 - 5, v0 + 6]
       ] as UV[]
     ).filter(([u, v]) => inside(u, v, 3) && clearOfDrum(u, v, 4));
     const planters: UV[] = (
@@ -747,27 +745,92 @@ export const UbiquitiHero = ({
         [u1 - 1.4, v1 - 1.4]
       ] as UV[]
     ).filter(([u, v]) => inside(u, v, 0.9));
-    // standing pairs, spread out over what's left
-    const pairs: UV[] = [];
-    for (let k = 0; k < 7; k++) {
-      let best: UV | null = null;
-      let bestD = 4.5;
-      for (let u = u0 + 2; u <= u1 - 2; u += 1.5)
-        for (let v = v0 + 2; v <= v1 - 2; v += 1.5) {
-          if (!inside(u, v, 1) || !clearOfDrum(u, v, 2)) continue;
-          let d = Infinity;
-          for (const q of [...loungers, ...corners, ...pairs])
-            d = Math.min(d, Math.hypot(q[0] - u, q[1] - v));
-          if (d > bestD) {
-            bestD = d;
-            best = [u, v];
+    const spreadIn = (
+      ok: (u: number, v: number) => boolean,
+      taken: UV[],
+      n: number,
+      minD: number,
+      box: [number, number, number, number]
+    ) => {
+      const out: UV[] = [];
+      for (let k = 0; k < n; k++) {
+        let best: UV | null = null;
+        let bestD = minD;
+        for (let u = box[0]; u <= box[1]; u += 1.5)
+          for (let v = box[2]; v <= box[3]; v += 1.5) {
+            if (!ok(u, v)) continue;
+            let d = Infinity;
+            for (const q of [...taken, ...out])
+              d = Math.min(d, Math.hypot(q[0] - u, q[1] - v));
+            if (d > bestD) {
+              bestD = d;
+              best = [u, v];
+            }
           }
-        }
-      if (!best) break;
-      pairs.push(best);
+        if (!best) break;
+        out.push(best);
+      }
+      return out;
+    };
+    const pairs = spreadIn(
+      (u, v) => inside(u, v, 1) && clearOfDrum(u, v, 2),
+      [...loungers, ...corners],
+      8,
+      4.5,
+      [u0 + 2, u1 - 2, v0 + 2, v1 - 2]
+    );
+    // the park: a lawn inside a paved border, trees and benches
+    let park: {
+      poly: UV[];
+      lawn: UV[];
+      trees: UV[];
+      benches: { at: UV; yaw: number }[];
+    } | null = null;
+    if (parkPoly.length >= 3 && Math.abs(ringArea(parkPoly as XZ[])) > 80) {
+      const pu = parkPoly.map(q => q[0]);
+      const pv = parkPoly.map(q => q[1]);
+      const cu = (Math.min(...pu) + Math.max(...pu)) / 2;
+      const cv = (Math.min(...pv) + Math.max(...pv)) / 2;
+      let lawn: UV[] = parkPoly;
+      lawn = clip(lawn, q => q[0] - Math.min(...pu) - 1.6);
+      lawn = clip(lawn, q => Math.max(...pu) - 1.6 - q[0]);
+      lawn = clip(lawn, q => q[1] - Math.min(...pv) - 1.6);
+      lawn = clip(lawn, q => Math.max(...pv) - 1.6 - q[1]);
+      const inLawn = (u: number, v: number, m: number) =>
+        [
+          [u - m, v - m],
+          [u + m, v - m],
+          [u + m, v + m],
+          [u - m, v + m]
+        ].every(([x, y]) => inRing(x, y, lawn as XZ[]));
+      const trees = spreadIn((u, v) => inLawn(u, v, 2.5), [], 6, 6.5, [
+        Math.min(...pu),
+        Math.max(...pu),
+        Math.min(...pv),
+        Math.max(...pv)
+      ]);
+      const benches = (
+        [
+          [cu - 3, cv + 3, -Math.PI / 2],
+          [cu + 3.5, cv - 2, Math.PI / 2]
+        ] as [number, number, number][]
+      )
+        .filter(([u, v]) => inLawn(u, v, 1.6))
+        .map(([u, v, yaw]) => ({ at: [u, v] as UV, yaw }));
+      park = { poly: parkPoly, lawn, trees, benches };
     }
     const [dx, dz] = placeUV(pl, au, av);
-    return { poly: local, x: dx, z: dz, loungers, corners, planters, pairs };
+    return {
+      poly,
+      x: dx,
+      z: dz,
+      loungers,
+      corners,
+      planters,
+      pairs,
+      park,
+      gate: [split - au - 1, (v0 + v1) / 2] as UV
+    };
   }, [ap, c.deck, toUV, building, pl, drumR]);
 
   const geo = React.useMemo(() => {
@@ -799,7 +862,9 @@ export const UbiquitiHero = ({
         ].map(([r, y]) => new THREE.Vector2(r, y)),
         64
       ),
-      deck: deck ? prismUV(deck.poly, 0.35) : null
+      deck: deck ? prismUV(deck.poly, 0.35) : null,
+      paving: deck?.park ? prismUV(deck.park.poly, 0.3) : null,
+      lawn: deck?.park ? prismUV(deck.park.lawn, 0.42) : null
     };
   }, [pl, deck]);
   React.useEffect(
@@ -808,6 +873,8 @@ export const UbiquitiHero = ({
       geo.unit.dispose();
       geo.dome.dispose();
       geo.deck?.dispose();
+      geo.paving?.dispose();
+      geo.lawn?.dispose();
     },
     [geo]
   );
@@ -1002,31 +1069,18 @@ export const UbiquitiHero = ({
     [scaffold, c.scaffoldSteel, c.boards]
   );
 
-  // ---- the logo across the band, left of the niche: the U, then the wordmark
+  // ---- the wordmark across the band, left of the niche
   const logo = React.useMemo(() => {
-    const markH = c.logoHeight;
-    const wordH = markH * 0.36;
-    const gap = markH * 0.32;
-    const mw = MARK.width * markH;
-    const ww = WORD.width * wordH;
+    const wordH = c.logoHeight;
     const room = pl.uS - 3 - (pl.fu0 + 3);
-    const s = Math.min(1, room / (mw + gap + ww));
-    const total = (mw + gap + ww) * s;
+    const s = Math.min(1, room / (WORD.width * wordH));
     const cu = (pl.fu0 + 3 + pl.uS - 3) / 2;
-    const pieces = [
-      ...MARK.letters.map(l => ({
-        l,
-        x: -total / 2 + (mw * s) / 2 + l.x * markH * s,
-        y: l.y * markH * s,
-        k: markH * s
-      })),
-      ...WORD.letters.map(l => ({
-        l,
-        x: -total / 2 + (mw + gap) * s + (ww * s) / 2 + l.x * wordH * s,
-        y: l.y * wordH * s,
-        k: wordH * s
-      }))
-    ];
+    const pieces = WORD.letters.map(l => ({
+      l,
+      x: l.x * wordH * s,
+      y: l.y * wordH * s,
+      k: wordH * s
+    }));
     const [lx, lz] = placeUV(pl, cu, pl.vF + 0.05);
     return { pieces, x: lx, z: lz };
   }, [c.logoHeight, pl]);
@@ -1082,6 +1136,40 @@ export const UbiquitiHero = ({
     });
     return out.slice(0, c.people);
   }, [deck, ap, pl, toUV, drumR, c.people]);
+  const parkPeople = React.useMemo(() => {
+    const out: Person[] = [];
+    if (!deck?.park) return out;
+    const [du, dv] = toUV(deck.x, deck.z);
+    const at = (u: number, v: number): XZ => placeUV(pl, du + u, dv + v);
+    const gate = at(deck.gate[0], deck.gate[1]);
+    let k = 0;
+    const add = (u: number, v: number, face: number, pose: Person["pose"]) => {
+      const [x, z] = at(u, v);
+      out.push({
+        x,
+        z,
+        yaw: face + pl.yaw,
+        pose,
+        phase: (k++ * 2.399) % (Math.PI * 2),
+        from: gate
+      });
+    };
+    deck.park.benches.forEach(b => {
+      for (const side of [-0.6, 0.6])
+        add(
+          b.at[0] + Math.sin(b.yaw) * side,
+          b.at[1] + Math.cos(b.yaw) * side,
+          b.yaw,
+          "sit"
+        );
+    });
+    deck.park.trees
+      .slice(0, 3)
+      .forEach(([u, v], i) =>
+        add(u + 2.3, v + (i % 2 ? 1.4 : -1.4), Math.PI, "stand")
+      );
+    return out;
+  }, [deck, toUV, pl]);
   const rackPeople = React.useMemo(() => {
     if (!c.techs) return { shelf: [] as Person[], ladder: [] as Person[] };
     const shelf: Person[] = [
@@ -1907,6 +1995,27 @@ export const UbiquitiHero = ({
               <cylinderGeometry args={[drumR, drumR, drumH, 48]} />
               <meshLambertMaterial color={c.drumColor} />
             </mesh>
+            {/* glass walls: white posts all round, a white band at the top */}
+            {Array.from({ length: 28 }, (_, j) => {
+              const t = (j / 28) * Math.PI * 2;
+              return box(
+                `post${j}`,
+                [
+                  Math.sin(t) * (drumR + 0.08),
+                  drumH / 2,
+                  Math.cos(t) * (drumR + 0.08)
+                ],
+                [0.32, drumH, 0.32],
+                mats.gear,
+                false
+              );
+            })}
+            <mesh position={[0, drumH - 0.35, 0]}>
+              <cylinderGeometry
+                args={[drumR + 0.15, drumR + 0.15, 0.7, 48, 1, true]}
+              />
+              <meshLambertMaterial color="#F4F4F2" side={THREE.DoubleSide} />
+            </mesh>
             {/* doors toward the camera */}
             {doorAngles.map(a => (
               <group key={a} rotation-y={a + pl.yaw}>
@@ -1935,7 +2044,7 @@ export const UbiquitiHero = ({
               rotation-x={Math.PI / 2}
               material={mats.ring}
             >
-              <torusGeometry args={[0.36 * ap.R, 0.022 * ap.R, 8, 96]} />
+              <torusGeometry args={[0.39 * ap.R, 0.02 * ap.R, 8, 96]} />
             </mesh>
             {/* the U, small and grey on top, like on the real one */}
             <group position={[0, 0.242 * ap.R, 0]} rotation-y={az}>
@@ -1963,6 +2072,16 @@ export const UbiquitiHero = ({
             {geo.deck && (
               <mesh geometry={geo.deck} receiveShadow>
                 <meshLambertMaterial color={c.deckWood} />
+              </mesh>
+            )}
+            {geo.paving && (
+              <mesh geometry={geo.paving} receiveShadow>
+                <meshLambertMaterial color="#D9D6CF" />
+              </mesh>
+            )}
+            {geo.lawn && (
+              <mesh geometry={geo.lawn} receiveShadow>
+                <meshLambertMaterial color="#6CC13A" />
               </mesh>
             )}
           </group>
@@ -2019,6 +2138,48 @@ export const UbiquitiHero = ({
                 </mesh>
               </group>
             ))}
+            {deck.park?.trees.map(([u, v], i) => {
+              const sz = 0.85 + hash(i, 9) * 0.45;
+              return (
+                <group key={`t${i}`} position={[u, 0.07, v]} scale={sz}>
+                  <mesh position={[0, 1.2, 0]}>
+                    <cylinderGeometry args={[0.22, 0.3, 2.4, 6]} />
+                    <meshLambertMaterial color="#6B4A2F" />
+                  </mesh>
+                  <mesh position={[0, 3.4, 0]} castShadow>
+                    <icosahedronGeometry args={[2.1, 0]} />
+                    <meshLambertMaterial
+                      color={i % 3 === 0 ? "#3E9A36" : "#4FA83A"}
+                      flatShading
+                    />
+                  </mesh>
+                </group>
+              );
+            })}
+            {deck.park?.benches.map((b, i) => (
+              <group
+                key={`bn${i}`}
+                position={[b.at[0], 0.07, b.at[1]]}
+                rotation-y={b.yaw}
+              >
+                {box("seat", [0, 0.55, 0], [0.8, 0.15, 2.8], mats.wood)}
+                {box("back", [-0.38, 0.95, 0], [0.12, 0.7, 2.8], mats.wood)}
+                {box(
+                  "leg1",
+                  [0, 0.25, -1.1],
+                  [0.7, 0.5, 0.15],
+                  mats.unit,
+                  false
+                )}
+                {box(
+                  "leg2",
+                  [0, 0.25, 1.1],
+                  [0.7, 0.5, 0.15],
+                  mats.unit,
+                  false
+                )}
+              </group>
+            ))}
             {deck.planters.map(([u, v], i) => (
               <group key={`p${i}`} position={[u, 0, v]}>
                 {box("pl", [0, 0.5, 0], [1.8, 1, 1.8], mats.unit)}
@@ -2031,6 +2192,17 @@ export const UbiquitiHero = ({
           </group>
         </group>
       )}
+      <Crowd
+        people={parkPeople}
+        colors={{
+          shirts: ["#FFFFFF", "#BFD7EA", "#1D3557", UI_BLUE, "#E9C46A"],
+          skins: ["#EDC3A0", "#C98E64", "#8D5A3B", "#F3D2B5"],
+          pants: "#2F3540"
+        }}
+        bpm={96}
+        rig={crowdRig}
+        y={roofY + 0.42}
+      />
       <Crowd
         people={deckPeople}
         colors={{

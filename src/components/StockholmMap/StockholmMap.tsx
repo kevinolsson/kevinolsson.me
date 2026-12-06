@@ -27,7 +27,7 @@ import {
   LifeClockDriver
 } from "./lifeClock";
 import { CHAPTERS } from "./chapters";
-import { createNav, legsTo, Leg, Nav, tourLegs } from "./nav";
+import { createNav, Leg, Nav, placeOf, tourLegs } from "./nav";
 import "./StockholmMap.css";
 
 const paletteOf = (look: Look): string[] => [
@@ -153,13 +153,13 @@ export const StockholmMap = (): React.JSX.Element => {
   const [data, setData] = React.useState<CityData | null>(null);
   const clock = React.useMemo(createLifeClock, []);
   const [loadMsg, setLoadMsg] = React.useState("Loading map data…");
-  // where the camera is (see nav.ts); tRef is the zoom travelled, for the timelapse clock
+  // where the camera is (see nav.ts); tRef is the trip travelled, for the timelapse clock
   const navRef = React.useRef<Nav>(createNav());
   const tRef = React.useRef(0);
   const labelRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   // each workplace's place on screen, for zooming in on the one under the pointer
   const screenRef = React.useRef<number[]>([]);
-  const [view, setView] = React.useState({ stop: 0, z: 0 });
+  const [view, setView] = React.useState({ from: 0, to: 0, u: 0 });
   const [playing, setPlaying] = React.useState(false);
 
   React.useEffect(() => {
@@ -178,23 +178,23 @@ export const StockholmMap = (): React.JSX.Element => {
   const look: Look = useControls({
     Camera: folder({
       azimuth: { value: 7, min: -180, max: 180, step: 1, label: "turn (°)" },
-      elevation: { value: 40, min: 15, max: 75, step: 0.5, label: "tilt (°)" },
+      elevation: { value: 35, min: 15, max: 75, step: 0.5, label: "tilt (°)" },
       overviewHeight: {
-        value: 2300,
-        min: 800,
+        value: 650,
+        min: 200,
         max: 9000,
         step: 50,
         label: "overview zoom (m)"
       },
       overviewX: {
-        value: 140,
+        value: 120,
         min: -3000,
         max: 3000,
         step: 10,
         label: "overview x"
       },
       overviewZ: {
-        value: -465,
+        value: 110,
         min: -3000,
         max: 3000,
         step: 10,
@@ -208,11 +208,25 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "stop zoom (m)"
       },
       zoomTime: {
-        value: 2.4,
+        value: 2.2,
         min: 0.3,
         max: 8,
         step: 0.1,
         label: "zoom in or out (s)"
+      },
+      flyTime: {
+        value: 3,
+        min: 0.5,
+        max: 10,
+        step: 0.1,
+        label: "workplace to workplace (s)"
+      },
+      flightArc: {
+        value: 0.35,
+        min: 0,
+        max: 2,
+        step: 0.01,
+        label: "pull back on the way"
       },
       playPause: {
         value: 2.5,
@@ -397,19 +411,30 @@ export const StockholmMap = (): React.JSX.Element => {
   ]);
   const stops = Math.max(keys.length - 1, 0);
 
-  // Moves the camera: every change also feeds the timelapse clock (zoom travelled).
-  const setNav = React.useCallback((stop: number, z: number, dir: number) => {
-    const nav = navRef.current;
-    const zz = Math.min(Math.max(z, 0), 1);
-    nav.odo += Math.abs(zz - nav.z);
-    nav.stop = stop;
-    nav.z = zz;
-    nav.dir = dir;
-    tRef.current = nav.odo;
-    setView(v => (v.stop === stop && v.z === zz ? v : { stop, z: zz }));
-  }, []);
+  // Moves the camera along a trip; every change also feeds the timelapse clock.
+  const setNav = React.useCallback(
+    (from: number, to: number, u: number, dir: number) => {
+      const nav = navRef.current;
+      let uu = Math.min(Math.max(u, 0), 1);
+      if (nav.from === from && nav.to === to) nav.odo += Math.abs(uu - nav.u);
+      // arrived: rest at the destination
+      if (from !== to && uu >= 1) {
+        from = to;
+        uu = 0;
+      }
+      nav.from = from;
+      nav.to = to;
+      nav.u = uu;
+      nav.dir = from === to ? 0 : dir;
+      tRef.current = nav.odo;
+      setView(v =>
+        v.from === from && v.to === to && v.u === uu ? v : { from, to, u: uu }
+      );
+    },
+    []
+  );
 
-  // Runs a list of legs (zoom in, zoom out, wait), one after the other.
+  // Runs a list of legs (go somewhere, wait), one after the other.
   const tripRaf = React.useRef(0);
   const stopTrip = React.useCallback(() => {
     cancelAnimationFrame(tripRaf.current);
@@ -420,8 +445,11 @@ export const StockholmMap = (): React.JSX.Element => {
     (legs: Leg[], done?: () => void) => {
       stopTrip();
       let i = 0;
-      let start = performance.now();
-      let from = navRef.current.z;
+      let start = -1;
+      // the trip this leg drives: from, to, and where on it the leg begins
+      let from = 0;
+      let to = 0;
+      let u0 = 0;
       const step = (now: number) => {
         const leg = legs[i];
         if (!leg) {
@@ -429,31 +457,52 @@ export const StockholmMap = (): React.JSX.Element => {
           done?.();
           return;
         }
-        const next = () => {
-          i++;
+        if (start < 0) {
           start = now;
-          from = navRef.current.z;
-        };
+          if ("to" in leg) {
+            const nav = navRef.current;
+            if (nav.from !== nav.to && leg.to === nav.to) {
+              // carry on along the trip already under way
+              ({ from, to, u: u0 } = nav);
+            } else if (nav.from !== nav.to && leg.to === nav.from) {
+              // turn back
+              from = nav.to;
+              to = nav.from;
+              u0 = 1 - nav.u;
+            } else {
+              from = placeOf(nav);
+              to = leg.to;
+              u0 = 0;
+            }
+          }
+        }
+        let done_ = false;
         if ("wait" in leg) {
-          if (now - start >= leg.wait * 1000) next();
+          done_ = now - start >= leg.wait * 1000;
+        } else if (from === to) {
+          done_ = true;
         } else {
-          const ms =
-            Math.max(Math.abs(leg.to - from) * look.zoomTime, 0.05) * 1000;
-          const u = Math.min((now - start) / ms, 1);
-          const e = u * u * (3 - 2 * u);
-          setNav(leg.stop, from + (leg.to - from) * e, leg.to > from ? 1 : -1);
-          if (u >= 1) next();
+          const secs = from && to ? look.flyTime : look.zoomTime;
+          const ms = Math.max((1 - u0) * secs, 0.05) * 1000;
+          const k = Math.min((now - start) / ms, 1);
+          const e = k * k * (3 - 2 * k);
+          setNav(from, to, u0 + (1 - u0) * e, 1);
+          done_ = k >= 1;
+        }
+        if (done_) {
+          i++;
+          start = -1;
         }
         tripRaf.current = requestAnimationFrame(step);
       };
       tripRaf.current = requestAnimationFrame(step);
     },
-    [stopTrip, setNav, look.zoomTime]
+    [stopTrip, setNav, look.zoomTime, look.flyTime]
   );
   const goTo = React.useCallback(
-    (stop: number) => {
+    (place: number) => {
       setPlaying(false);
-      runLegs(legsTo(navRef.current, stop));
+      runLegs([{ to: place }]);
     },
     [runLegs]
   );
@@ -490,7 +539,8 @@ export const StockholmMap = (): React.JSX.Element => {
         return;
       // the zoom slider would otherwise nudge itself and cancel the trip
       if (e.key.startsWith("Arrow")) e.preventDefault();
-      const cur = navRef.current.stop;
+      const nav = navRef.current;
+      const cur = nav.to || nav.from;
       if (e.key === "ArrowRight") goTo((cur % stops) + 1);
       if (e.key === "ArrowLeft") goTo(cur > 1 ? cur - 1 : stops);
       if (e.key === "ArrowUp" || e.key === "Escape") goTo(0);
@@ -502,14 +552,25 @@ export const StockholmMap = (): React.JSX.Element => {
 
   React.useEffect(() => {
     if (!playing) return;
-    runLegs(tourLegs(navRef.current, stops, look.playPause), () =>
-      setPlaying(false)
-    );
+    runLegs(tourLegs(stops, look.playPause), () => setPlaying(false));
     return stopTrip;
     // the tour is planned once, when Play is pressed
   }, [playing]);
 
-  const zoomedIn = view.stop > 0 && view.z >= 0.5;
+  // how close the camera is to a workplace: 0 at the overview, 1 at a workplace
+  const zoom =
+    view.from === view.to
+      ? view.from
+        ? 1
+        : 0
+      : view.from && view.to
+        ? 1
+        : view.from
+          ? 1 - view.u
+          : view.u;
+  const here = view.u >= 0.5 ? view.to : view.from;
+  // the workplace the zoom slider and the scroll wheel act on
+  const focus = view.to || view.from;
 
   return (
     <div className="sm-layout" style={{ background: look.background }}>
@@ -521,13 +582,18 @@ export const StockholmMap = (): React.JSX.Element => {
           stopTrip();
           const nav = navRef.current;
           const dz = -e.deltaY * 0.0012;
+          let stop = nav.to || nav.from;
           // from the overview, scrolling in picks the workplace under the pointer
-          let stop = nav.stop;
-          if (nav.z < 0.02 && dz > 0) {
+          if (zoom < 0.02 && dz > 0) {
             const r = e.currentTarget.getBoundingClientRect();
             stop = nearestStop(e.clientX - r.left, e.clientY - r.top);
           }
-          if (stop) setNav(stop, nav.z + dz, dz > 0 ? 1 : -1);
+          if (!stop || (nav.from && nav.to && nav.from !== nav.to)) return;
+          // scrolling is a zoom between the overview and that workplace
+          const z = Math.min(Math.max(zoom + dz, 0), 1);
+          if (z >= 1) setNav(stop, stop, 0, 0);
+          else if (z <= 0) setNav(0, 0, 0, 0);
+          else setNav(0, stop, z, dz > 0 ? 1 : -1);
         }}
       >
         {!city && <div className="sm-loading">{loadMsg}</div>}
@@ -605,24 +671,22 @@ export const StockholmMap = (): React.JSX.Element => {
             min={0}
             max={1}
             step={0.001}
-            value={view.z}
-            disabled={!view.stop}
+            value={zoom}
+            disabled={!focus}
             onChange={e => {
               stopTrip();
               setPlaying(false);
               const z = parseFloat(e.target.value);
-              setNav(navRef.current.stop, z, z > navRef.current.z ? 1 : -1);
+              if (z >= 1) setNav(focus, focus, 0, 0);
+              else if (z <= 0) setNav(0, 0, 0, 0);
+              else setNav(0, focus, z, z > zoom ? 1 : -1);
             }}
           />
           <div className="sm-chips">
             {CHAPTERS.map((c, i) => (
               <button
                 key={c.id}
-                className={
-                  (i === 0 ? !zoomedIn : zoomedIn && view.stop === i)
-                    ? "sm-chip sm-on"
-                    : "sm-chip"
-                }
+                className={i === here ? "sm-chip sm-on" : "sm-chip"}
                 onClick={() => goTo(i)}
               >
                 {c.short}

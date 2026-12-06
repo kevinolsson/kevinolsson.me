@@ -1,25 +1,29 @@
 import type { Keyframe } from "./CameraRig";
 
 /*
- * Where the camera is: the overview is the hub, each workplace a zoom from it.
- * stop = the workplace zoomed into (1..n, 0 = none yet), z = 0 at the overview, 1 at the stop.
- * Going from one workplace to another always zooms out to the overview and back in.
+ * Where the camera is. Places: 0 = the overview (the resting place), 1..n = the workplaces.
+ * A trip goes from one place straight to another: workplace to workplace flies directly, the
+ * overview zooms in or out. At rest, from = to and u = 0.
  */
 export interface Nav {
-  stop: number;
-  z: number;
-  // -1 zooming out, 1 zooming in, 0 still
+  from: number;
+  to: number;
+  // 0 at `from`, 1 at `to`
+  u: number;
+  // 1 heading for `to`, -1 heading back to `from`, 0 still
   dir: number;
-  // total zoom travelled; how fast it grows drives the timelapse
+  // total trip travelled; how fast it grows drives the timelapse
   odo: number;
 }
 
-export const createNav = (): Nav => ({ stop: 0, z: 0, dir: 0, odo: 0 });
+export const createNav = (): Nav => ({ from: 0, to: 0, u: 0, dir: 0, odo: 0 });
+
+// The place the camera is nearest.
+export const placeOf = (nav: Nav) => (nav.u >= 0.5 ? nav.to : nav.from);
 
 /*
- * Camera target and view height for a zoom between the overview (o) and a stop (s).
- * The height changes by the same factor per step, so it feels like a steady zoom, and the stop
- * keeps its place on screen while the camera closes in on it.
+ * A zoom between the overview (o) and a stop (s), z = 0 at the overview. The height changes by the
+ * same factor per step, so it feels like a steady zoom, and the stop keeps its place on screen.
  */
 export const zoomPath = (o: Keyframe, s: Keyframe, z: number): Keyframe => {
   const h = o.h * Math.pow(s.h / o.h, z);
@@ -27,25 +31,33 @@ export const zoomPath = (o: Keyframe, s: Keyframe, z: number): Keyframe => {
   return { x: s.x + (o.x - s.x) * f, z: s.z + (o.z - s.z) * f, h };
 };
 
-// One step of a trip: zoom to `to` on `stop`, or wait.
-export type Leg = { stop: number; to: number } | { wait: number };
-
-// The legs from where the camera is to a stop (0 = the overview).
-export const legsTo = (nav: Nav, stop: number): Leg[] => {
-  if (stop === 0) return [{ stop: nav.stop, to: 0 }];
-  if (stop === nav.stop) return [{ stop, to: 1 }];
-  const legs: Leg[] = [];
-  if (nav.z > 0.001) legs.push({ stop: nav.stop, to: 0 });
-  legs.push({ stop, to: 1 });
-  return legs;
+/*
+ * Camera target for the trip. keys[0] is the overview, keys[i] workplace i. Between two
+ * workplaces it flies straight over, pulling back by `arc` times the distance half way.
+ */
+export const cameraAt = (nav: Nav, keys: Keyframe[], arc: number) => {
+  const o = keys[0] ?? { x: 0, z: 0, h: 1000 };
+  const a = keys[nav.from] ?? o;
+  const b = keys[nav.to] ?? o;
+  const u = nav.u;
+  if (nav.from === nav.to) return a;
+  if (nav.from === 0) return zoomPath(o, b, u);
+  if (nav.to === 0) return zoomPath(o, a, 1 - u);
+  const d = Math.hypot(b.x - a.x, b.z - a.z);
+  return {
+    x: a.x + (b.x - a.x) * u,
+    z: a.z + (b.z - a.z) * u,
+    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) ** 2 * d * arc
+  };
 };
 
-// The tour: into each workplace in career order, a pause, back out, and so on.
-export const tourLegs = (nav: Nav, stops: number, pause: number): Leg[] => {
+// One step of a tour: go to a place, or wait there.
+export type Leg = { to: number } | { wait: number };
+
+// The tour: into the first workplace, then on to each next one, then back to the overview.
+export const tourLegs = (stops: number, pause: number): Leg[] => {
   const legs: Leg[] = [];
-  if (nav.z > 0.001) legs.push({ stop: nav.stop, to: 0 });
-  for (let s = 1; s <= stops; s++) {
-    legs.push({ stop: s, to: 1 }, { wait: pause }, { stop: s, to: 0 });
-  }
+  for (let s = 1; s <= stops; s++) legs.push({ to: s }, { wait: pause });
+  legs.push({ to: 0 });
   return legs;
 };

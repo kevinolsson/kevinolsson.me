@@ -77,7 +77,7 @@ const useHeroControls = () =>
       min: 0,
       max: 0.4,
       step: 0.01,
-      label: "built from zoom"
+      label: "built from trip"
     },
     leave: {
       value: 0.3,
@@ -151,15 +151,19 @@ const tmpP = new THREE.Vector3();
 const tmpS = new THREE.Vector3();
 
 /*
- * 1 when the camera is zoomed in on this stop, ramping down to 0 as it zooms out. The ramp spans the
- * last share of the zoom ("builds up over" coming in, "comes down over" going out); "built from zoom"
- * is how far short of full zoom it already counts as built. Every other stop is 0.
+ * 1 when the camera is at this workplace. Arriving, it builds up over the last share of the trip
+ * ("builds up over"); leaving, it comes down over the first share ("comes down over"). "built from
+ * trip" is how far short of the end it already counts as built. Every other workplace is 0.
  */
-const targetAt = (nav: Nav, stop: number, c: HeroConfig) => {
-  if (nav.stop !== stop) return 0;
-  const w = nav.dir < 0 ? c.leave : c.arrive;
-  const a = (1 - c.hold - nav.z) / w;
+const ramp = (x: number, w: number, hold: number) => {
+  const a = (1 - hold - x) / w;
   return a <= 0 ? 1 : a >= 1 ? 0 : 1 - a;
+};
+const targetAt = (nav: Nav, stop: number, c: HeroConfig) => {
+  let t = 0;
+  if (nav.to === stop) t = ramp(nav.u, c.arrive, c.hold);
+  if (nav.from === stop) t = Math.max(t, ramp(1 - nav.u, c.leave, c.hold));
+  return t;
 };
 
 // Damped spring toward target, in small steps so it stays stable on slow frames.

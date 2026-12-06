@@ -1,7 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Nav, zoomPath } from "./nav";
+import { cameraAt, Nav } from "./nav";
 
 export type Look = Record<string, any>;
 export interface Keyframe {
@@ -13,7 +13,7 @@ export interface Keyframe {
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /*
- * The sun while zooming between the overview and a stop: a timelapse day. It turns a full circle
+ * The sun during a trip (z = 1 at the start, 0 at the end): a timelapse day. It turns a full circle
  * (or more) around the city, dips lower half way so shadows stretch, and warms toward its sunset
  * color. At the overview and at every stop it is exactly the dialed-in sun.
  */
@@ -28,8 +28,8 @@ const sunAt = (z: number, look: Look) => {
 };
 
 /*
- * Orthographic camera at a fixed turn and tilt, zooming between the overview (keys[0]) and the
- * stop in focus (keys[nav.stop]).
+ * Orthographic camera at a fixed turn and tilt, following the trip between places
+ * (keys[0] is the overview, keys[i] workplace i).
  * The sun moves with the view so shadows stay sharp at every zoom.
  */
 export const CameraRig = React.memo(function CameraRig({
@@ -48,8 +48,7 @@ export const CameraRig = React.memo(function CameraRig({
   const dusk = React.useMemo(() => new THREE.Color(), []);
   useFrame((_, dt) => {
     const nav = navRef.current;
-    const o = keys[0] ?? { x: 0, z: 0, h: 1000 };
-    const target = zoomPath(o, keys[nav.stop] ?? o, nav.stop ? nav.z : 0);
+    const target = cameraAt(nav, keys, look.flightArc);
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
     const k = 1 - Math.exp(-dt * 10);
@@ -80,7 +79,7 @@ export const CameraRig = React.memo(function CameraRig({
 
     const light = sun.current;
     if (light) {
-      const s = sunAt(nav.stop ? nav.z : 0, look);
+      const s = sunAt(nav.from === nav.to ? 1 : 1 - nav.u, look);
       const saz = THREE.MathUtils.degToRad(s.az);
       const sel = THREE.MathUtils.degToRad(s.el);
       day.set(look.sunColor);

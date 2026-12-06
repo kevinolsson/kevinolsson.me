@@ -29,8 +29,9 @@ const Line = ({ parts }: { parts: Inline[] }): React.JSX.Element => (
 export const ContactPage = (): React.JSX.Element => {
   useMapScene("ubiquiti");
   return (
-    // centered in the window under the nav (where it fits; on a small phone it starts at the top)
-    <div className="flex site-screen flex-col justify-center py-10">
+    // a little above the middle of the window under the nav, like the resume's intro (where it
+    // fits; on a small phone it starts at the top)
+    <div className="box-border flex site-screen flex-col justify-center pt-10 site-lift">
       <Meta title={contact.title} />
       <h1 className="mt-0 mb-8 site-h1 text-foreground">
         <Line parts={contact.heading} />

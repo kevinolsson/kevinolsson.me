@@ -177,6 +177,15 @@
     min-height: calc(100svh - 92px);
   }
 }
+/* With site-screen and a centered column: lifts the content's center to about 40% of the screen
+   (an optical center, a little above the middle). Room at the bottom, so nothing slides under
+   the nav when it doesn't fit. Needs box-border, as the site has no CSS reset. */
+@utility site-lift {
+  padding-bottom: calc((100svh - 180px) * 0.2);
+  @media (min-width: 1024px) {
+    padding-bottom: calc((100svh - 92px) * 0.2);
+  }
+}
 /* a company in the resume, a decision on a project page */
 @utility site-h3 {
   @apply font-sans text-lg font-bold tracking-[-0.3px] md:text-xl;

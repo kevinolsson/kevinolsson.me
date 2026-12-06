@@ -13,7 +13,7 @@ import {
   type Role
 } from "data/site";
 import { useSetMapScene } from "./siteMap";
-import { RAIL_START_ID, RoleProgressBar } from "./RoleRail";
+import { RoleProgressBar } from "./RoleRail";
 import { useMediaQuery } from "hooks/useMediaQuery";
 import { cn } from "util/cn";
 
@@ -151,10 +151,21 @@ export const ResumePage = (): React.JSX.Element => {
       <Meta title="Kevin Olsson" />
       {phone && <RoleProgressBar roles={roles} />}
       <div data-place="overview">
-        {/* the first screen: the intro centered in it, Experience below the fold */}
-        <section className="relative flex site-screen flex-col justify-center">
-          <h1 className="mt-0 mb-5 site-h1 text-foreground">{intro.heading}</h1>
-          <p className="m-0 site-sub text-foreground/70">{intro.sub}</p>
+        {/* the first screen: the intro a little above the middle (its center at about 40%),
+            the roles below the fold */}
+        <section className="relative box-border flex site-screen flex-col justify-center site-lift">
+          <div>
+            <h1 className="mt-0 mb-5 site-h1 text-foreground">
+              {intro.heading}
+            </h1>
+            <p className="m-0 site-sub text-foreground/70">{intro.sub}</p>
+            <p className="mt-6 mb-0 type-body1 text-foreground">
+              {experience.cvBefore}{" "}
+              <a href={experience.cvUrl} className={linkClass}>
+                {experience.cvLink}
+              </a>
+            </p>
+          </div>
           <p
             ref={hintRef}
             className="absolute inset-x-0 bottom-8 m-0 flex items-center gap-2 type-body2 text-foreground/60 transition-opacity duration-200"
@@ -173,17 +184,8 @@ export const ResumePage = (): React.JSX.Element => {
             {intro.hint}
           </p>
         </section>
-        <div className="pt-16">
-          <h2 id={RAIL_START_ID} className="mt-0 mb-3 site-h2 text-foreground">
-            {experience.heading}
-          </h2>
-          <p className="m-0 type-body1 text-foreground">
-            {experience.cvBefore}{" "}
-            <a href={experience.cvUrl} className={linkClass}>
-              {experience.cvLink}
-            </a>
-          </p>
-        </div>
+        {/* no visible heading: the roles follow the intro; screen readers still get one */}
+        <h2 className="sr-only">{experience.heading}</h2>
       </div>
 
       {roles.map((r, i) => (

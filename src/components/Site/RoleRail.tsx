@@ -8,8 +8,6 @@ import { cn } from "util/cn";
 const LINE = 0.45;
 // where the nav keeps a slot for the phone's progress bar (SiteNav)
 export const NAV_PROGRESS_ID = "nav-progress";
-// the resume's Experience heading (the rail only shows on a page that has it)
-export const RAIL_START_ID = "experience";
 
 // a role without a brand color (the earlier ones) is drawn in the text color
 const brand = (r: Role) => r.color ?? "var(--color-foreground)";
@@ -48,7 +46,8 @@ const useRoleProgress = (
         if (f)
           f.style.transform = axis === "y" ? `scaleY(${p})` : `scaleX(${p})`;
       });
-      const start = document.getElementById(RAIL_START_ID);
+      // the rail only shows on a page that has the roles (the resume)
+      const start = document.getElementById(roles[0].id);
       const last = document.getElementById(roles[roles.length - 1].id);
       // done once the last role's end passes the reading line, or the page can't scroll further
       // (on a tall screen the last role never gets that far up)

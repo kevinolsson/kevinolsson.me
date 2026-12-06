@@ -117,30 +117,42 @@ export const inRing = (x: number, z: number, ring: XZ[]) => {
   return inside;
 };
 
-// A building part the scaffold wraps: its footprint ring and its final roof height.
+// A building part the scaffold wraps: its footprint ring, its final roof height and where it
+// stands (0 the ground; a part on a roof stands on that roof).
 export interface ScaffoldPart {
   ring: XZ[];
   top: number;
+  base?: number;
 }
 
 /*
  * One scaffold around a building made of parts: a line of poles `out` meters off the walls,
- * leaving out the stretches that run into another part, so the parts read as one building.
- * Each lift (`lift` m, two per floor) has its poles, ledgers, every other lift walk boards, and
- * braces on every third bay. Every part's scaffold stops a lift above its own roof.
+ * leaving out the stretches that run into another part (at the heights that part has), so the
+ * parts read as one building. Each lift (`lift` m, two per floor) has its poles, ledgers, walk
+ * boards every `boardsEvery` lifts, and braces on every third bay. Every part's scaffold runs
+ * from its base to a lift above its own roof. Lifts are counted from the ground for all parts,
+ * so a build shows the first k lifts of everything by one instance count.
  * Color 0 is steel, color 1 is boards.
  */
 export const scaffoldAround = (
   parts: ScaffoldPart[],
   lift: number,
   out: number,
-  spacing = 3
+  spacing = 3,
+  boardsEvery = 2
 ) => {
   const keepOut = parts.map(p => offsetRing(p.ring, out - 0.15));
+  // the other parts a point is inside of
+  const within = (x: number, z: number, pi: number) =>
+    keepOut.flatMap((r, oi) => (oi !== pi && inRing(x, z, r) ? [oi] : []));
+  // is a point blocked at height y by another part standing there?
+  const blocked = (ins: number[], y: number) =>
+    ins.some(oi => y >= (parts[oi].base ?? 0) - 0.01 && y < parts[oi].top);
   interface Pole {
     x: number;
     z: number;
     part: number;
+    ins: number[];
   }
   interface Bay {
     a: XZ;
@@ -148,6 +160,7 @@ export const scaffoldAround = (
     n: XZ;
     part: number;
     brace: boolean;
+    ins: number[];
   }
   const poles: Pole[] = [];
   const bays: Bay[] = [];
@@ -168,42 +181,41 @@ export const scaffoldAround = (
           a[1] + ((b[1] - a[1]) * j) / k
         ]);
     }
-    const ok = pts.map(
-      ([x, z]) => !keepOut.some((r, oi) => oi !== pi && inRing(x, z, r))
-    );
-    pts.forEach(([x, z], i) => {
-      if (ok[i]) poles.push({ x, z, part: pi });
-    });
+    const ins = pts.map(([x, z]) => within(x, z, pi));
+    pts.forEach(([x, z], i) => poles.push({ x, z, part: pi, ins: ins[i] }));
     for (let i = 0; i < pts.length; i++) {
       const j = (i + 1) % pts.length;
-      if (!ok[i] || !ok[j]) continue;
       bays.push({
         a: pts[i],
         b: pts[j],
         n: outward(pts[i], pts[j], sign),
         part: pi,
-        brace: i % 3 === 0
+        brace: i % 3 === 0,
+        ins: [...new Set([...ins[i], ...ins[j]])]
       });
     }
   });
-  const levels = parts.map(p => Math.ceil((p.top + 1) / lift));
+  const from = parts.map(p => Math.floor((p.base ?? 0) / lift + 1e-6));
+  const to = parts.map(p => Math.ceil((p.top + 1) / lift));
   const list = new InstanceList();
-  const most = Math.max(0, ...levels);
+  const most = Math.max(0, ...to);
   for (let k = 0; k < most; k++) {
     const y0 = k * lift;
+    const on = (part: number) => k >= from[part] && k < to[part];
     for (const p of poles)
-      if (k < levels[p.part])
+      if (on(p.part) && !blocked(p.ins, y0 + lift / 2))
         list.add(p.x, y0 + lift / 2, p.z, 0.18, lift, 0.18, 0);
     for (const bay of bays) {
-      if (k >= levels[bay.part]) continue;
+      if (!on(bay.part) || blocked(bay.ins, y0 + lift / 2)) continue;
       const [ax, az] = bay.a;
       const [bx, bz] = bay.b;
       const len = Math.hypot(bx - ax, bz - az);
       const yaw = Math.atan2(-(bz - az), bx - ax);
       const mx = (ax + bx) / 2;
       const mz = (az + bz) / 2;
+      const j = k - from[bay.part];
       list.add(mx, y0 + lift - 0.1, mz, len, 0.12, 0.12, 0, yaw);
-      if (k % 2 === 0)
+      if (j % boardsEvery === 0)
         list.add(
           mx - (bay.n[0] * out) / 2,
           y0 + 0.06,
@@ -214,7 +226,7 @@ export const scaffoldAround = (
           1,
           yaw
         );
-      if (bay.brace && k % 2 === 1)
+      if (bay.brace && j % 2 === 1)
         list.add(
           mx + bay.n[0] * 0.1,
           y0 + lift / 2,

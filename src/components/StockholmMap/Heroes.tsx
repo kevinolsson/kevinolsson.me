@@ -336,7 +336,8 @@ const HeroBuilding = ({
   plain = false,
   buildTime,
   extraFloors,
-  remap
+  remap,
+  pinUntil
 }: {
   hero: Hero;
   stop: number;
@@ -354,6 +355,8 @@ const HeroBuilding = ({
   extraFloors?: number;
   // its own timing: maps the build progress onto the shared steps (floors, color, pin)
   remap?: (p: number) => number;
+  // its own moment (build progress) for the pin to drop away
+  pinUntil?: number;
 }) => {
   const showSign = cfg.sign && !plain;
   // the brand color is always set; how much of it shows is driven per frame below
@@ -498,7 +501,8 @@ const HeroBuilding = ({
       sg.scale.setScalar(Math.max(s, 0.001));
       sg.position.y = top;
     }
-    spring(x, v, PIN, cfg.hidePin && p >= SIGN_AT ? 0 : 1, dt, w, zeta);
+    const pinGone = pinUntil !== undefined ? anim.p >= pinUntil : p >= SIGN_AT;
+    spring(x, v, PIN, cfg.hidePin && pinGone ? 0 : 1, dt, w, zeta);
     anim.pin = Math.max(x[PIN], 0);
     anim.top = top;
     const pg = pinRef.current;
@@ -655,6 +659,7 @@ export const Heroes = ({
               buildTime={hb.buildTime}
               extraFloors={hb.floors}
               remap={handelsbankenRemap}
+              pinUntil={0.02}
             />
             <HandelsbankenExtras
               hero={h}

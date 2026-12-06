@@ -5,7 +5,7 @@ import { Letter } from "./heroLetters";
 /*
  * A giant bank card in the map's toy style, after Handelsbanken's portrait Bankkort: a rounded
  * slab with a flat turquoise face, raised blocks of blues along the top, a
- * raised chip with its contacts, the wordmark in raised white letters, and the card network's two
+ * raised chip with its contacts, the wordmark in raised white letters (if given), and the card network's two
  * discs bottom right (overlap in orange). Everything is geometry with flat colors, no image.
  * Built in the xy plane standing on y = 0, `width` wide, face toward +z (raised parts too).
  */
@@ -67,7 +67,7 @@ export const BankCard = ({
   width: number;
   thickness: number;
   // raised letters of the wordmark (1 unit tall, 1 deep) and the word's width in those units
-  wordmark: { letters: Letter[]; width: number };
+  wordmark?: { letters: Letter[]; width: number };
   colors: CardColors;
 }) => {
   const W = width;
@@ -119,7 +119,7 @@ export const BankCard = ({
   const chipW = W * 0.17;
   const chipH = chipW * 0.8;
   const chipY = H - H * 0.1 - chipH / 2;
-  const word = (W * 0.76) / wordmark.width;
+  const word = wordmark ? (W * 0.76) / wordmark.width : 0;
   const raise = Math.max(0.2, W * 0.012);
   const cr = geo.cr;
   const dx = cr * 0.62;
@@ -162,25 +162,27 @@ export const BankCard = ({
         </mesh>
       </group>
       {/* the wordmark, raised in white */}
-      <group
-        position={[
-          -W / 2 + W * 0.08 + (wordmark.width * word) / 2,
-          H * 0.55,
-          0
-        ]}
-      >
-        {wordmark.letters.map((l, i) => (
-          <mesh
-            key={i}
-            geometry={l.geometry}
-            position={[l.x * word, l.y * word, 0]}
-            scale={[word, word, raise]}
-            castShadow
-          >
-            <meshLambertMaterial color="#FFFFFF" />
-          </mesh>
-        ))}
-      </group>
+      {wordmark && (
+        <group
+          position={[
+            -W / 2 + W * 0.08 + (wordmark.width * word) / 2,
+            H * 0.55,
+            0
+          ]}
+        >
+          {wordmark.letters.map((l, i) => (
+            <mesh
+              key={i}
+              geometry={l.geometry}
+              position={[l.x * word, l.y * word, 0]}
+              scale={[word, word, raise]}
+              castShadow
+            >
+              <meshLambertMaterial color="#FFFFFF" />
+            </mesh>
+          ))}
+        </group>
+      )}
       {/* the two discs and their overlap */}
       <group position={[discX, discY, 0]}>
         <mesh

@@ -219,6 +219,13 @@ export const StockholmMap = (): React.JSX.Element => {
         step: 10,
         label: "ComeOn zoom (m)"
       },
+      handelsbankenHeight: {
+        value: 250,
+        min: 60,
+        max: 2000,
+        step: 10,
+        label: "Handelsbanken zoom (m)"
+      },
       zoomTime: {
         value: 2.2,
         min: 0.3,
@@ -447,7 +454,12 @@ export const StockholmMap = (): React.JSX.Element => {
     const stops = city.heroes.map(h => ({
       x: h.center[0],
       z: h.center[1],
-      h: h.id === "comeon" ? look.comeonHeight : look.stopHeight
+      h:
+        h.id === "comeon"
+          ? look.comeonHeight
+          : h.id === "handelsbanken"
+            ? look.handelsbankenHeight
+            : look.stopHeight
     }));
     return [overview, ...stops];
   }, [
@@ -456,7 +468,8 @@ export const StockholmMap = (): React.JSX.Element => {
     look.overviewZ,
     look.overviewHeight,
     look.stopHeight,
-    look.comeonHeight
+    look.comeonHeight,
+    look.handelsbankenHeight
   ]);
   const stops = Math.max(keys.length - 1, 0);
 

@@ -38,34 +38,45 @@ import { Party, PartyRig, XYZ } from "./party";
 
 const HB_BLUE = "#005FA5";
 
-// Steps along the build progress p.
-const CRANE_UP = 0.06;
-const SCAFFOLD_OLD = 0.1; // the scaffold climbs the old block
-const GROW_FROM = 0.1; // the shared build (floors, then blue) runs from here...
-const GROW_SPAN = 0.55; // ...over this much of p
-const SCAFFOLD_DOWN_FROM = 0.5;
-const SCAFFOLD_DOWN_TO = 0.6;
-const CRANE_DOWN_FROM = 0.58;
-const CRANE_DOWN_TO = 0.66;
-const WORD_FROM = 0.56;
-const WORD_TO = 0.68;
-const PENT_FROM = 0.66;
-const PENT_TO = 0.72;
-const ROOF_AT = 0.72;
-const TERRACE_AT = 0.76;
-const CROWD_FROM = 0.8;
-const CROWD_TO = 0.95;
-const BALLOONS_AT = 0.9;
+// Steps along the build progress p: one construction, start to finish.
+const CRANE_UP = 0.05;
+const SCAFFOLD_OLD = 0.08; // the scaffold climbs the old block
+const FLOORS_FROM = 0.08; // the block stacks its extra floors (the shared build's floors)
+const FLOORS_TO = 0.3;
+const CRANE_A_DOWN_FROM = 0.28; // the courtyard crane leaves before the pavilion roofs it over
+const CRANE_A_DOWN_TO = 0.32;
+const PAV_FROM = 0.32; // the pavilion stacks its floors on the roof, in its own scaffold
+const PAV_TO = 0.42;
+const CARD_AT = 0.43; // the card drops into the pavilion as its roof
+const CLAD_FROM = 0.46; // the facade turns blue floor by floor (the shared build's color)
+const CLAD_TO = 0.64;
+const SCAFFOLD_DOWN_FROM = 0.64; // the scaffold comes off top-down; the letters pop out behind it
+const SCAFFOLD_DOWN_TO = 0.76;
+const CRANE_B_DOWN_FROM = 0.74;
+const CRANE_B_DOWN_TO = 0.8;
+const TRUCKS_OUT = 0.76;
+const DECK_AT = 0.78;
+const FURNITURE_AT = 0.81;
+const CROWD_FROM = 0.86;
+const CROWD_TO = 0.97;
+const BALLOONS_AT = 0.92;
 const ROAD_Y = 1.0;
 // spring slots
 const ROOF = 0;
-const TERRACE = 1;
+const DECK = 1;
 const BALLOONS = 2;
-const LETTERS = 3;
+const FURNITURE = 3;
+const LETTERS = 4;
 
-// The shared build's steps, in this build's time.
-export const handelsbankenRemap = (p: number) =>
-  THREE.MathUtils.clamp((p - GROW_FROM) / GROW_SPAN, 0, 1);
+// The shared build's steps (floors 0 to 0.3, blue 0.3 to 0.7) in this build's time.
+export const handelsbankenRemap = (p: number) => {
+  if (p < FLOORS_FROM) return 0;
+  if (p < FLOORS_TO)
+    return (0.3 * (p - FLOORS_FROM)) / (FLOORS_TO - FLOORS_FROM);
+  if (p < CLAD_FROM) return 0.3;
+  if (p < CLAD_TO) return 0.3 + (0.4 * (p - CLAD_FROM)) / (CLAD_TO - CLAD_FROM);
+  return Math.min(1, 0.7 + (0.3 * (p - CLAD_TO)) / (1 - CLAD_TO));
+};
 
 const PONG_LEN = 4.4; // table, exaggerated about 1.6 times like the people
 const PONG_W = 2.45;
@@ -74,8 +85,7 @@ const PONG_Y = 1.2;
 /*
  * The site, in map meters (x east, y north): trucks park on the street along the south-east
  * facade, on the street up its east side and by the roundabout off the west tip. Spots are x, y,
- * heading (° from east), with the way in; they leave the way they came. The second crane stands
- * on the street behind the block.
+ * heading (° from east), with the way in; they leave the way they came.
  */
 const EAST_IN = [
   [-395, 345],
@@ -97,7 +107,8 @@ const SITES: { kind: TruckKind; at: number[]; in: number[][] }[] = [
   { kind: "dump", at: [-692, 361.5, 37], in: WEST_IN },
   { kind: "flatbed", at: [-683, 368.4, 37], in: WEST_IN }
 ];
-const CRANE_BEHIND: XZ = [-600, 421];
+// the second crane stands by the east face, within reach of the pavilion (it drops the card in)
+const CRANE_EAST: XZ = [-526, 410];
 
 export const useHandelsbankenControls = () =>
   useControls("Handelsbanken", {
@@ -129,7 +140,7 @@ export const useHandelsbankenControls = () =>
         },
         wordGlow: { value: 0.2, min: 0, max: 1, step: 0.01, label: "glow" },
         wordTop: {
-          value: 9.8,
+          value: 6.4,
           min: 0,
           max: 15,
           step: 0.5,
@@ -557,10 +568,27 @@ export const HandelsbankenExtras = ({
 
   // construction: one scaffold round the block, two cranes, trucks
   const lift = fh / 2;
-  const scaffold = React.useMemo(
-    () => scaffoldAround([{ ring: L.ring, top: finalTop }], lift, 1.6),
-    [L.ring, finalTop, lift]
-  );
+  // the pavilion is whole floors tall and gets its own stretch of the one scaffold
+  const pavFloors = Math.max(1, Math.round(c.pavilionHeight / fh));
+  const pavH = pavFloors * fh;
+  const scaffold = React.useMemo(() => {
+    const parts = [{ ring: L.ring, top: finalTop }];
+    if (pav && c.pavilion) {
+      const hw = pav.w / 2 - 0.6;
+      const hd = pav.d / 2 - 0.6;
+      parts.push({
+        ring: [
+          [-hw, -hd],
+          [hw, -hd],
+          [hw, hd],
+          [-hw, hd]
+        ].map(([u, v]) => place(pav.x, pav.z, L.yaw, u, v)),
+        top: finalTop + pavH,
+        base: finalTop
+      } as (typeof parts)[number]);
+    }
+    return scaffoldAround(parts, lift, 1.6, 3, 4);
+  }, [L.ring, L.yaw, pav, c.pavilion, finalTop, pavH, lift]);
   const scafRef = React.useRef<THREE.InstancedMesh>(null);
   React.useLayoutEffect(
     () =>
@@ -572,7 +600,8 @@ export const HandelsbankenExtras = ({
   );
   const craneA = React.useMemo(() => craneRig(), []);
   const craneB = React.useMemo(() => craneRig(), []);
-  const behind: XZ = [CRANE_BEHIND[0], -CRANE_BEHIND[1]];
+  const east: XZ = [CRANE_EAST[0], -CRANE_EAST[1]];
+  const eastReach = pav ? Math.hypot(pav.x - east[0], pav.z - east[1]) : 20;
   const paths = React.useMemo(
     () =>
       SITES.map(s => ({
@@ -626,6 +655,10 @@ export const HandelsbankenExtras = ({
   const cardRef = React.useRef<THREE.Group>(null);
   const capRef = React.useRef<THREE.Group>(null);
   const terraceRef = React.useRef<THREE.Group>(null);
+  const furnitureRef = React.useRef<THREE.Group>(null);
+  // the courtyard's cover takes the old roof's color until the block turns blue
+  const capMat = React.useMemo(() => new THREE.MeshLambertMaterial(), []);
+  React.useEffect(() => () => capMat.dispose(), [capMat]);
   const ballRef = React.useRef<THREE.Mesh>(null);
   const truckRefs = React.useRef<(THREE.Group | null)[]>([]);
   const mixerRefs = React.useRef<(THREE.Group | null)[]>([]);
@@ -656,53 +689,67 @@ export const HandelsbankenExtras = ({
     const top = a.top;
     if (roofRef.current) roofRef.current.position.y = top;
     if (wordRef.current) wordRef.current.position.y = top;
+    const pavOn = Math.min(
+      pavFloors,
+      Math.ceil(frac(PAV_FROM, PAV_TO, p) * pavFloors)
+    );
 
-    // the scaffold climbs the old block, rides a lift over the new floors, comes off top-down
+    // one scaffold: up the old block, a lift over the new floors, then over the pavilion's,
+    // off again top-down
     let levels = 0;
     if (c.scaffold && p > 0) {
       if (p < SCAFFOLD_OLD)
         levels = Math.ceil((p / SCAFFOLD_OLD) * ((oldRoof + 1) / lift));
-      else if (p < SCAFFOLD_DOWN_FROM) levels = Math.ceil((top + 1) / lift) + 1;
+      else if (p < PAV_FROM) levels = Math.ceil((top + 1) / lift) + 1;
+      else if (p < SCAFFOLD_DOWN_FROM)
+        levels = Math.ceil((finalTop + pavOn * fh + 1) / lift) + 1;
       else
         levels = Math.ceil(
           (1 - frac(SCAFFOLD_DOWN_FROM, SCAFFOLD_DOWN_TO, p)) * scaffold.levels
         );
     }
-    if (scafRef.current)
-      scafRef.current.count = scaffold.cum[Math.min(levels, scaffold.levels)];
+    levels = Math.min(levels, scaffold.levels);
+    if (scafRef.current) scafRef.current.count = scaffold.cum[levels];
 
-    // cranes up first, swinging over the block, down once the scaffold is off
-    let up = 0;
-    if (c.cranes && p > 0)
-      up =
-        p < CRANE_DOWN_FROM
+    // cranes: up first; the courtyard one leaves before the pavilion roofs the courtyard over,
+    // the east one drops the card in and leaves with the scaffold
+    const craneUp = (from: number, to: number) =>
+      c.cranes && p > 0
+        ? p < from
           ? frac(0, CRANE_UP, p)
-          : 1 - frac(CRANE_DOWN_FROM, CRANE_DOWN_TO, p);
+          : 1 - frac(from, to, p)
+        : 0;
     const hook = Math.min(top + 6, finalTop + 8);
     if (L.courtyard)
       setCrane(
         craneA,
-        up,
+        craneUp(CRANE_A_DOWN_FROM, CRANE_A_DOWN_TO),
         0.6 + 2.2 * Math.sin(p * 9),
         12 + 6 * Math.sin(p * 13),
         hook
       );
+    const rk = pop(ROOF, c.pavilion && p >= CARD_AT);
+    const cardY = finalTop + pavH + (1 - Math.min(rk, 1)) * 18;
+    const toPav = pav
+      ? Math.atan2(-(pav.z - east[1]), pav.x - east[0])
+      : -Math.PI / 2;
+    const placing = p >= CARD_AT - 0.05 && p < CARD_AT + 0.03;
     setCrane(
       craneB,
-      up,
-      -Math.PI / 2 + 0.5 * Math.sin(p * 17),
-      16 + 8 * Math.sin(p * 11),
-      hook
+      craneUp(CRANE_B_DOWN_FROM, CRANE_B_DOWN_TO),
+      placing ? toPav : toPav + 0.6 * Math.sin(p * 17),
+      placing ? eastReach : eastReach * (0.55 + 0.25 * Math.sin(p * 11)),
+      placing ? cardY + 2 : Math.min(top + pavOn * fh + 6, finalTop + 14)
     );
 
     // trucks roll in one after another, park, and roll out
     for (let i = 0; i < SITES.length; i++) {
       const g = truckRefs.current[i];
       if (!g) continue;
-      const a0 = 0.008 + 0.025 * i;
-      const a1 = a0 + 0.1;
-      const l0 = 0.62 + 0.025 * i;
-      const l1 = l0 + 0.08;
+      const a0 = 0.005 + 0.022 * i;
+      const a1 = a0 + 0.09;
+      const l0 = TRUCKS_OUT + 0.02 * i;
+      const l1 = l0 + 0.07;
       const show = c.trucks && p > a0 && p < l1;
       g.visible = show;
       if (!show) continue;
@@ -716,11 +763,16 @@ export const HandelsbankenExtras = ({
       g.rotation.y = o[2];
     }
 
-    // the wordmark pops out letter by letter as the scaffold comes off
+    // the wordmark pops out letter by letter as the scaffold comes down past it
+    const wordTopY = finalTop - c.wordTop;
+    const wordAt = c.scaffold
+      ? SCAFFOLD_DOWN_FROM +
+        THREE.MathUtils.clamp(1 - wordTopY / (scaffold.levels * lift), 0, 1) *
+          (SCAFFOLD_DOWN_TO - SCAFFOLD_DOWN_FROM)
+      : SCAFFOLD_DOWN_FROM;
     const n = WORDMARK.letters.length;
     for (let i = 0; i < n; i++) {
-      const t = WORD_FROM + ((WORD_TO - WORD_FROM) * i) / Math.max(n - 1, 1);
-      const k = pop(LETTERS + i, c.wordmark && p >= t);
+      const k = pop(LETTERS + i, c.wordmark && p >= wordAt + 0.005 * i);
       const m = letterRefs.current[i];
       if (!m) continue;
       m.visible = k > 0.001;
@@ -731,23 +783,28 @@ export const HandelsbankenExtras = ({
       );
     }
 
-    // the pavilion rises a floor at a time, the card drops on as its roof
-    const rise = Math.ceil(frac(PENT_FROM, PENT_TO, p) * 2) / 2;
+    // the pavilion stacks its floors; the card drops in as its roof
     if (pavRef.current) {
-      pavRef.current.visible = c.pavilion && rise > 0;
-      pavRef.current.scale.y = Math.max(rise, 0.001);
+      pavRef.current.visible = c.pavilion && pavOn > 0;
+      pavRef.current.scale.y = Math.max(pavOn / pavFloors, 0.001);
     }
-    if (capRef.current) capRef.current.visible = c.pavilion && rise > 0;
-    const rk = pop(ROOF, c.pavilion && p >= ROOF_AT);
+    if (capRef.current) capRef.current.visible = c.pavilion && p >= PAV_FROM;
+    capMat.color.set(p >= CLAD_TO ? hero.color : (building.rc ?? 0xc3cbc4));
     if (cardRef.current) {
       cardRef.current.visible = rk > 0.001;
-      cardRef.current.position.y =
-        c.pavilionHeight + (1 - Math.min(rk, 1)) * 14;
+      cardRef.current.position.y = cardY - top;
     }
-    const tk = pop(TERRACE, p >= TERRACE_AT);
+
+    // the terrace: the deck goes in, then the furniture, then people walk out
+    const dk = pop(DECK, p >= DECK_AT);
     if (terraceRef.current) {
-      terraceRef.current.visible = tk > 0.001;
-      terraceRef.current.scale.setScalar(Math.max(tk, 0.001));
+      terraceRef.current.visible = dk > 0.001;
+      terraceRef.current.scale.set(1, Math.max(dk, 0.001), 1);
+    }
+    const fk = pop(FURNITURE, p >= FURNITURE_AT);
+    if (furnitureRef.current) {
+      furnitureRef.current.visible = fk > 0.001;
+      furnitureRef.current.scale.setScalar(Math.max(fk, 0.001));
     }
     crowdRig.shown = frac(CROWD_FROM, CROWD_TO, p);
     partyRig.k = pop(BALLOONS, c.balloons && p >= BALLOONS_AT);
@@ -811,7 +868,7 @@ export const HandelsbankenExtras = ({
         <group ref={capRef} visible={false} position={[0, 0.05, 0]}>
           {holeCaps.map((g, i) => (
             <mesh key={i} geometry={g} receiveShadow>
-              <meshLambertMaterial color={hero.color} />
+              <primitive object={capMat} attach="material" />
             </mesh>
           ))}
         </group>
@@ -821,29 +878,40 @@ export const HandelsbankenExtras = ({
             {/* the glass pavilion: walls, posts, a white fascia, doors onto the terrace */}
             <group ref={pavRef} visible={false}>
               <mesh
-                position={[0, c.pavilionHeight / 2, 0]}
+                position={[0, (pavH - 0.3) / 2, 0]}
                 castShadow
                 receiveShadow
               >
-                <boxGeometry
-                  args={[pav.w - 1.2, c.pavilionHeight, pav.d - 1.2]}
-                />
+                <boxGeometry args={[pav.w - 1.2, pavH - 0.3, pav.d - 1.2]} />
                 <meshLambertMaterial color={c.glass} />
+              </mesh>
+              {/* its concrete roof slab, which the card lands on */}
+              <mesh position={[0, pavH - 0.15, 0]} receiveShadow>
+                <boxGeometry args={[pav.w - 1.4, 0.3, pav.d - 1.4]} />
+                <meshLambertMaterial color="#B9BDC1" />
               </mesh>
               {posts.map(([u, v], i) => (
                 <mesh
                   key={i}
-                  position={[u, c.pavilionHeight / 2, v]}
-                  scale={[0.3, c.pavilionHeight, 0.3]}
+                  position={[u, pavH / 2, v]}
+                  scale={[0.3, pavH, 0.3]}
                   geometry={unitBox}
                 >
                   <meshLambertMaterial color={c.frame} />
                 </mesh>
               ))}
-              <mesh position={[0, c.pavilionHeight - 0.35, 0]}>
-                <boxGeometry args={[pav.w - 1, 0.7, pav.d - 1]} />
-                <meshLambertMaterial color={c.frame} />
-              </mesh>
+              {/* a white band round the top */}
+              {[
+                [0, (pav.d - 1) / 2, pav.w - 1, 0.2],
+                [0, -(pav.d - 1) / 2, pav.w - 1, 0.2],
+                [(pav.w - 1) / 2, 0, 0.2, pav.d - 1],
+                [-(pav.w - 1) / 2, 0, 0.2, pav.d - 1]
+              ].map(([u, v, lu, lv], i) => (
+                <mesh key={i} position={[u, pavH - 0.4, v]}>
+                  <boxGeometry args={[lu, 0.7, lv]} />
+                  <meshLambertMaterial color={c.frame} />
+                </mesh>
+              ))}
               {L.doors.map(v => (
                 <group key={v} position={[-pav.w / 2 + 0.55, 0, v]}>
                   <mesh position={[-0.08, 1.6, 0]}>
@@ -866,12 +934,7 @@ export const HandelsbankenExtras = ({
             {/* the card as its roof, face up, its bottom edge toward the camera */}
             <group ref={cardRef} visible={false}>
               <group position={[0, 0, pav.d / 2]} rotation-x={-Math.PI / 2}>
-                <BankCard
-                  width={pav.w}
-                  thickness={0.9}
-                  wordmark={WORDMARK}
-                  colors={cardColors}
-                />
+                <BankCard width={pav.w} thickness={0.9} colors={cardColors} />
               </group>
             </group>
 
@@ -888,7 +951,7 @@ export const HandelsbankenExtras = ({
                   />
                   <meshLambertMaterial color={c.deckWood} />
                 </mesh>
-                <group position-y={deckH - 0.2}>
+                <group ref={furnitureRef} position-y={deckH - 0.2}>
                   {/* planters with bushes round the outer edges */}
                   {Array.from(
                     { length: Math.floor((deck.v1 - deck.v0 - 2) / 4) },
@@ -1093,9 +1156,9 @@ export const HandelsbankenExtras = ({
         />
       )}
       <Crane
-        position={[behind[0], 0, behind[1]]}
-        height={finalTop + 12}
-        jib={34}
+        position={[east[0], 0, east[1]]}
+        height={finalTop + pavH + 22}
+        jib={Math.ceil(eastReach + 6)}
         color={c.craneColor}
         rig={craneB}
         unitBox={unitBox}

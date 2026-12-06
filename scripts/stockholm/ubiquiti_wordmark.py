@@ -1,6 +1,10 @@
 """Draw the UBIQUITI wordmark as clean geometry: straight stems, true circles and arcs.
 
-Usage: python scripts/stockholm/ubiquiti_wordmark.py src/components/StockholmMap/assets/ubiquiti-wordmark.svg
+Usage: python scripts/stockholm/ubiquiti_wordmark.py src/components/StockholmMap/assets/ubiquiti-wordmark.svg \
+           [src/components/StockholmMap/assets/ubiquiti-u.svg]
+
+The second file, if given, gets the U from the same logo: a thick U whose right stem steps down,
+with three pixel squares flying off its top right.
 
 The letters are measured off the logo Kevin sent (cap height 148 px, strokes 30 px) and rebuilt
 from rectangles and arcs, so the raised letters on the map come out smooth instead of following
@@ -101,3 +105,25 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {max(xs) - x0:.1f
 '''
 open(sys.argv[1], "w").write(svg)
 print(len(subpaths), "outlines", file=sys.stderr)
+
+
+def write(path, subs, note):
+    xs = [x for p in subs for x, _ in p]
+    ys = [y for p in subs for _, y in p]
+    x0, y0 = min(xs), min(ys)
+    d = " ".join("M" + " L".join(f"{x - x0:.2f} {y - y0:.2f}" for x, y in p) + " Z" for p in subs)
+    open(path, "w").write(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {max(xs) - x0:.1f} {max(ys) - y0:.1f}">
+  <!-- drawn by scripts/stockholm/ubiquiti_wordmark.py: {note} -->
+  <path fill-rule="evenodd" d="{d}"/>
+</svg>
+''')
+
+
+if len(sys.argv) > 2:
+    # the U, measured off the same logo (px): stems 199 wide, the bowl round about (999.5, 416.5)
+    cx, cy, r_out, r_in = 999.5, 416.5, 398.5, 199.5
+    u = [(601.0, 18.0), (800.0, 18.0), (800.0, cy)] + arc(cx, cy, r_in, 180, 0)[1:-1] + \
+        [(1199.0, cy), (1199.0, 262.0), (1298.0, 262.0), (1298.0, 362.0), (1398.0, 362.0), (1398.0, cy)] + \
+        arc(cx, cy, r_out, 0, 180)[1:-1] + [(601.0, cy)]
+    squares = [rect(1225, 87, 1297, 160), rect(1299, 162, 1398, 260), rect(1325, 12, 1373, 61)]
+    write(sys.argv[2], [u] + squares, "the U from the Ubiquiti logo, with its pixels")

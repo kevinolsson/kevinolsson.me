@@ -64,7 +64,10 @@ export const SiteShell = (): React.JSX.Element => {
 
   return (
     <MapSceneContext.Provider value={setMapScene}>
-      <div className="min-h-screen overflow-x-clip bg-background">
+      {/* relative: absolutely placed bits (the screen-reader heading, the scroll hint) then
+          belong to this box, so its sideways clip holds them too. Without it, in full screen the
+          page column pushed off to the right made the whole page scroll sideways. */}
+      <div className="relative min-h-screen overflow-x-clip bg-background">
         {desktop && (
           <MapColumn
             width={width}
@@ -79,7 +82,7 @@ export const SiteShell = (): React.JSX.Element => {
           <RoleRail
             roles={roles}
             // beside the divider; in full screen at the right edge, over the map
-            left={full ? "calc(100% - 64px)" : `calc(${width}vw + 28px)`}
+            left={full ? "calc(100% - 60px)" : `calc(${width}vw + 28px)`}
             slide={slide}
             full={full}
             shown={resume}

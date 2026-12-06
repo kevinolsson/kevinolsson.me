@@ -8,8 +8,10 @@ import { Resume } from "components/Resume/Resume";
 import { Contact } from "components/Contact/Contact";
 import { ErrorMessage } from "components/ErrorMessage/ErrorMessage";
 import { ScrollToTop } from "components/ScrollToTop/ScrollToTop";
+import { MapPosterPage } from "components/StockholmMap/MapPoster";
 
-// Work in progress: the isometric Stockholm career map. Lazy so three.js stays out of the main bundle.
+// Work in progress: the isometric Stockholm career map. Lazy so three.js stays out of the main bundle;
+// its blurred poster stands in meanwhile (and starts the map data download).
 const StockholmMap = React.lazy(
   () => import("components/StockholmMap/StockholmMap")
 );
@@ -22,7 +24,7 @@ export const Router = (): React.JSX.Element => {
         <Route
           path="/lab/stockholm"
           element={
-            <React.Suspense fallback={null}>
+            <React.Suspense fallback={<MapPosterPage />}>
               <StockholmMap />
             </React.Suspense>
           }

@@ -22,6 +22,21 @@
     -->
     <link rel="manifest" href="/manifest.json" />
     <title>Kevin Olsson</title>
+    <script>
+      // The Stockholm map: start its data and its loading picture before the app's code arrives.
+      if (location.pathname.replace(/\/$/, "") === "/lab/stockholm")
+        [
+          ["/stockholm/city.json", "fetch"],
+          ["/stockholm/overview-preview.webp", "image"]
+        ].forEach(function (p) {
+          var l = document.createElement("link");
+          l.rel = "preload";
+          l.href = p[0];
+          l.as = p[1];
+          if (p[1] === "fetch") l.crossOrigin = "anonymous";
+          document.head.appendChild(l);
+        });
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

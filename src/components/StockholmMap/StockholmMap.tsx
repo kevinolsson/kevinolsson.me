@@ -1,6 +1,6 @@
 import React from "react";
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift2 } from "@react-three/postprocessing";
 import { useControls, folder, button, Leva } from "leva";
 import {
@@ -30,6 +30,7 @@ import {
 import { CHAPTERS } from "./chapters";
 import { createNav, Leg, Nav, placeOf, tourLegs } from "./nav";
 import { resetControls } from "./levaDefaults";
+import { loadCityData, MapPoster, posterReady } from "./MapPoster";
 import "./StockholmMap.css";
 
 const paletteOf = (look: Look): string[] => [
@@ -45,6 +46,19 @@ const treeTrunk = new THREE.CylinderGeometry(0.35, 0.45, 3.2, 5).translate(
   0
 );
 const treeCanopy = new THREE.IcosahedronGeometry(3.4, 1).translate(0, 5.8, 0);
+
+// Calls onDrawn once the map's first frame is on screen (the second frame starts after it).
+const FirstFrame = ({ onDrawn }: { onDrawn: () => void }) => {
+  const n = React.useRef(0);
+  useFrame(() => {
+    n.current++;
+    if (n.current === 2) {
+      performance.mark("sm:first-frame");
+      onDrawn();
+    }
+  });
+  return null;
+};
 
 // Memoized: zooming re-renders the page every frame, the city only needs new props.
 const City = React.memo(function City({
@@ -154,7 +168,10 @@ export const StockholmMap = (): React.JSX.Element => {
   const [city, setCity] = React.useState<CityScene | null>(null);
   const [data, setData] = React.useState<CityData | null>(null);
   const clock = React.useMemo(createLifeClock, []);
-  const [loadMsg, setLoadMsg] = React.useState("Loading map data…");
+  const [loadMsg, setLoadMsg] = React.useState("Loading the map…");
+  // the blurred overview poster: on until the map's first frame, then it fades out
+  const [drawn, setDrawn] = React.useState(false);
+  const [posterDone, setPosterDone] = React.useState(false);
   // where the camera is (see nav.ts); tRef is the trip travelled, for the timelapse clock
   const navRef = React.useRef<Nav>(createNav());
   const tRef = React.useRef(0);
@@ -166,17 +183,33 @@ export const StockholmMap = (): React.JSX.Element => {
   const [view, setView] = React.useState({ from: 0, to: 0, u: 0 });
   const [playing, setPlaying] = React.useState(false);
 
+  // The data is fetched once (MapPoster starts it early); the build runs once, after the poster
+  // and the message have painted, since it holds up the page while it runs.
   React.useEffect(() => {
-    fetch(import.meta.env.BASE_URL + "stockholm/city.json")
-      .then(r => r.json())
-      .then((d: CityData) => {
+    let cancelled = false;
+    Promise.all([loadCityData(), posterReady()])
+      .then(([d]) => {
+        if (cancelled) return;
         setLoadMsg("Building the city…");
-        setTimeout(() => {
-          setData(d);
-          setCity(buildCity(d));
-        }, 30);
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() =>
+            setTimeout(() => {
+              if (cancelled) return;
+              performance.mark("sm:build-start");
+              const c = buildCity(d);
+              performance.mark("sm:build-end");
+              setData(d);
+              setCity(c);
+            }, 0)
+          )
+        );
       })
-      .catch(e => setLoadMsg("Could not load the map: " + e.message));
+      .catch(e => {
+        if (!cancelled) setLoadMsg("Could not load the map: " + e.message);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const look: Look = useControls({
@@ -734,7 +767,6 @@ export const StockholmMap = (): React.JSX.Element => {
           else setNav(0, stop, z, dz > 0 ? 1 : -1);
         }}
       >
-        {!city && <div className="sm-loading">{loadMsg}</div>}
         {city && data && (
           <Canvas
             orthographic
@@ -743,6 +775,7 @@ export const StockholmMap = (): React.JSX.Element => {
             gl={{ antialias: true }}
           >
             <color attach="background" args={[look.background]} />
+            <FirstFrame onDrawn={() => setDrawn(true)} />
             <LifeClockDriver
               clock={clock}
               tRef={tRef}
@@ -783,7 +816,14 @@ export const StockholmMap = (): React.JSX.Element => {
             )}
           </Canvas>
         )}
-        {city && (
+        {!posterDone && (
+          <MapPoster
+            message={loadMsg}
+            gone={drawn}
+            onGone={() => setPosterDone(true)}
+          />
+        )}
+        {city && look.pins && look.labels && (
           <div className="sm-labels">
             {city.heroes.map((h, i) => (
               <div

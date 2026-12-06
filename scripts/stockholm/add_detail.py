@@ -38,10 +38,14 @@ POINTED = {"pyramidal", "spire", "cone", "dome", "onion", "conical"}
 # osm: OSM way ids; tile: a box (m) where the map tiles' footprint fills a gap in OSM.
 HEROES = {
     # Stadshypotek: the star-shaped west wing is missing in OSM, the tiles have it
-    "handelsbanken": {"osm": [1368280890, 1368280888], "tile": (-670, 341, -600, 417)},
+    "handelsbanken": {"osm": [1368280890, 1368280888], "tile": (-670, 341, -600, 417),
+                      "c": "#C97A5C", "rc": "#C3CBC4"},  # brick, light patinated roofs
     # Epicenter: the two office buildings and the glass atrium between them
-    "ubiquiti": {"osm": [24968208, 1377375560, 1377375559]},
+    "ubiquiti": {"osm": [24968208, 1377375560, 1377375559], "c": "#EEEDE9", "rc": "#BABEC3"},
 }
+
+# Left out: construction sites (and Hagastaden's unbuilt plots), so the woods north of ComeOn fill them.
+DROP = {1445275484, 1445273909, 1445273911}  # Getingen, Genomet, Lipiden
 
 # Untagged older buildings get Stockholm's colors: plastered facades and dark tin roofs.
 OLD_WALLS = [0xE9C27D, 0xEFD9A6, 0xE6A887, 0xDA9271, 0xF1E6CF, 0xD9C7A3, 0xE2B48C]
@@ -74,7 +78,7 @@ def fetch(name, bbox):
     b = f"({S},{W},{N},{E})"
     q = f"""[out:json][timeout:120];
 (way["building"]{b};way["building:part"]{b};relation["building"]{b};relation["building:part"]{b};);
-out tags geom;"""
+out geom;"""
     for attempt in range(5):
         try:
             req = urllib.request.Request(
@@ -129,6 +133,11 @@ def num(v):
         return None
 
 
+def merge_lines(lines):
+    u = unary_union(lines)
+    return [u] if isinstance(u, LineString) else linemerge(u)
+
+
 def polygon_of(e):
     if e["type"] == "way":
         pts = [ll(g["lon"], g["lat"]) for g in e.get("geometry", [])]
@@ -144,9 +153,9 @@ def polygon_of(e):
         (inners if m.get("role") == "inner" else outers).append(line)
     if not outers:
         return None
-    shell = unary_union(list(polygonize(linemerge(unary_union(outers)))))
+    shell = unary_union(list(polygonize(merge_lines(outers))))
     if inners:
-        holes = unary_union(list(polygonize(linemerge(unary_union(inners)))))
+        holes = unary_union(list(polygonize(merge_lines(inners))))
         shell = shell.difference(holes)
     return shell if shell.is_valid else shell.buffer(0)
 
@@ -175,6 +184,8 @@ AREA = unary_union(boxes)
 # hand-tuned looks per building (OSM way id -> {"c", "rc", "h", "roof"}), checked against Google Maps
 overrides = {}
 for path in sorted(glob.glob(OVERRIDES)):
+    if path.endswith("-green.json"):
+        continue  # lawns, woods and paved areas: add_green.py
     for k, v in json.load(open(path)).items():
         overrides[int(k)] = v
 
@@ -188,14 +199,14 @@ for b in city["buildings"]:
     if not p.is_valid:
         p = p.buffer(0)
     if AREA.contains(p.representative_point()):
-        tile_polys.append((p, b["h"]))
+        tile_polys.append((p, b["h"], b))
     else:
         keep.append(b)
 
 
 def tile_height(p):
     best, area = None, 0
-    for tp, h in tile_polys:
+    for tp, h, _ in tile_polys:
         a = tp.intersection(p).area if tp.intersects(p) else 0
         if a > area:
             best, area = h, a
@@ -212,6 +223,8 @@ items = []
 for e in elements:
     t = e.get("tags", {})
     if e["type"] not in ("way", "relation"):
+        continue
+    if e.get("id") in DROP or t.get("building") == "construction":
         continue
     poly = polygon_of(e)
     if poly is None or poly.is_empty:
@@ -319,6 +332,10 @@ for stop_id, spec in HEROES.items():
     u = unary_union([q.buffer(1.5, join_style=2) for q in shapes]).buffer(-1.5, join_style=2)
     poly = max(polys(u), key=lambda q: q.area).simplify(0.3)
     hero = {"h": round(h, 1), "mh": 0.0, "r": enc_poly(poly)}
+    # how the block looks before it turns into the brand
+    for key in ("c", "rc"):
+        if spec.get(key):
+            hero[key] = color(spec[key], 0)
     inset = poly.buffer(-0.8, join_style=2).simplify(0.4)
     ins = [q for q in polys(inset) if q.area > 20]
     if ins:
@@ -328,6 +345,26 @@ for stop_id, spec in HEROES.items():
     out.append(hero)
     print(stop_id, "block from", len(members), "OSM buildings", "+ tile wing" if spec.get("tile") else "",
           "area", round(poly.area), "h", round(h, 1), file=sys.stderr)
+# Where OSM has no building but the tiles do (OSM gaps), keep the tile building. Low tile slabs
+# (5 m placeholders over whole blocks) and the workplace blocks' own pieces stay out.
+osm_shapes = [b["_p"] for b in out if "_p" in b]
+hero_shapes = []
+for hero in merged.values():
+    ring = hero["r"][0]
+    hero_shapes.append(Polygon([(ring[i] / 10, ring[i + 1] / 10) for i in range(0, len(ring), 2)]).buffer(0))
+from shapely.strtree import STRtree
+osm_tree = STRtree(osm_shapes)
+filled = 0
+for tp, h, tb in tile_polys:
+    if h < 8 or tp.area < 120:
+        continue
+    if any(tp.intersection(hs).area > 0.2 * tp.area for hs in hero_shapes):
+        continue
+    covered = sum(tp.intersection(osm_shapes[i]).area for i in osm_tree.query(tp))
+    if covered < 0.3 * tp.area:
+        out.append(tb)
+        filled += 1
+print("kept", filled, "tile buildings where OSM has none", file=sys.stderr)
 for b in out:
     b.pop("_id", None)
     b.pop("_p", None)

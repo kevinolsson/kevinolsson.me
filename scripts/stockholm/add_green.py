@@ -24,7 +24,7 @@ OVERVIEW = box(-350, -700, 800, 520)  # what the resting overview shows (over Pl
 OPENING = 3.0  # m: open land narrower than twice this stays as it is
 MIN_AREA = 150  # m²
 # Big open sites that become woods: the Hagastaden construction site north of ComeOn.
-WOODS = [box(-1300, 1880, -560, 2260)]
+WOODS = [box(-1560, 1880, -560, 2290)]
 
 city = json.load(open(CITY))
 extra = {"green": [], "woods": [], "paved": []}
@@ -62,7 +62,7 @@ focus = [OVERVIEW] + [Point(p).buffer(WORKPLACE_R) for p in stops]
 for i in range(len(stops)):
     for j in range(i + 1, len(stops)):
         focus.append(LineString([stops[i], stops[j]]).buffer(CORRIDOR))
-focus = unary_union(focus)
+focus = unary_union(focus + WOODS)
 x0, y0, x1, y1 = [v / 10 for v in city["bounds"]]
 focus = focus.intersection(box(x0, y0, x1, y1))
 

@@ -40,8 +40,72 @@ const useTextHeight = () => {
   return [ref, h] as const;
 };
 
-const RoleSection = ({ role }: { role: Role }): React.JSX.Element => {
+/*
+ * A role's or a school's header. Desktop: the logo beside the text, as tall as all of it. Phones:
+ * a small logo beside the name, then the rest on its own rows underneath at full width (dates and
+ * place on separate lines), so nothing gets squeezed into a narrow column.
+ */
+const EntryHeader = ({
+  logo,
+  name,
+  nameId,
+  lines
+}: {
+  logo: string;
+  name: string;
+  nameId?: string;
+  // desktop rows, and phone rows (more of them, shorter)
+  lines: { desktop: React.ReactNode[]; phone: React.ReactNode[] };
+}): React.JSX.Element => {
+  const desktop = useMediaQuery("(min-width: 1024px)");
   const [textRef, logoSize] = useTextHeight();
+  const heading = (
+    <h3 id={nameId} className="m-0 min-w-0 site-h3 text-foreground">
+      {name}
+    </h3>
+  );
+  if (!desktop)
+    return (
+      <div>
+        <div className="flex items-center gap-3">
+          {/* decorative: the name is the heading right beside it */}
+          <Avatar src={logo} alt="" className="size-11" />
+          {heading}
+        </div>
+        <div className="mt-2">{lines.phone}</div>
+      </div>
+    );
+  return (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5">
+      <div style={{ width: logoSize, height: logoSize }}>
+        <Avatar src={logo} alt="" className="size-full" />
+      </div>
+      <div ref={textRef} className="min-w-0">
+        {heading}
+        {lines.desktop}
+      </div>
+    </div>
+  );
+};
+
+const RoleSection = ({ role }: { role: Role }): React.JSX.Element => {
+  const muted = "type-body2 text-foreground/70";
+  const place = (
+    <React.Fragment>
+      {role.location}
+      <Flag place={role.location} />
+    </React.Fragment>
+  );
+  const title = (
+    <div key="t" className="type-body1 text-foreground/80">
+      {role.title}
+    </div>
+  );
+  const before = role.before && (
+    <div key="b" className={muted}>
+      {role.before}
+    </div>
+  );
   return (
     <section
       id={role.id}
@@ -53,25 +117,30 @@ const RoleSection = ({ role }: { role: Role }): React.JSX.Element => {
         role.place !== "overview" && "lg:min-h-[55vh]"
       )}
     >
-      <div className="grid grid-cols-[auto_1fr] items-start gap-x-5">
-        <div style={{ width: logoSize, height: logoSize }}>
-          {/* decorative: the company's name is the heading right beside it */}
-          <Avatar src={role.logo} alt="" className="size-full" />
-        </div>
-        <div ref={textRef}>
-          <h3 id={`${role.id}-name`} className="m-0 site-h3 text-foreground">
-            {role.company}
-          </h3>
-          <div className="type-body1 text-foreground/80">{role.title}</div>
-          <div className="type-body2 text-foreground/70">
-            {role.dates} · {role.location}
-            <Flag place={role.location} />
-          </div>
-          {role.before && (
-            <div className="type-body2 text-foreground/70">{role.before}</div>
-          )}
-        </div>
-      </div>
+      <EntryHeader
+        logo={role.logo}
+        name={role.company}
+        nameId={`${role.id}-name`}
+        lines={{
+          desktop: [
+            title,
+            <div key="d" className={muted}>
+              {role.dates} · {place}
+            </div>,
+            before
+          ],
+          phone: [
+            title,
+            <div key="d" className={muted}>
+              {role.dates}
+            </div>,
+            <div key="p" className={muted}>
+              {place}
+            </div>,
+            before
+          ]
+        }}
+      />
       <p
         className={cn(
           "mt-6 mb-4 type-body1 text-foreground",
@@ -107,22 +176,19 @@ const EducationEntry = ({
 }: {
   entry: (typeof education.entries)[number];
 }): React.JSX.Element => {
-  const [textRef, logoSize] = useTextHeight();
+  const place = (
+    <div key="p" className="type-body2 text-foreground/70">
+      {e.place}
+      <Flag place={e.place} />
+    </div>
+  );
   return (
     <div className="mb-16">
-      <div className="grid grid-cols-[auto_1fr] items-start gap-x-5">
-        <div style={{ width: logoSize, height: logoSize }}>
-          {/* decorative: the school's name is the heading right beside it */}
-          <Avatar src={e.logo} alt="" className="size-full" />
-        </div>
-        <div ref={textRef}>
-          <h3 className="m-0 site-h3 text-foreground">{e.school}</h3>
-          <div className="type-body2 text-foreground/70">
-            {e.place}
-            <Flag place={e.place} />
-          </div>
-        </div>
-      </div>
+      <EntryHeader
+        logo={e.logo}
+        name={e.school}
+        lines={{ desktop: [place], phone: [place] }}
+      />
       <p className="mt-6 mb-2 type-body1 text-foreground">{e.degree}</p>
       <p className="m-0 type-body1 text-foreground">
         <b>{e.award.label}</b> {e.award.text}{" "}

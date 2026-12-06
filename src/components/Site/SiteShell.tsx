@@ -23,6 +23,8 @@ export const SiteShell = (): React.JSX.Element => {
   const { pathname } = useLocation();
   const desktop = useMediaQuery(DESKTOP);
   const resume = pathname === "/";
+  // the projects grid gets a wider column; every other page reads at 680 px
+  const wide = pathname === "/projects";
   const [scene, setScene] = React.useState<MapScene>(OVERVIEW);
   const [full, setFull] = React.useState(false);
   // in full screen the rail flies the camera directly
@@ -122,7 +124,12 @@ export const SiteShell = (): React.JSX.Element => {
               </Link>
             )}
             <SiteNav className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm" />
-            <div className="mx-auto w-full max-w-[680px]">
+            <div
+              className={cn(
+                "mx-auto w-full",
+                wide ? "max-w-[1200px]" : "max-w-[680px]"
+              )}
+            >
               <main key={pathname} className="animate-fade-in">
                 <Outlet />
               </main>

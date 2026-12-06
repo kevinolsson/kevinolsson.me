@@ -74,9 +74,6 @@ const PIN = 0;
 const ROOF = 1;
 const SIGN = 2;
 const LETTER = 3;
-// the calculator: in the yard beside the stem, popping up once the cranes are gone
-const CALC = LETTER + 8;
-const CALC_AT = 0.88;
 
 /*
  * The site, in map meters (x east, y north): trucks park on the street along the P's stem, on the
@@ -233,23 +230,6 @@ const usePamindControls = () =>
           step: 0.1,
           label: "raised (m)"
         }
-      },
-      { collapsed: true }
-    ),
-    Calculator: folder(
-      {
-        calculator: { value: true, label: "giant calculator" },
-        calcHeight: {
-          value: 52,
-          min: 10,
-          max: 80,
-          step: 1,
-          label: "height (m)"
-        },
-        calcBody: { value: "#30353C", label: "body" },
-        calcKeys: { value: "#ECEDEF", label: "keys" },
-        calcAccent: { value: "#FD968F", label: "operator keys" },
-        calcScreen: { value: "#BFD9B4", label: "screen" }
       },
       { collapsed: true }
     ),
@@ -652,51 +632,6 @@ export const PamindHero = ({
   );
 
   // cranes: one in the yard beside the stem, one in the P's courtyard
-  /*
-   * The giant calculator in the yard beside the stem, leaning back a little and turned to the
-   * camera: a dark body, a green screen showing what you saved, a solar strip, and four columns of
-   * chunky keys (the operators in pink). Tall enough to show over the block in front of the yard.
-   */
-  const calc = React.useMemo(() => {
-    const h = c.calcHeight;
-    const w = h * 0.56;
-    const d = h * 0.14;
-    const keys: { x: number; y: number; w: number; h: number; op: boolean }[] =
-      [];
-    const px = (w * 0.84) / 4;
-    const py = (h * 0.56) / 5;
-    for (let r = 0; r < 5; r++)
-      for (let k = 0; k < 4; k++)
-        keys.push({
-          x: -w * 0.42 + px * (k + 0.5),
-          y: h * 0.62 - py * (r + 0.5),
-          w: px * 0.76,
-          h: py * 0.7,
-          op: k === 3 || r === 0
-        });
-    return {
-      h,
-      w,
-      d,
-      u: (dims.S + dims.W + 5) / 2,
-      v: Math.min((dims.L - dims.Hb) * 0.38, 12),
-      keys
-    };
-  }, [c.calcHeight, dims]);
-  const calcDigits = React.useMemo(() => {
-    const g = new THREE.ExtrudeGeometry(
-      FONTS.black.generateShapes("+2450", 1),
-      { depth: 1, bevelEnabled: false, curveSegments: 5 }
-    );
-    g.computeBoundingBox();
-    const bb = g.boundingBox!;
-    // right-aligned, centered in height
-    g.translate(-bb.max.x, -(bb.min.y + bb.max.y) / 2, 0);
-    return { geometry: g, h: bb.max.y - bb.min.y };
-  }, []);
-  React.useEffect(() => () => calcDigits.geometry.dispose(), [calcDigits]);
-  const calcRef = React.useRef<THREE.Group>(null);
-
   const cranesAt = React.useMemo(() => {
     const { L, S, Hb, W, k } = dims;
     const R = Hb / 2;
@@ -912,13 +847,6 @@ export const PamindHero = ({
       g.rotation.y = o[2];
     }
 
-    // the calculator pops up out of the yard once the cranes are down
-    const ck = pop(CALC, c.calculator && p >= CALC_AT);
-    if (calcRef.current) {
-      calcRef.current.visible = ck > 0.001;
-      calcRef.current.scale.set(1, Math.max(ck, 0.001), 1);
-    }
-
     const pin = pop(PIN, p < 0.02);
     anim.pin = pin;
     anim.top = F > 0 ? top : oldTop * keep;
@@ -946,7 +874,6 @@ export const PamindHero = ({
   }, -1);
 
   const unit = geo.unit;
-  const camAz = THREE.MathUtils.degToRad(look.pamindTurn ?? look.azimuth);
   return (
     <group>
       {/* the plain city buildings, until they come down */}
@@ -1062,76 +989,6 @@ export const PamindHero = ({
             />
           ))}
         </group>
-
-        {/* the calculator, turned to face the camera */}
-        {c.calculator && (
-          <group position={[calc.u, 0, -calc.v]} rotation-y={camAz - rot}>
-            <group ref={calcRef} visible={false}>
-              <group rotation-x={-0.16}>
-                <mesh
-                  geometry={unit}
-                  position={[0, calc.h / 2, 0]}
-                  scale={[calc.w, calc.h, calc.d]}
-                  castShadow
-                  receiveShadow
-                >
-                  <meshLambertMaterial color={c.calcBody} flatShading />
-                </mesh>
-                {/* the screen in its bezel, the savings on it */}
-                <mesh
-                  geometry={unit}
-                  position={[0, calc.h * 0.79, calc.d / 2 + 0.05]}
-                  scale={[calc.w * 0.88, calc.h * 0.19, 0.1]}
-                >
-                  <meshLambertMaterial color="#1C1F24" />
-                </mesh>
-                <mesh
-                  geometry={unit}
-                  position={[0, calc.h * 0.79, calc.d / 2 + 0.12]}
-                  scale={[calc.w * 0.8, calc.h * 0.14, 0.1]}
-                >
-                  <meshLambertMaterial
-                    color={c.calcScreen}
-                    emissive={c.calcScreen}
-                    emissiveIntensity={0.25}
-                  />
-                </mesh>
-                <mesh
-                  geometry={calcDigits.geometry}
-                  position={[calc.w * 0.36, calc.h * 0.79, calc.d / 2 + 0.17]}
-                  scale={[
-                    (calc.h * 0.09) / calcDigits.h,
-                    (calc.h * 0.09) / calcDigits.h,
-                    0.25
-                  ]}
-                >
-                  <meshLambertMaterial color="#26312A" />
-                </mesh>
-                {/* the solar strip */}
-                <mesh
-                  geometry={unit}
-                  position={[calc.w * 0.2, calc.h * 0.935, calc.d / 2 + 0.05]}
-                  scale={[calc.w * 0.42, calc.h * 0.04, 0.1]}
-                >
-                  <meshLambertMaterial color="#3B2F45" />
-                </mesh>
-                {calc.keys.map((k, i) => (
-                  <mesh
-                    key={i}
-                    geometry={unit}
-                    position={[k.x, k.y, calc.d / 2 + 0.35]}
-                    scale={[k.w, k.h, 0.7]}
-                    castShadow
-                  >
-                    <meshLambertMaterial
-                      color={k.op ? c.calcAccent : c.calcKeys}
-                    />
-                  </mesh>
-                ))}
-              </group>
-            </group>
-          </group>
-        )}
       </group>
 
       {/* construction */}

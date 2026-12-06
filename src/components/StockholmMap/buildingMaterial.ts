@@ -16,6 +16,8 @@ export interface WindowLook {
   // share of roofs that are red, and green (the rest are the two greys)
   roofRed?: number;
   roofGreen?: number;
+  // how much the real colors of detailed buildings show over the palette (0..1)
+  tagColors?: number;
 }
 
 /*
@@ -48,6 +50,7 @@ export const useBuildingMaterial = (
       uWinH: { value: 0.46 },
       uRoofRed: { value: 0.14 },
       uRoofGreen: { value: 0.05 },
+      uTagColors: { value: 1 },
       uMullion: { value: 0.32 }
     };
     const m = new THREE.MeshLambertMaterial({ color: "#ffffff" });
@@ -62,6 +65,8 @@ attribute float top;
 uniform vec3 uPalette[${PALETTE_SIZE}];
 uniform float uRoofRed;
 uniform float uRoofGreen;
+uniform float uTagColors;
+attribute vec4 col;
 varying vec3 vPal;
 varying vec3 vWorld;
 varying vec3 vFaceNormal;
@@ -78,6 +83,8 @@ if (pal > ${(ROOF_CODE - 0.5).toFixed(1)}) {
   else if (fract(r * 13.7) < 0.5) vPal = uPalette[${WALL_SLOTS}];
   else vPal = uPalette[${WALL_SLOTS + 1}];
 } else vPal = uPalette[int(pal + 0.5)];
+// detailed buildings carry their real colors
+vPal = mix(vPal, col.rgb, col.a * uTagColors);
 vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
 vFaceNormal = normal;
 // roof height in world space, so a scaled or moved mesh keeps its windows below the roof
@@ -141,6 +148,7 @@ vec4 diffuseColor = vec4( diffuse * surface, opacity );`
     u.uMullion.value = look.mullion ?? 0.32;
     u.uRoofRed.value = look.roofRed ?? 0.14;
     u.uRoofGreen.value = look.roofGreen ?? 0.05;
+    u.uTagColors.value = look.tagColors ?? 1;
   }, [
     look.glass,
     look.windows,
@@ -150,6 +158,7 @@ vec4 diffuseColor = vec4( diffuse * surface, opacity );`
     look.mullion,
     look.roofRed,
     look.roofGreen,
+    look.tagColors,
     u
   ]);
   React.useEffect(() => {

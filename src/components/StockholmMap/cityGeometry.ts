@@ -14,6 +14,12 @@ export interface CityBuilding {
   mh: number;
   r: PolygonRings;
   ri?: PolygonRings[]; // inset outline(s) for the roof parapet
+  // detailed buildings (scripts/stockholm/add_detail.py)
+  c?: number; // wall color 0xRRGGBB
+  rc?: number; // roof color
+  rs?: "p" | "h"; // roof shape: pyramid, or hipped (sloped up to a top shrunk by rk)
+  rh?: number; // roof height, m, part of h
+  rk?: number;
 }
 
 export interface CityStop {
@@ -185,7 +191,10 @@ export class Builder {
   nrm: number[] = [];
   pal: number[] = [];
   top: number[] = [];
+  col: number[] = [];
   slot = 0;
+  // a set color for the next faces (linear rgb + 1), or [0, 0, 0, 0] to use the palette
+  color: number[] = [0, 0, 0, 0];
   // height of the roof for wall faces (windows stop below it); 0 means no windows
   roofTop = 0;
 
@@ -205,6 +214,8 @@ export class Builder {
     this.nrm.push(...n, ...n, ...n);
     this.pal.push(this.slot, this.slot, this.slot);
     this.top.push(this.roofTop, this.roofTop, this.roofTop);
+    const col = this.color;
+    this.col.push(...col, ...col, ...col);
   }
 
   geometry() {
@@ -213,6 +224,7 @@ export class Builder {
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nrm, 3));
     g.setAttribute("pal", new THREE.Float32BufferAttribute(this.pal, 1));
     g.setAttribute("top", new THREE.Float32BufferAttribute(this.top, 1));
+    g.setAttribute("col", new THREE.Float32BufferAttribute(this.col, 4));
     g.computeBoundingSphere();
     return g;
   }
@@ -271,19 +283,86 @@ export const addWalls = (
   }
 };
 
+const NO_COLOR = [0, 0, 0, 0];
+const tmpColor = new THREE.Color();
+const setColor = (v?: number) => {
+  if (v === undefined) return NO_COLOR;
+  tmpColor.setHex(v);
+  return [tmpColor.r, tmpColor.g, tmpColor.b, 1];
+};
+
+/*
+ * A pitched roof: sloped faces from the eaves up to the outline shrunk toward its middle by k
+ * (k = 0 meets in a point: a pyramid or spire), then a flat top.
+ */
+const addPitchedRoof = (
+  builder: Builder,
+  outer: THREE.Vector2[],
+  eave: number,
+  ridge: number,
+  k: number
+) => {
+  let cx = 0;
+  let cy = 0;
+  outer.forEach(p => {
+    cx += p.x;
+    cy += p.y;
+  });
+  cx /= outer.length;
+  cy /= outer.length;
+  const inner = outer.map(
+    p => new THREE.Vector2(cx + (p.x - cx) * k, cy + (p.y - cy) * k)
+  );
+  const n = outer.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = outer[i];
+    const p1 = outer[(i + 1) % n];
+    const q0 = inner[i];
+    const q1 = inner[(i + 1) % n];
+    const a: Vec3 = [p0.x, eave, -p0.y];
+    const b: Vec3 = [p1.x, eave, -p1.y];
+    const c: Vec3 = [q1.x, ridge, -q1.y];
+    const d: Vec3 = [q0.x, ridge, -q0.y];
+    // face normal, pointing up and out
+    const ex = b[0] - a[0];
+    const ez = b[2] - a[2];
+    const sx = (c[0] + d[0]) / 2 - (a[0] + b[0]) / 2;
+    const sy = ridge - eave;
+    const sz = (c[2] + d[2]) / 2 - (a[2] + b[2]) / 2;
+    let nx = -ez * sy;
+    let ny = ez * sx - ex * sz;
+    let nz = ex * sy;
+    if (ny < 0) {
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+    }
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    const nrm: Vec3 = [nx / nl, ny / nl, nz / nl];
+    builder.tri(a, b, c, nrm);
+    if (k > 0) builder.tri(a, c, d, nrm);
+  }
+  if (k > 0) addFlatShape(builder, inner, [], ridge);
+};
+
 export const addBuilding = (builder: Builder, b: CityBuilding, i: number) => {
   const { outer, holes } = normalizePolygon(b.r);
   if (outer.length < 3) return;
   const roof = Math.max(b.mh + 0.5, b.h);
-  const hasParapet = !!b.ri?.length;
-  const wallTop = hasParapet ? roof + PARAPET : roof;
+  const pitched = !!b.rs && !holes.length && (b.rh ?? 0) > 0.3;
+  const eave = pitched ? Math.max(roof - (b.rh ?? 0), b.mh + 0.5) : roof;
+  const hasParapet = !pitched && !!b.ri?.length;
+  const wallTop = hasParapet ? roof + PARAPET : eave;
   builder.roofTop = 0;
   // roof surface
   builder.slot = ROOF_CODE + hash(i, 2) * 0.999;
-  addFlatShape(builder, outer, holes, roof);
+  builder.color = setColor(b.rc);
+  if (pitched) addPitchedRoof(builder, outer, eave, roof, b.rk ?? 0);
+  else addFlatShape(builder, outer, holes, roof);
   // outer walls and courtyard walls get windows
   builder.slot = Math.floor(hash(i, 1) * WALL_SLOTS);
-  builder.roofTop = roof;
+  builder.color = setColor(b.c);
+  builder.roofTop = eave;
   addWalls(builder, outer, b.mh, wallTop);
   holes.forEach(h => addWalls(builder, h, b.mh, wallTop));
   // parapet: inner faces of the raised roof edge, wall colored, no windows

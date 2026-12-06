@@ -1,0 +1,300 @@
+"""Swap the map-tile buildings in a focus area (Central) for detailed OpenStreetMap buildings.
+
+Run from the repo root after build_city.py, add_rail.py and add_landmarks.py. The tiles merge
+neighboring buildings of the same height and round heights; OpenStreetMap has each building on its
+own, with floor counts, wall and roof colors, roof shapes and building parts (spires, towers).
+Read through the Overpass API, cached in scripts/stockholm/cache/central.json (not committed).
+
+Buildings it writes may carry, besides h, mh, r and ri:
+- c, rc: wall and roof color (0xRRGGBB)
+- rs: roof shape, "p" = pyramid (spires, domes, pyramidal roofs), "h" = hipped (a pitched roof:
+  sloped sides up to a flat top shrunk toward the middle by rk)
+- rh: roof height in m (included in h)
+The workplaces are matched to the new buildings again.
+"""
+import json, math, os, sys, urllib.parse, urllib.request
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import linemerge, polygonize, unary_union
+
+CITY = "public/stockholm/city.json"
+CACHE = "scripts/stockholm/cache/central.json"
+LAT0, LON0 = 59.3330, 18.0600
+KX = 111320 * math.cos(math.radians(LAT0))
+KY = 110574
+S, W, N, E = 59.3285, 18.0480, 59.3385, 18.0770  # Central: the station, Klara, Sergels torg, Hötorget, NK
+LEVEL = 3.3  # m per floor
+PITCHED = {"gabled", "hipped", "gambrel", "mansard", "half-hipped", "many", "crosspitched",
+           "quadruple_saltbox", "saltbox", "skillion", "side_hipped", "round", "pitched"}
+POINTED = {"pyramidal", "spire", "cone", "dome", "onion", "conical"}
+
+# Workplaces that are a whole block: these buildings merge into one branded building.
+# osm: OSM way ids; tile: a box (m) where the map tiles' footprint fills a gap in OSM.
+HEROES = {
+    # Stadshypotek: the star-shaped west wing is missing in OSM, the tiles have it
+    "handelsbanken": {"osm": [1368280890, 1368280888], "tile": (-670, 341, -600, 417)},
+    # Epicenter: the two office buildings and the glass atrium between them
+    "ubiquiti": {"osm": [24968208, 1377375560, 1377375559]},
+}
+
+# OSM color names to toy-map colors (softened, so the city stays in one palette).
+NAMED = {
+    "black": 0x3A3D42, "darkgray": 0x55595F, "darkgrey": 0x55595F, "gray": 0x6E7278, "grey": 0x6E7278,
+    "dimgray": 0x5F6368, "lightgray": 0xBDC0C4, "lightgrey": 0xBDC0C4, "silver": 0xC4C7CB,
+    "white": 0xF4F2ED, "ivory": 0xF5F0E1, "beige": 0xE8DCC4, "linen": 0xF1E9DC,
+    "yellow": 0xEED7A1, "lightyellow": 0xF3E9C4, "khaki": 0xE2D29C, "gold": 0xE9C56E,
+    "orange": 0xE6A66E, "salmon": 0xE59A82, "darksalmon": 0xDC9A84, "pink": 0xEFB7B5,
+    "red": 0xB4533C, "firebrick": 0xA94A3A, "darkred": 0x8E3B30, "maroon": 0x7E3A31, "brown": 0x8A6A55,
+    "sienna": 0x9C6A4E, "tan": 0xD8BE98, "green": 0x5E9E7E, "darkgreen": 0x4C7D63,
+    "mediumaquamarine": 0x6FB59C, "aquamarine": 0x7FC7B0, "teal": 0x4E8F8C, "seagreen": 0x5A9C7A,
+    "blue": 0x4E78B0, "lightblue": 0xA9CBE0, "steelblue": 0x5B83A8, "navy": 0x34476B,
+}
+
+
+def ll(lon, lat):
+    return ((lon - LON0) * KX, (lat - LAT0) * KY)
+
+
+def fetch():
+    if os.path.exists(CACHE):
+        return json.load(open(CACHE))
+    b = f"({S},{W},{N},{E})"
+    q = f"""[out:json][timeout:120];
+(way["building"]{b};way["building:part"]{b};relation["building"]{b};relation["building:part"]{b};);
+out tags geom;"""
+    req = urllib.request.Request(
+        "https://overpass-api.de/api/interpreter",
+        data=urllib.parse.urlencode({"data": q}).encode(),
+        headers={"User-Agent": "stockholm-map-build/1.0"},
+    )
+    data = json.load(urllib.request.urlopen(req, timeout=180))
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    json.dump(data, open(CACHE, "w"))
+    return data
+
+
+def color(v):
+    if not v:
+        return None
+    v = v.strip().lower()
+    if v.startswith("#") and len(v) in (4, 7):
+        if len(v) == 4:
+            v = "#" + "".join(ch * 2 for ch in v[1:])
+        try:
+            c = int(v[1:], 16)
+        except ValueError:
+            return None
+        # soften toward the map's light palette
+        r, g, b = c >> 16, (c >> 8) & 255, c & 255
+        r, g, b = (round(x + (240 - x) * 0.15) for x in (r, g, b))
+        return (r << 16) | (g << 8) | b
+    return NAMED.get(v)
+
+
+def num(v):
+    if v is None:
+        return None
+    try:
+        return float(str(v).replace(",", ".").split()[0].rstrip("m"))
+    except ValueError:
+        return None
+
+
+def polygon_of(e):
+    if e["type"] == "way":
+        pts = [ll(g["lon"], g["lat"]) for g in e.get("geometry", [])]
+        if len(pts) < 4:
+            return None
+        p = Polygon(pts)
+        return p if p.is_valid else p.buffer(0)
+    outers, inners = [], []
+    for m in e.get("members", []):
+        if m.get("type") != "way" or not m.get("geometry"):
+            continue
+        line = LineString([ll(g["lon"], g["lat"]) for g in m["geometry"]])
+        (inners if m.get("role") == "inner" else outers).append(line)
+    if not outers:
+        return None
+    shell = unary_union(list(polygonize(linemerge(unary_union(outers)))))
+    if inners:
+        holes = unary_union(list(polygonize(linemerge(unary_union(inners)))))
+        shell = shell.difference(holes)
+    return shell if shell.is_valid else shell.buffer(0)
+
+
+def polys(g):
+    return [p for p in getattr(g, "geoms", [g]) if isinstance(p, Polygon) and not p.is_empty]
+
+
+def enc_poly(poly):
+    def ring(r):
+        flat = []
+        for x, y in list(r.coords)[:-1]:
+            flat += [round(x * 10), round(y * 10)]
+        return flat
+    return [ring(poly.exterior)] + [ring(i) for i in poly.interiors]
+
+
+city = json.load(open(CITY))
+x0, y0 = ll(W, S)
+x1, y1 = ll(E, N)
+AREA = box(x0, y0, x1, y1)
+
+# heights of the tile buildings, as a fallback where OSM has no floor count
+tile_polys = []
+keep = []
+for b in city["buildings"]:
+    ring = b["r"][0]
+    pts = [(ring[i] / 10, ring[i + 1] / 10) for i in range(0, len(ring), 2)]
+    p = Polygon(pts)
+    if not p.is_valid:
+        p = p.buffer(0)
+    if AREA.contains(p.representative_point()):
+        tile_polys.append((p, b["h"]))
+    else:
+        keep.append(b)
+
+
+def tile_height(p):
+    best, area = None, 0
+    for tp, h in tile_polys:
+        a = tp.intersection(p).area if tp.intersects(p) else 0
+        if a > area:
+            best, area = h, a
+    return best
+
+
+osm = fetch()
+items = []
+for e in osm["elements"]:
+    t = e.get("tags", {})
+    if e["type"] not in ("way", "relation"):
+        continue
+    poly = polygon_of(e)
+    if poly is None or poly.is_empty:
+        continue
+    for p in polys(poly):
+        if p.area < 8 or not AREA.contains(p.representative_point()):
+            continue
+        items.append({"p": p.simplify(0.25), "t": t, "part": "building:part" in t, "id": e["id"]})
+
+# A building whose parts cover most of it is drawn as its parts (OSM's simple 3D buildings).
+parts = [it for it in items if it["part"]]
+outlines = []
+for it in items:
+    if it["part"]:
+        continue
+    covered = sum(it["p"].intersection(q["p"]).area for q in parts if q["p"].intersects(it["p"]))
+    if covered >= 0.5 * it["p"].area:
+        continue
+    outlines.append(it)
+chosen = outlines + parts
+
+out = []
+for it in chosen:
+    p, t = it["p"], it["t"]
+    levels = num(t.get("building:levels"))
+    roof_levels = num(t.get("roof:levels")) or 0
+    shape = (t.get("roof:shape") or "").lower()
+    h = num(t.get("height"))
+    rh = num(t.get("roof:height"))
+    if rh is None:
+        if shape in POINTED:
+            rh = None  # set from the height below
+        elif shape in PITCHED or roof_levels > 0:
+            rh = max(2.5, roof_levels * 2.6) if roof_levels else 3.5
+        else:
+            rh = 0
+    if h is None:
+        if levels is not None:
+            h = levels * LEVEL + (rh or 0) + 0.6
+        else:
+            h = tile_height(p) or 14.0
+    if rh is None:
+        rh = h * 0.35
+    rh = min(rh, h * 0.6)
+    mh = num(t.get("min_height"))
+    if mh is None:
+        ml = num(t.get("building:min_level"))
+        mh = ml * LEVEL if ml else 0.0
+    if mh >= h - 1:
+        continue
+    b = {"h": round(h, 1), "mh": round(mh, 1), "r": enc_poly(p), "_id": it["id"], "_p": p}
+    c = color(t.get("building:colour"))
+    rc = color(t.get("roof:colour"))
+    if c is not None:
+        b["c"] = c
+    if rc is not None:
+        b["rc"] = rc
+    convex = p.area / p.convex_hull.area if p.convex_hull.area else 0
+    if shape in POINTED and not p.interiors and convex > 0.75:
+        b["rs"], b["rh"], b["rk"] = "p", round(rh, 1), 0
+    elif rh > 0 and not p.interiors and convex > 0.8:
+        b["rs"], b["rh"], b["rk"] = "h", round(rh, 1), 0.45
+    elif p.area > 60:
+        # flat roof with a parapet, like the rest of the city
+        inset = p.buffer(-0.8, join_style=2).simplify(0.4)
+        ins = [q for q in polys(inset) if q.area > 20]
+        if ins:
+            b["ri"] = [enc_poly(q) for q in ins]
+    out.append(b)
+
+# merge each block workplace into one building
+merged = {}
+for stop_id, spec in HEROES.items():
+    members = [b for b in out if b.get("_id") in spec["osm"]]
+    shapes = [b["_p"] for b in members]
+    h = max([b["h"] for b in members] or [0])
+    if spec.get("tile"):
+        area = box(*spec["tile"])
+        tp = max(tile_polys, key=lambda t: t[0].intersection(area).area)
+        shapes.append(tp[0])
+        h = max(h, tp[1])
+    if not shapes:
+        continue
+    u = unary_union([q.buffer(1.5, join_style=2) for q in shapes]).buffer(-1.5, join_style=2)
+    poly = max(polys(u), key=lambda q: q.area).simplify(0.3)
+    hero = {"h": round(h, 1), "mh": 0.0, "r": enc_poly(poly)}
+    inset = poly.buffer(-0.8, join_style=2).simplify(0.4)
+    ins = [q for q in polys(inset) if q.area > 20]
+    if ins:
+        hero["ri"] = [enc_poly(q) for q in ins]
+    out = [b for b in out if b not in members]
+    merged[stop_id] = hero
+    out.append(hero)
+    print(stop_id, "block from", len(members), "OSM buildings", "+ tile wing" if spec.get("tile") else "",
+          "area", round(poly.area), "h", round(h, 1), file=sys.stderr)
+for b in out:
+    b.pop("_id", None)
+    b.pop("_p", None)
+
+city["buildings"] = keep + out
+merged = {k: next(i for i, b in enumerate(city["buildings"]) if b is v) for k, v in merged.items()}
+print("replaced", len(tile_polys), "tile buildings with", len(out), "OSM buildings",
+      f"({len(parts)} parts, {sum(1 for b in out if b.get('rs') == 'h')} pitched,",
+      f"{sum(1 for b in out if b.get('rs') == 'p')} pointed,", f"{sum(1 for b in out if 'c' in b or 'rc' in b)} colored)",
+      file=sys.stderr)
+
+# match the workplaces to the new buildings
+bpolys = []
+for b in city["buildings"]:
+    ring = b["r"][0]
+    pp = Polygon([(ring[i] / 10, ring[i + 1] / 10) for i in range(0, len(ring), 2)])
+    bpolys.append(pp if pp.is_valid else pp.buffer(0))
+for s in city["stops"]:
+    pt = Point(s["x"] / 10, s["y"] / 10)
+    hits = [i for i, pp in enumerate(bpolys) if pp.contains(pt)]
+    if s["id"] in merged:
+        best, d = merged[s["id"]], bpolys[merged[s["id"]]].distance(pt)
+    elif hits:
+        best = max(hits, key=lambda i: city["buildings"][i]["h"])
+        d = 0.0
+    else:
+        best = min(range(len(bpolys)), key=lambda i: bpolys[i].distance(pt))
+        d = bpolys[best].distance(pt)
+    s.update({"building": best, "dist": round(d, 1), "footprint": round(bpolys[best].area),
+              "height": city["buildings"][best]["h"]})
+    print(s["name"], "-> building", best, "h", city["buildings"][best]["h"], "area", round(bpolys[best].area), file=sys.stderr)
+
+with open(CITY, "w") as fh:
+    json.dump(city, fh, separators=(",", ":"))
+print("size", round(os.path.getsize(CITY) / 1e6, 2), "MB", file=sys.stderr)

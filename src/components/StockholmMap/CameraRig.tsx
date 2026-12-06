@@ -2,6 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { cameraAt, Nav } from "./nav";
+import { useLifeClock } from "./lifeClock";
 
 export type Look = Record<string, any>;
 export interface Keyframe {
@@ -13,17 +14,30 @@ export interface Keyframe {
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /*
- * The sun during a trip (z = 1 at the start, 0 at the end): a timelapse day. It turns a full circle
- * (or more) around the city, dips lower half way so shadows stretch, and warms toward its sunset
- * color. At the overview and at every stop it is exactly the dialed-in sun.
+ * The sun during a trip (z = 1 at the start, 0 at the end): a timelapse of a few days. The sun
+ * always stays behind the camera, so the buildings stay lit: each day it rises low on the right,
+ * passes behind us high at noon and sets low on the left, so the shadows stretch and sweep
+ * around the buildings, warming toward the sunset color when low.
+ * At the overview and at every stop it is exactly the dialed-in sun.
  */
 const sunAt = (z: number, look: Look) => {
   const u = 1 - Math.min(Math.max(z, 0), 1);
-  const mid = Math.sin(Math.PI * u);
+  const days = look.sunTurns * smooth(u);
+  // into the days just after leaving, back to the dialed sun just before arriving
+  const on =
+    smooth(Math.min(u / 0.12, 1)) * smooth(Math.min((1 - u) / 0.12, 1));
+  const f = days - Math.floor(days);
+  const day = Math.sin(Math.PI * f);
+  const el = look.sunLow + (look.sunHigh - look.sunLow) * day;
+  // behind the camera (its turn), from the right at sunrise to the left at sunset
+  const az = look.azimuth + look.sunSpread * (1 - 2 * f);
+  // the shortest way round from the dialed sun
+  const d = ((((az - look.sunAzimuth) % 360) + 540) % 360) - 180;
   return {
-    az: look.sunAzimuth + 360 * look.sunTurns * smooth(u),
-    el: Math.max(look.sunElevation - look.sunDip * mid, 3),
-    warm: look.sunTurns > 0 ? look.sunsetWarmth * mid : 0
+    az: look.sunAzimuth + d * on,
+    el: Math.max(look.sunElevation + (el - look.sunElevation) * on, 2),
+    warm: look.sunTurns > 0 ? look.sunsetWarmth * on * (1 - day) : 0,
+    on
   };
 };
 
@@ -44,6 +58,8 @@ export const CameraRig = React.memo(function CameraRig({
   const { camera, size } = useThree();
   const cur = React.useRef<Keyframe | null>(null);
   const sun = React.useRef<THREE.DirectionalLight>(null);
+  const clock = useLifeClock();
+  const sunNow = React.useRef(sunAt(1, look));
   const day = React.useMemo(() => new THREE.Color(), []);
   const dusk = React.useMemo(() => new THREE.Color(), []);
   useFrame((_, dt) => {
@@ -51,8 +67,7 @@ export const CameraRig = React.memo(function CameraRig({
     const target = cameraAt(nav, keys, look.flightArc);
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
-    // a playing trip steps straight to each frame's spot (the slide-show look); scrolling glides
-    const k = navRef.current.auto ? 1 : 1 - Math.exp(-dt * 10);
+    const k = 1 - Math.exp(-dt * 10);
     cur.current.x += (target.x - cur.current.x) * k;
     cur.current.z += (target.z - cur.current.z) * k;
     cur.current.h += (target.h - cur.current.h) * k;
@@ -80,12 +95,16 @@ export const CameraRig = React.memo(function CameraRig({
 
     const light = sun.current;
     if (light) {
-      const s = sunAt(nav.from === nav.to ? 1 : 1 - nav.u, look);
+      // on a trip the sun moves in steps, with the rest of the timelapse
+      if (clock.tick || !nav.auto)
+        sunNow.current = sunAt(nav.from === nav.to ? 1 : 1 - nav.u, look);
+      const s = sunNow.current;
       const saz = THREE.MathUtils.degToRad(s.az);
       const sel = THREE.MathUtils.degToRad(s.el);
       day.set(look.sunColor);
       dusk.set(look.sunsetColor);
       light.color.copy(day).lerp(dusk, s.warm);
+      light.intensity = look.sun * (1 + look.sunPunch * s.on);
       light.position.set(
         x + Math.sin(saz) * Math.cos(sel) * 3000,
         Math.sin(sel) * 3000,

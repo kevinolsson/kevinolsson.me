@@ -18,8 +18,12 @@ export interface LifeClock {
   boost: number;
   // 0 parked, 1 traveling at full speed (eased, never jumps)
   travel: number;
-  // the timeline value: 0 = overview, 1..n = stops
+  // the trip travelled so far
   t: number;
+  // false on frames where life holds still: on a trip, life and the sun move in steps
+  tick: boolean;
+  // simulated seconds per real second right now (steady even when life moves in steps)
+  rate: number;
 }
 
 export const createLifeClock = (): LifeClock => ({
@@ -27,7 +31,9 @@ export const createLifeClock = (): LifeClock => ({
   time: 0,
   boost: 1,
   travel: 0,
-  t: 0
+  t: 0,
+  tick: true,
+  rate: 1
 });
 
 export const LifeClockContext =
@@ -44,10 +50,15 @@ const FULL_TRAVEL_RATE = 0.12;
  */
 export const LifeClockDriver = ({
   clock,
-  tRef
+  tRef,
+  stepping,
+  fps
 }: {
   clock: LifeClock;
   tRef: React.RefObject<number>;
+  // true while a trip plays: life then moves in steps of 1 / fps seconds (the camera stays smooth)
+  stepping: () => boolean;
+  fps: number;
 }) => {
   const c = useControls("Time", {
     baseSpeed: {
@@ -68,6 +79,8 @@ export const LifeClockDriver = ({
     rampDown: { value: 2, min: 0.2, max: 20, step: 0.1, label: "ramp down" }
   });
   const prevT = React.useRef<number | null>(null);
+  // real seconds waiting to be played out at the next step
+  const held = React.useRef(0);
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const t = tRef.current ?? 0;
@@ -78,7 +91,20 @@ export const LifeClockDriver = ({
     const k = target > clock.travel ? c.rampUp : c.rampDown;
     clock.travel += (target - clock.travel) * (1 - Math.exp(-dt * k));
     clock.boost = 1 + (c.travelBoost - 1) * clock.travel;
-    clock.dt = dt * c.baseSpeed * clock.boost;
+    let step = dt;
+    clock.tick = true;
+    if (stepping()) {
+      held.current += dt;
+      if (held.current < 1 / fps - 0.002) {
+        step = 0;
+        clock.tick = false;
+      } else {
+        step = held.current;
+        held.current = 0;
+      }
+    } else held.current = 0;
+    clock.rate = c.baseSpeed * clock.boost;
+    clock.dt = step * clock.rate;
     clock.time += clock.dt;
     clock.t = t;
   }, -1);

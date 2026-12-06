@@ -201,13 +201,13 @@ const Traffic = ({ net }: { net: PathNet }) => {
     () => ({ size: 1, streak: 0, blur: 0, base: CAR_LENGTH, lift: 0 }),
     []
   );
-  useFrame((_, delta) => {
+  useFrame(() => {
     const n = Math.min(c.cars, MAX_CARS);
     movers.junctions = c.carJunctions;
     look.size = c.carSize;
     look.streak = c.streak;
     // the clock's speed-up, as simulated seconds per 60 fps frame
-    look.blur = delta > 0 ? clock.dt / Math.min(delta, 0.1) / 60 : 0;
+    look.blur = clock.rate / 60;
     look.lift = bridgeHeight.value;
     movers.update(
       clock.dt,

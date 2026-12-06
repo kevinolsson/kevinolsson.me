@@ -1,6 +1,6 @@
 import React from "react";
 import * as THREE from "three";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift2 } from "@react-three/postprocessing";
 import { useControls, folder, Leva } from "leva";
 import {
@@ -148,34 +148,6 @@ const City = React.memo(function City({
   );
 });
 
-/*
- * Draws every frame while the camera rests or is scrolled, and only a few frames per second while
- * a trip plays, so moving between workplaces looks like a stepped timelapse, a slide show.
- */
-const FrameDriver = ({
-  navRef,
-  travelFps
-}: {
-  navRef: React.RefObject<Nav>;
-  travelFps: number;
-}) => {
-  const invalidate = useThree(s => s.invalidate);
-  React.useEffect(() => {
-    let raf = 0;
-    let last = 0;
-    const tick = (now: number) => {
-      if (!navRef.current.auto || now - last >= 1000 / travelFps - 2) {
-        last = now;
-        invalidate();
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [navRef, travelFps, invalidate]);
-  return null;
-};
-
 export const StockholmMap = (): React.JSX.Element => {
   const [city, setCity] = React.useState<CityScene | null>(null);
   const [data, setData] = React.useState<CityData | null>(null);
@@ -184,6 +156,8 @@ export const StockholmMap = (): React.JSX.Element => {
   // where the camera is (see nav.ts); tRef is the trip travelled, for the timelapse clock
   const navRef = React.useRef<Nav>(createNav());
   const tRef = React.useRef(0);
+  // life and the sun move in steps while a trip plays
+  const stepping = React.useCallback(() => navRef.current.auto, []);
   const labelRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   // each workplace's place on screen, for zooming in on the one under the pointer
   const screenRef = React.useRef<number[]>([]);
@@ -215,14 +189,14 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "overview zoom (m)"
       },
       overviewX: {
-        value: 120,
+        value: 233,
         min: -3000,
         max: 3000,
         step: 10,
         label: "overview x"
       },
       overviewZ: {
-        value: 110,
+        value: 89,
         min: -3000,
         max: 3000,
         step: 10,
@@ -254,7 +228,7 @@ export const StockholmMap = (): React.JSX.Element => {
         min: 2,
         max: 60,
         step: 1,
-        label: "frames per second on the way"
+        label: "timelapse steps per second"
       },
       flightArc: {
         value: 0.35,
@@ -308,6 +282,13 @@ export const StockholmMap = (): React.JSX.Element => {
         max: 1,
         step: 0.01,
         label: "green roofs"
+      },
+      tagColors: {
+        value: 1,
+        min: 0,
+        max: 1,
+        step: 0.05,
+        label: "real colors (Central)"
       },
       windows: true,
       glass: "#6F9FCC",
@@ -388,14 +369,35 @@ export const StockholmMap = (): React.JSX.Element => {
         min: 0,
         max: 8,
         step: 1,
-        label: "turns per flight"
+        label: "days per trip"
       },
-      sunDip: {
-        value: 20,
+      sunSpread: {
+        value: 70,
         min: 0,
-        max: 40,
+        max: 90,
         step: 1,
-        label: "dip mid-flight (°)"
+        label: "spread behind us (°)"
+      },
+      sunLow: {
+        value: 8,
+        min: 2,
+        max: 45,
+        step: 1,
+        label: "sunrise and sunset (°)"
+      },
+      sunHigh: {
+        value: 55,
+        min: 10,
+        max: 85,
+        step: 1,
+        label: "noon (°)"
+      },
+      sunPunch: {
+        value: 0.35,
+        min: 0,
+        max: 1.5,
+        step: 0.05,
+        label: "brighter on the way"
       },
       sunsetColor: { value: "#FFB27A", label: "sunset color" },
       sunsetWarmth: {
@@ -639,14 +641,17 @@ export const StockholmMap = (): React.JSX.Element => {
         {city && data && (
           <Canvas
             orthographic
-            frameloop="demand"
             shadows="percentage"
             dpr={[1, 2]}
             gl={{ antialias: true }}
           >
-            <FrameDriver navRef={navRef} travelFps={look.travelFps} />
             <color attach="background" args={[look.background]} />
-            <LifeClockDriver clock={clock} tRef={tRef} />
+            <LifeClockDriver
+              clock={clock}
+              tRef={tRef}
+              stepping={stepping}
+              fps={look.travelFps}
+            />
             <LifeClockContext.Provider value={clock}>
               <CameraRig keys={keys} navRef={navRef} look={look} />
               <City city={city} data={data} look={look} navRef={navRef} />

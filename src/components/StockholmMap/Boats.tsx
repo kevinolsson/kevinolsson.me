@@ -399,7 +399,8 @@ export const Boats = ({
           c.size *
           Math.min(fleet.v[b] / WAKE_REF_SPEED, 1.4);
         const target = base + c.streak * fleet.moved[b];
-        wakeLen[b] += (target - wakeLen[b]) * ease;
+        // life moves in steps on a trip: only follow on frames where it moved
+        if (clock.tick) wakeLen[b] += (target - wakeLen[b]) * ease;
         const g = fleet.alive[b] ? fleet.grow[b] : 0;
         const spread = (sp.width * c.size + 0.7 * base) * c.wakeSpread;
         const back = sp.len * c.size * 0.45 * g;

@@ -1,4 +1,5 @@
 import React from "react";
+import { glowRef } from "./night";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { motion } from "./lifeClock";
@@ -1124,6 +1125,7 @@ export const HandelsbankenExtras = ({
                 castShadow
               >
                 <meshLambertMaterial
+                  ref={glowRef(c.wordColor, 0.85)}
                   color={c.wordColor}
                   emissive={c.wordColor}
                   emissiveIntensity={c.wordGlow}

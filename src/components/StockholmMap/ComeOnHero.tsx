@@ -1,4 +1,5 @@
 import React from "react";
+import { glowRef, nightWindows } from "./night";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { folder, useControls } from "leva";
@@ -613,7 +614,8 @@ export const ComeOnHero = ({
       body: new THREE.MeshLambertMaterial({ flatShading: true }),
       trim: new THREE.MeshLambertMaterial({ flatShading: true }),
       accent: new THREE.MeshLambertMaterial({ flatShading: true }),
-      windows: new THREE.MeshLambertMaterial()
+      // lit windows glow at night (night.ts)
+      windows: nightWindows(new THREE.MeshLambertMaterial())
     }),
     []
   );
@@ -1399,6 +1401,7 @@ export const ComeOnHero = ({
               castShadow
             >
               <meshLambertMaterial
+                ref={glowRef(c.logoColor, 1)}
                 color={c.logoColor}
                 emissive={c.logoColor}
                 emissiveIntensity={c.logoGlow}

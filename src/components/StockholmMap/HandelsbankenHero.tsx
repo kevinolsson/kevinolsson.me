@@ -3,7 +3,13 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { folder, useControls } from "leva";
 import wordmarkSvg from "./assets/handelsbanken-wordmark.svg?raw";
-import { CityBuilding, Hero, normalizePolygon, PARAPET } from "./cityGeometry";
+import {
+  CityBuilding,
+  hash,
+  Hero,
+  normalizePolygon,
+  PARAPET
+} from "./cityGeometry";
 import { Look } from "./CameraRig";
 import { anims, spring } from "./heroShared";
 import {
@@ -12,6 +18,7 @@ import {
   craneRig,
   fillInstances,
   inRing,
+  offsetRing,
   pathOf,
   ringArea,
   scaffoldAround,
@@ -166,8 +173,8 @@ export const useHandelsbankenControls = () =>
           step: 0.5,
           label: "height (m)"
         },
-        glass: { value: "#86BFE3", label: "glass" },
-        frame: { value: "#F2F2EF", label: "frames" },
+        pavWalls: { value: "#0B6FB4", label: "walls" },
+        frame: { value: "#F2F2EF", label: "door frames" },
         cardFace: { value: "#26BBEC", label: "card" },
         cardEdge: { value: "#0B6FB4", label: "card edge" }
       },
@@ -236,13 +243,100 @@ interface Layout {
   // the pavilion (center, width along u, depth along v) and the terrace beside it, both in the
   // camera-aligned frame around the pavilion's center; items are (u, v) in that frame
   pav: Rect | null;
-  deck: { u0: number; u1: number; v0: number; v1: number } | null;
+  // the roof beside it, filled: a wood deck along the pavilion's left wall, a mini park beyond
+  deck: {
+    poly: UV[];
+    // the pavilion's wall (u) and the deck's edge with the park (u)
+    uL: number;
+    uP: number;
+    // the stretch of the pavilion's wall the deck runs along (v)
+    v0: number;
+    v1: number;
+    // edges with a railing, and the edge with the park (planters)
+    rails: [UV, UV][];
+    parkSide: [UV, UV][];
+  } | null;
+  park: {
+    poly: UV[];
+    lawn: UV[];
+    trees: UV[];
+    benches: { at: UV; yaw: number }[];
+  } | null;
   doors: number[];
-  pong: [number, number] | null;
+  pong: UV | null;
   tables: { u: number; v: number; parasol: boolean }[];
-  groups: [number, number][];
+  groups: UV[];
+  // people on their own along the railing, looking out
+  loners: { at: UV; yaw: number }[];
   courtyard: XZ | null;
 }
+
+type UV = [number, number];
+
+// Keep the part of a polygon where f(p) >= 0 (f linear): Sutherland-Hodgman against one line.
+const clipPoly = (poly: UV[], f: (p: UV) => number): UV[] => {
+  const out: UV[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const fa = f(a);
+    const fb = f(b);
+    if (fa >= 0) out.push(a);
+    if (fa >= 0 !== fb >= 0) {
+      const t = fa / (fa - fb);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
+};
+// how far a point is from a polygon's edges
+const edgeDist = (p: UV, poly: UV[]) => {
+  let d = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const t = THREE.MathUtils.clamp(
+      ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1),
+      0,
+      1
+    );
+    d = Math.min(d, Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]));
+  }
+  return d;
+};
+// spots inside a polygon on a grid, at least `clear` from its edges
+const spots = (poly: UV[], clear: number, step = 1.5) => {
+  const us = poly.map(q => q[0]);
+  const vs = poly.map(q => q[1]);
+  const out: UV[] = [];
+  for (let u = Math.min(...us); u <= Math.max(...us); u += step)
+    for (let v = Math.min(...vs); v <= Math.max(...vs); v += step)
+      if (inRing(u, v, poly as XZ[]) && edgeDist([u, v], poly) >= clear)
+        out.push([u, v]);
+  return out;
+};
+// spread out: keep picking the spot farthest from everything taken, while it is at least minD away
+const spread = (cands: UV[], taken: UV[], n: number, minD: number) => {
+  const out: UV[] = [];
+  for (let k = 0; k < n; k++) {
+    let best: UV | null = null;
+    let bestD = minD;
+    for (const c of cands) {
+      let d = Infinity;
+      for (const t of [...taken, ...out])
+        d = Math.min(d, Math.hypot(c[0] - t[0], c[1] - t[1]));
+      if (d > bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    if (!best) break;
+    out.push(best);
+  }
+  return out;
+};
 
 /*
  * Where everything goes. The wordmark: the longest wall facing the camera and to its left. The
@@ -348,60 +442,130 @@ const layout = (
     if (pav) break;
   }
 
-  // the terrace: the biggest stretch beside the pavilion's left wall that fits on the roof,
-  // sliding along the wall (the roof's left face angles away, so the front may not fit)
+  // the rest of the roof, in the pavilion's frame: a deck along its left wall, a park beyond
   let deck = null as Layout["deck"];
+  let park = null as Layout["park"];
+  const doors: number[] = [];
+  let pong: Layout["pong"] = null;
+  let out: Layout["tables"] = [];
+  let groups: Layout["groups"] = [];
+  const loners: Layout["loners"] = [];
   if (pav) {
-    const u1 = -pav.w / 2;
-    let most = 0;
-    for (const share of [1, 0.85, 0.7, 0.55, 0.4]) {
-      const len = pav.d * share;
-      if (len < 12) continue;
-      for (let v0 = -pav.d / 2; v0 + len <= pav.d / 2 + 1e-6; v0 += 2) {
-        const v1 = v0 + len;
-        for (let t = terraceW; t >= 10; t -= 2) {
-          if (t * len <= most) break;
-          if (fits(pav.x, pav.z, u1 - t - 1, u1, v0, v1)) {
-            most = t * len;
-            deck = { u0: u1 - t, u1, v0, v1 };
-            break;
-          }
+    const cs = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    const roof = ring.map(([x, z]): UV => {
+      const dx = x - pav!.x;
+      const dz = z - pav!.z;
+      return [dx * cs - dz * sn, dx * sn + dz * cs];
+    });
+    const uL = -pav.w / 2;
+    const uMin = Math.min(...roof.map(q => q[0]));
+    const T = THREE.MathUtils.clamp(
+      terraceW,
+      10,
+      Math.max(10, (uL - uMin) * 0.55)
+    );
+    const uP = uL - T;
+    const poly = clipPoly(
+      clipPoly(roof, q => uL - q[0]),
+      q => q[0] - uP
+    );
+    const parkPoly = clipPoly(roof, q => uP - q[0]);
+    if (poly.length >= 3) {
+      // where the deck meets the pavilion's wall
+      const wall = poly.filter(q => Math.abs(q[0] - uL) < 0.05).map(q => q[1]);
+      const v0 = Math.max(Math.min(...wall), -pav.d / 2);
+      const v1 = Math.min(Math.max(...wall), pav.d / 2);
+      const rails: [UV, UV][] = [];
+      const parkSide: [UV, UV][] = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i];
+        const b = poly[(i + 1) % poly.length];
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) continue;
+        if (Math.abs(a[0] - uL) < 0.05 && Math.abs(b[0] - uL) < 0.05) continue;
+        if (Math.abs(a[0] - uP) < 0.05 && Math.abs(b[0] - uP) < 0.05)
+          parkSide.push([a, b]);
+        else rails.push([a, b]);
+      }
+      deck = { poly, uL, uP, v0, v1, rails, parkSide };
+      doors.push(v0 + (v1 - v0) * 0.3, v0 + (v1 - v0) * 0.7);
+      const vm = (v0 + v1) / 2;
+      // the coffee bar between the doors keeps its stretch of the wall
+      const free = spots(poly, 3).filter(
+        q => !(q[0] > uL - 6.5 && Math.abs(q[1] - vm) < 6.5)
+      );
+      const middle: UV = [
+        poly.reduce((s2, q) => s2 + q[0], 0) / poly.length,
+        poly.reduce((s2, q) => s2 + q[1], 0) / poly.length
+      ];
+      const court = free
+        .filter(q => edgeDist(q, poly) >= 6)
+        .sort(
+          (a, b) =>
+            Math.hypot(a[0] - middle[0], a[1] - middle[1]) -
+            Math.hypot(b[0] - middle[0], b[1] - middle[1])
+        )[0];
+      if (court) pong = court;
+      const taken: UV[] = [[uL - 2, vm], ...(pong ? [pong] : [])];
+      const nearPong = (q: UV) =>
+        pong && Math.abs(q[0] - pong[0]) < 7.5 && Math.abs(q[1] - pong[1]) < 6;
+      const tableSpots = spread(
+        free.filter(q => !nearPong(q) && edgeDist(q, poly) >= 3.5),
+        taken,
+        tables,
+        8
+      );
+      out = tableSpots.map(([u, v], i) => ({ u, v, parasol: i % 2 === 0 }));
+      groups = spread(
+        free.filter(q => !nearPong(q)),
+        [...taken, ...tableSpots],
+        Math.ceil(tables * 0.6),
+        5.5
+      );
+      // a few along the railing, looking out
+      for (const [a, b] of rails) {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const nu = (b[1] - a[1]) / len;
+        const nv = -(b[0] - a[0]) / len;
+        // the normal pointing out of the deck
+        const mid: UV = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const sgn = inRing(mid[0] + nu, mid[1] + nv, poly as XZ[]) ? -1 : 1;
+        for (let t = 6; t < len - 4; t += 11) {
+          const f = t / len;
+          const q: UV = [
+            a[0] + (b[0] - a[0]) * f - sgn * nu * 1.4,
+            a[1] + (b[1] - a[1]) * f - sgn * nv * 1.4
+          ];
+          if (
+            [...taken, ...tableSpots, ...groups].some(
+              o => Math.hypot(o[0] - q[0], o[1] - q[1]) < 4
+            )
+          )
+            continue;
+          loners.push({ at: q, yaw: Math.atan2(-(sgn * nv), sgn * nu) });
         }
       }
     }
-  }
-
-  const doors: number[] = [];
-  let pong: Layout["pong"] = null;
-  const out: Layout["tables"] = [];
-  const groups: Layout["groups"] = [];
-  if (pav && deck) {
-    const dv = deck.v1 - deck.v0;
-    doors.push(deck.v0 + dv * 0.3, deck.v0 + dv * 0.7);
-    const du = deck.u1 - deck.u0;
-    const pu = deck.u0 + du * 0.42;
-    const pv = (deck.v0 + deck.v1) / 2;
-    if (du >= 13) pong = [pu, pv];
-    const busy = (u: number, v: number) =>
-      (pong && Math.abs(u - pong[0]) < 7.5 && Math.abs(v - pong[1]) < 6) ||
-      // the coffee bar between the doors
-      (u > deck.u1 - 6 && Math.abs(v - pv) < 6);
-    const cols = [deck.u0 + 4, deck.u0 + du / 2, deck.u1 - 5.5];
-    for (let v = deck.v0 + 4; v <= deck.v1 - 4 && out.length < tables; v += 7.5)
-      for (const u of cols) {
-        if (out.length >= tables) break;
-        if (busy(u, v)) continue;
-        if (out.some(t => Math.hypot(t.u - u, t.v - v) < 6.5)) continue;
-        out.push({ u, v, parasol: out.length % 2 === 0 });
+    if (parkPoly.length >= 3 && Math.abs(ringArea(parkPoly as XZ[])) > 60) {
+      const lawn = offsetRing(parkPoly as XZ[], -2.5) as UV[];
+      const trees = spread(spots(lawn, 2.5), [], 9, 6);
+      const benches: { at: UV; yaw: number }[] = [];
+      for (let i = 0; i < lawn.length && benches.length < 4; i++) {
+        const a = lawn[i];
+        const b = lawn[(i + 1) % lawn.length];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < 10) continue;
+        const nu = (b[1] - a[1]) / len;
+        const nv = -(b[0] - a[0]) / len;
+        const mid: UV = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const sgn = inRing(mid[0] + nu, mid[1] + nv, lawn as XZ[]) ? 1 : -1;
+        const q: UV = [mid[0] + sgn * nu * 1.6, mid[1] + sgn * nv * 1.6];
+        if (trees.some(t => Math.hypot(t[0] - q[0], t[1] - q[1]) < 3)) continue;
+        // facing into the lawn
+        benches.push({ at: q, yaw: Math.atan2(-(sgn * nv), sgn * nu) });
       }
-    for (const [u, v] of [
-      [deck.u1 - 3.5, doors[0] - 3],
-      [deck.u1 - 3.5, doors[1] + 3],
-      [deck.u0 + du * 0.25, deck.v1 - 3.5],
-      [deck.u0 + du * 0.7, deck.v0 + 3.5]
-    ] as [number, number][])
-      if (!out.some(t => Math.hypot(t.u - u, t.v - v) < 4.5))
-        groups.push([u, v]);
+      park = { poly: parkPoly, lawn, trees, benches };
+    }
   }
 
   // the courtyard crane stands in the biggest hole
@@ -422,10 +586,12 @@ const layout = (
     facade,
     pav,
     deck,
+    park,
     doors,
     pong,
     tables: out,
     groups,
+    loners,
     courtyard
   };
 };
@@ -474,8 +640,8 @@ export const HandelsbankenExtras = ({
     ? Math.min(c.wordHeight, (L.facade.len * 0.9) / WORDMARK.width)
     : 0;
 
-  // the crowd: out of the doors to the coffee bar and the groups first, then the game and the
-  // tables, then the ones watching
+  // the crowd, spread over the deck and the park: out of the doors to the coffee bar first, then
+  // the game, the tables, small groups, people along the railing, and out into the park
   const people = React.useMemo(() => {
     const out: Person[] = [];
     if (!pav || !deck) return out;
@@ -484,73 +650,111 @@ export const HandelsbankenExtras = ({
       const d = L.doors.reduce((a, b) =>
         Math.abs(b - v) < Math.abs(a - v) ? b : a
       );
-      return at(deck.u1 - 1.2, d);
+      return at(deck.uL - 1.2, d);
     };
     const add = (
       u: number,
       v: number,
-      lu: number,
-      lv: number,
+      yawOrLook: number | UV,
       pose: Person["pose"],
       reach?: number
     ) => {
       const [x, z] = at(u, v);
-      const [tx, tz] = at(lu, lv);
+      let yaw: number;
+      if (typeof yawOrLook === "number") yaw = yawOrLook + L.yaw;
+      else {
+        const [tx, tz] = at(yawOrLook[0], yawOrLook[1]);
+        yaw = Math.atan2(-(tz - z), tx - x);
+      }
       out.push({
         x,
         z,
-        yaw: Math.atan2(-(tz - z), tx - x),
+        yaw,
         pose,
         phase: (k++ * 2.399) % (Math.PI * 2),
         reach,
         from: door(v)
       });
     };
-    const pv = (deck.v0 + deck.v1) / 2;
-    // queueing at the coffee bar
+    const vm = (deck.v0 + deck.v1) / 2;
     for (let i = 0; i < 3; i++)
-      add(deck.u1 - 3.4 - i * 0.9, pv + (i - 1) * 1.2, deck.u1, pv, "stand");
-    L.groups.forEach(([u, v], i) => {
-      const n = 3 + (i % 2);
-      for (let j = 0; j < n; j++) {
-        const a = (j / n) * Math.PI * 2 + i;
-        add(u + Math.cos(a) * 1.1, v + Math.sin(a) * 1.1, u, v, "stand");
-      }
-    });
+      add(deck.uL - 3.4 - i * 0.9, vm + (i - 1) * 1.3, [deck.uL, vm], "stand");
     if (L.pong && c.pingpong) {
       const [u, v] = L.pong;
-      add(u - PONG_LEN / 2 - 1.1, v, u, v, "play", 0.8);
-      add(u + PONG_LEN / 2 + 1.1, v, u, v, "play", 0.8);
+      add(u - PONG_LEN / 2 - 1.1, v, [u, v], "play", 0.8);
+      add(u + PONG_LEN / 2 + 1.1, v, [u, v], "play", 0.8);
     }
     L.tables.forEach((t, i) => {
-      const seats = 2 + (i % 3);
-      for (let s = 0; s < seats && s < CHAIRS.length; s++)
-        add(t.u + CHAIRS[s][0], t.v + CHAIRS[s][1], t.u, t.v, "sit");
+      const seats = 2 + (i % 2);
+      for (let s2 = 0; s2 < seats && s2 < CHAIRS.length; s2++)
+        add(t.u + CHAIRS[s2][0], t.v + CHAIRS[s2][1], [t.u, t.v], "sit");
     });
+    L.groups.forEach(([u, v], i) => {
+      const n = 2 + (i % 2);
+      for (let j = 0; j < n; j++) {
+        const a = (j / n) * Math.PI * 2 + i;
+        add(u + Math.cos(a) * 0.9, v + Math.sin(a) * 0.9, [u, v], "stand");
+      }
+    });
+    L.loners.forEach(l => add(l.at[0], l.at[1], l.yaw, "stand"));
     if (L.pong && c.pingpong) {
       const [u, v] = L.pong;
-      for (const [du, dv] of [
-        [-1.2, 3.6],
-        [1.4, 3.8],
-        [0.2, -3.7],
-        [-2.6, -3.4]
-      ])
-        add(u + du, v + dv, u, v, "stand");
+      add(u + 0.4, v + 3.8, [u, v], "stand");
+      add(u - 1.6, v - 3.7, [u, v], "stand");
     }
     return out.slice(0, c.people);
   }, [pav, deck, L, at, c.pingpong, c.people]);
+  // the park's people, on the lawn: on the benches and under the trees; they come over from the
+  // deck's edge
+  const parkPeople = React.useMemo(() => {
+    const out: Person[] = [];
+    if (!pav || !deck || !L.park) return out;
+    const gate = at(deck.uP - 1, (deck.v0 + deck.v1) / 2);
+    let k = 0;
+    const add = (u: number, v: number, yaw: number, pose: Person["pose"]) => {
+      const [x, z] = at(u, v);
+      out.push({
+        x,
+        z,
+        yaw: yaw + L.yaw,
+        pose,
+        phase: (k++ * 2.399) % (Math.PI * 2),
+        from: gate
+      });
+    };
+    L.park.benches.forEach(b => {
+      for (const side of [-0.6, 0.6])
+        add(
+          b.at[0] + Math.sin(b.yaw) * side,
+          b.at[1] + Math.cos(b.yaw) * side,
+          b.yaw,
+          "sit"
+        );
+    });
+    L.park.trees
+      .slice(0, 4)
+      .forEach(([u, v], i) =>
+        add(
+          u + 2.4,
+          v + (i % 2 ? 1.5 : -1.5),
+          Math.PI + (i % 2 ? 0.5 : -0.5),
+          "stand"
+        )
+      );
+    return out;
+  }, [pav, deck, L, at]);
 
   const crowdRig = React.useMemo<CrowdRig>(() => ({ shown: 0 }), []);
   const partyRig = React.useMemo<PartyRig>(() => ({ k: 0 }), []);
   const balloons = React.useMemo(() => {
     const anchors: XYZ[] = [];
     if (!deck) return anchors;
-    for (const [u, v] of [
-      [deck.u0 + 1, deck.v0 + 1],
-      [deck.u0 + 1, deck.v1 - 1],
-      [deck.u1 - 1.5, L.doors[0] ?? 0],
-      [deck.u1 - 1.5, L.doors[1] ?? 0]
-    ]) {
+    const pts: UV[] = [
+      [deck.uL - 1.5, L.doors[0] ?? 0],
+      [deck.uL - 1.5, L.doors[1] ?? 0],
+      ...deck.parkSide.map(([a]) => a)
+    ];
+    for (const [u, v] of pts) {
       const [x, z] = at(u, v);
       anchors.push([x, deckH + 0.1, z]);
     }
@@ -629,25 +833,30 @@ export const HandelsbankenExtras = ({
     },
     [unitBox, holeCaps]
   );
-  // the pavilion's glass wall posts, every 3 m round it
-  const posts = React.useMemo(() => {
-    if (!pav) return [] as [number, number][];
-    const out: [number, number][] = [];
-    const hw = pav.w / 2 - 0.6;
-    const hd = pav.d / 2 - 0.6;
-    const nu = Math.max(1, Math.round((2 * hw) / 3));
-    const nv = Math.max(1, Math.round((2 * hd) / 3));
-    for (let i = 0; i <= nu; i++) {
-      const u = -hw + (2 * hw * i) / nu;
-      out.push([u, -hd], [u, hd]);
-    }
-    for (let i = 1; i < nv; i++) {
-      const v = -hd + (2 * hd * i) / nv;
-      out.push([-hw, v], [hw, v]);
-    }
-    return out;
-  }, [pav]);
-
+  // the deck (a platform over the old courtyard's walls), the park's paving and lawn, in the
+  // pavilion's frame
+  const terraceGeo = React.useMemo(() => {
+    const prism = (poly: UV[], h: number) => {
+      const shape = new THREE.Shape(
+        poly.map(([u, v]) => new THREE.Vector2(u, -v))
+      );
+      const g = new THREE.ExtrudeGeometry(shape, {
+        depth: h,
+        bevelEnabled: false
+      });
+      g.rotateX(-Math.PI / 2);
+      return g;
+    };
+    return {
+      deck: L.deck ? prism(L.deck.poly, deckH) : null,
+      paving: L.park ? prism(L.park.poly, 0.35) : null,
+      lawn: L.park && L.park.lawn.length >= 3 ? prism(L.park.lawn, 0.5) : null
+    };
+  }, [L, deckH]);
+  React.useEffect(
+    () => () => Object.values(terraceGeo).forEach(g => g?.dispose()),
+    [terraceGeo]
+  );
   const wordRef = React.useRef<THREE.Group>(null);
   const letterRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const roofRef = React.useRef<THREE.Group>(null);
@@ -804,7 +1013,7 @@ export const HandelsbankenExtras = ({
     const fk = pop(FURNITURE, p >= FURNITURE_AT);
     if (furnitureRef.current) {
       furnitureRef.current.visible = fk > 0.001;
-      furnitureRef.current.scale.setScalar(Math.max(fk, 0.001));
+      furnitureRef.current.scale.set(1, Math.max(fk, 0.001), 1);
     }
     crowdRig.shown = frac(CROWD_FROM, CROWD_TO, p);
     partyRig.k = pop(BALLOONS, c.balloons && p >= BALLOONS_AT);
@@ -831,7 +1040,7 @@ export const HandelsbankenExtras = ({
     for (const d of mixerRefs.current) if (d) d.rotation.x += dt * 2.5;
   });
 
-  const pv = deck ? (deck.v0 + deck.v1) / 2 : 0;
+  const vm = deck ? (deck.v0 + deck.v1) / 2 : 0;
   return (
     <group>
       {/* the wordmark along the top floors */}
@@ -883,35 +1092,13 @@ export const HandelsbankenExtras = ({
                 receiveShadow
               >
                 <boxGeometry args={[pav.w - 1.2, pavH - 0.3, pav.d - 1.2]} />
-                <meshLambertMaterial color={c.glass} />
+                <meshLambertMaterial color={c.pavWalls} />
               </mesh>
               {/* its concrete roof slab, which the card lands on */}
               <mesh position={[0, pavH - 0.15, 0]} receiveShadow>
                 <boxGeometry args={[pav.w - 1.4, 0.3, pav.d - 1.4]} />
                 <meshLambertMaterial color="#B9BDC1" />
               </mesh>
-              {posts.map(([u, v], i) => (
-                <mesh
-                  key={i}
-                  position={[u, pavH / 2, v]}
-                  scale={[0.3, pavH, 0.3]}
-                  geometry={unitBox}
-                >
-                  <meshLambertMaterial color={c.frame} />
-                </mesh>
-              ))}
-              {/* a white band round the top */}
-              {[
-                [0, (pav.d - 1) / 2, pav.w - 1, 0.2],
-                [0, -(pav.d - 1) / 2, pav.w - 1, 0.2],
-                [(pav.w - 1) / 2, 0, 0.2, pav.d - 1],
-                [-(pav.w - 1) / 2, 0, 0.2, pav.d - 1]
-              ].map(([u, v, lu, lv], i) => (
-                <mesh key={i} position={[u, pavH - 0.4, v]}>
-                  <boxGeometry args={[lu, 0.7, lv]} />
-                  <meshLambertMaterial color={c.frame} />
-                </mesh>
-              ))}
               {L.doors.map(v => (
                 <group key={v} position={[-pav.w / 2 + 0.55, 0, v]}>
                   <mesh position={[-0.08, 1.6, 0]}>
@@ -938,59 +1125,88 @@ export const HandelsbankenExtras = ({
               </group>
             </group>
 
-            {/* the terrace beside it */}
+            {/* the deck along its left wall, and the mini park beyond */}
             {deck && (
               <group ref={terraceRef} visible={false}>
-                <mesh
-                  position={[(deck.u0 + deck.u1) / 2, deckH / 2, pv]}
-                  castShadow
-                  receiveShadow
-                >
-                  <boxGeometry
-                    args={[deck.u1 - deck.u0, deckH, deck.v1 - deck.v0]}
-                  />
-                  <meshLambertMaterial color={c.deckWood} />
-                </mesh>
-                <group ref={furnitureRef} position-y={deckH - 0.2}>
-                  {/* planters with bushes round the outer edges */}
-                  {Array.from(
-                    { length: Math.floor((deck.v1 - deck.v0 - 2) / 4) },
-                    (_, i) => deck.v0 + 2 + i * 4
-                  ).map(v => (
-                    <group key={`l${v}`} position={[deck.u0 + 0.6, 0, v + 1.5]}>
-                      <mesh position={[0, 0.55, 0]} castShadow>
-                        <boxGeometry args={[0.9, 0.7, 3]} />
-                        <meshLambertMaterial color="#2C2F34" />
+                {terraceGeo.deck && (
+                  <mesh geometry={terraceGeo.deck} castShadow receiveShadow>
+                    <meshLambertMaterial color={c.deckWood} />
+                  </mesh>
+                )}
+                {terraceGeo.paving && (
+                  <mesh geometry={terraceGeo.paving} receiveShadow>
+                    <meshLambertMaterial color="#D9D6CF" />
+                  </mesh>
+                )}
+                {terraceGeo.lawn && (
+                  <mesh geometry={terraceGeo.lawn} receiveShadow>
+                    <meshLambertMaterial color="#6CC13A" />
+                  </mesh>
+                )}
+                {/* a glass railing round the deck's open edges */}
+                {deck.rails.map(([a, b], i) => {
+                  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                  const r = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+                  return (
+                    <group
+                      key={i}
+                      position={[(a[0] + b[0]) / 2, deckH, (a[1] + b[1]) / 2]}
+                      rotation-y={r}
+                    >
+                      <mesh position={[0, 0.6, 0]}>
+                        <boxGeometry args={[len, 1.1, 0.08]} />
+                        <meshLambertMaterial
+                          color="#BFE3F2"
+                          transparent
+                          opacity={0.45}
+                        />
                       </mesh>
-                      {[-0.9, 0.9].map(z => (
-                        <mesh key={z} position={[0, 1.15, z]} castShadow>
-                          <icosahedronGeometry args={[0.62, 0]} />
-                          <meshLambertMaterial color="#4FA83A" flatShading />
-                        </mesh>
-                      ))}
+                      <mesh position={[0, 1.18, 0]}>
+                        <boxGeometry args={[len, 0.08, 0.14]} />
+                        <meshLambertMaterial color="#F2F2EF" />
+                      </mesh>
                     </group>
-                  ))}
-                  {[deck.v0 + 0.6, deck.v1 - 0.6].map(v =>
-                    Array.from(
-                      { length: Math.floor((deck.u1 - deck.u0 - 4) / 4) },
-                      (_, i) => deck.u0 + 2.5 + i * 4
-                    ).map(u => (
-                      <group key={`${v}${u}`} position={[u + 1.5, 0, v]}>
-                        <mesh position={[0, 0.55, 0]} castShadow>
-                          <boxGeometry args={[3, 0.7, 0.9]} />
-                          <meshLambertMaterial color="#2C2F34" />
-                        </mesh>
-                        {[-0.9, 0.9].map(x => (
-                          <mesh key={x} position={[x, 1.15, 0]} castShadow>
-                            <icosahedronGeometry args={[0.62, 0]} />
-                            <meshLambertMaterial color="#4FA83A" flatShading />
+                  );
+                })}
+              </group>
+            )}
+            {deck && (
+              <group ref={furnitureRef} visible={false}>
+                <group position-y={deckH - 0.2}>
+                  {/* planters along the edge with the park */}
+                  {deck.parkSide.flatMap(([a, b], i) => {
+                    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                    const n = Math.max(1, Math.floor(len / 4.5));
+                    return Array.from({ length: n }, (_, k) => {
+                      const f = (k + 0.5) / n;
+                      return (
+                        <group
+                          key={`${i}-${k}`}
+                          position={[
+                            a[0] + (b[0] - a[0]) * f + 0.7,
+                            0,
+                            a[1] + (b[1] - a[1]) * f
+                          ]}
+                        >
+                          <mesh position={[0, 0.55, 0]} castShadow>
+                            <boxGeometry args={[0.9, 0.7, 3.4]} />
+                            <meshLambertMaterial color="#2C2F34" />
                           </mesh>
-                        ))}
-                      </group>
-                    ))
-                  )}
+                          {[-0.9, 0.9].map(z => (
+                            <mesh key={z} position={[0, 1.15, z]} castShadow>
+                              <icosahedronGeometry args={[0.62, 0]} />
+                              <meshLambertMaterial
+                                color="#4FA83A"
+                                flatShading
+                              />
+                            </mesh>
+                          ))}
+                        </group>
+                      );
+                    });
+                  })}
                   {/* the coffee bar between the doors */}
-                  <group position={[deck.u1 - 1.4, 0, pv]}>
+                  <group position={[deck.uL - 1.4, 0, vm]}>
                     <mesh position={[0, 0.75, 0]} castShadow>
                       <boxGeometry args={[1.2, 1.1, 6]} />
                       <meshLambertMaterial color="#1D2B3A" />
@@ -1097,11 +1313,72 @@ export const HandelsbankenExtras = ({
                     </group>
                   )}
                 </group>
+                {/* the park's trees and benches */}
+                {L.park &&
+                  L.park.trees.map(([u, v], i) => {
+                    const sz = 0.85 + hash(i, 7) * 0.45;
+                    return (
+                      <group key={`t${i}`} position={[u, 0.5, v]} scale={sz}>
+                        <mesh position={[0, 1.2, 0]}>
+                          <cylinderGeometry args={[0.22, 0.3, 2.4, 6]} />
+                          <meshLambertMaterial color="#6B4A2F" />
+                        </mesh>
+                        <mesh position={[0, 3.4, 0]} castShadow>
+                          <icosahedronGeometry args={[2.1, 0]} />
+                          <meshLambertMaterial
+                            color={i % 3 === 0 ? "#3E9A36" : "#4FA83A"}
+                            flatShading
+                          />
+                        </mesh>
+                      </group>
+                    );
+                  })}
+                {L.park &&
+                  L.park.benches.map((b, i) => (
+                    <group
+                      key={`b${i}`}
+                      position={[b.at[0], 0.5, b.at[1]]}
+                      rotation-y={b.yaw}
+                    >
+                      <mesh position={[0, 0.55, 0]} castShadow>
+                        <boxGeometry args={[0.8, 0.15, 2.8]} />
+                        <meshLambertMaterial color="#B98A5E" />
+                      </mesh>
+                      <mesh position={[-0.38, 0.95, 0]}>
+                        <boxGeometry args={[0.12, 0.7, 2.8]} />
+                        <meshLambertMaterial color="#B98A5E" />
+                      </mesh>
+                      {[-1.1, 1.1].map(z => (
+                        <mesh key={z} position={[0, 0.25, z]}>
+                          <boxGeometry args={[0.7, 0.5, 0.15]} />
+                          <meshLambertMaterial color="#2B2D31" />
+                        </mesh>
+                      ))}
+                    </group>
+                  ))}
               </group>
             )}
           </group>
         )}
 
+        <Crowd
+          people={parkPeople}
+          colors={{
+            shirts: [
+              "#FFFFFF",
+              "#BFD7EA",
+              "#1D3557",
+              HB_BLUE,
+              "#E9C46A",
+              "#E76F51"
+            ],
+            skins: ["#EDC3A0", "#C98E64", "#8D5A3B", "#F3D2B5"],
+            pants: "#2F3540"
+          }}
+          bpm={100}
+          rig={crowdRig}
+          y={0.5}
+        />
         <Crowd
           people={people}
           colors={{

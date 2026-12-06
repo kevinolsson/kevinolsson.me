@@ -512,7 +512,22 @@ const useUbiquitiControls = () =>
         ether4: { value: "#9B7BFF", label: "Etherlighting 4" },
         handles: { value: false, label: "carry handles" },
         casters: { value: true, label: "casters" },
-        techs: { value: true, label: "technicians" }
+        techs: { value: true, label: "technicians" },
+        gondolaRoutine: { value: true, label: "gondolas move" },
+        gondolaEvery: {
+          value: 5,
+          min: 1,
+          max: 20,
+          step: 0.5,
+          label: "a gondola moves every (s)"
+        },
+        gondolaMove: {
+          value: 1.2,
+          min: 0.3,
+          max: 4,
+          step: 0.1,
+          label: "a move takes (s)"
+        }
       },
       { collapsed: true }
     ),
@@ -1716,8 +1731,24 @@ export const UbiquitiHero = ({
       },
       { x: 1.7, z: -0.3, yaw: Math.PI / 2, pose: "stand", phase: b, arms: true }
     ];
+    // the levels they stop at: in front of each rack unit, from the second switch (the lowest that
+    // stays above the Påmind building in front) up to the gateway at the top
+    const lowest = switches[1]?.y0 ?? yB;
+    const levels = rack.units
+      .map(u => u.y0 + 0.2)
+      .filter(y => y >= lowest + 0.1)
+      .sort((a, b) => a - b);
+    const near = (y: number) =>
+      levels.reduce(
+        (bi, l, i) => (Math.abs(l - y) < Math.abs(levels[bi] - y) ? i : bi),
+        0
+      );
     return [
       {
+        levels,
+        start: near((patches[0]?.y0 ?? yB) + 0.2),
+        // the left one starts going down, the right one up
+        dir: -1,
         x: -Wi * 0.3,
         y: (patches[0]?.y0 ?? yB) + 0.2,
         people: crew(0, 1.3),
@@ -1725,6 +1756,9 @@ export const UbiquitiHero = ({
         skins: ["#EDC3A0", "#C98E64"]
       },
       {
+        levels,
+        start: near((switches[1]?.y0 ?? yB) + 0.2),
+        dir: 1,
         x: Wi / 2 - 15,
         y: (switches[1]?.y0 ?? yB) + 0.2,
         people: crew(0.7, 2.1),
@@ -1834,6 +1868,8 @@ export const UbiquitiHero = ({
   const cableRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const coilRef = React.useRef<THREE.Group>(null);
   const gondolaRefs = React.useRef<(THREE.Group | null)[]>([]);
+  const gondolaRigRefs = React.useRef<(THREE.Group | null)[]>([]);
+  const ropeRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const drumRef = React.useRef<THREE.Group>(null);
   const domeRef = React.useRef<THREE.Group>(null);
   const beamRef = React.useRef<THREE.Mesh>(null);
@@ -1885,6 +1921,8 @@ export const UbiquitiHero = ({
       // the access point: 1 sitting on its drum, 0 gone (flown off); its own clock for the wobble
       saucer: 0,
       sauT: 0,
+      // the gondolas' routine clock: runs while they're up, stands with reduced motion
+      gT: 0,
       tmp: [0, 0, 0],
       col: new THREE.Color(),
       o: new THREE.Object3D()
@@ -2011,7 +2049,7 @@ export const UbiquitiHero = ({
     mats.panelText.emissiveIntensity = on ? 0.45 : 0;
     // the gondola comes down once the scaffold is off
     const crew = p >= SCAFFOLD_DOWN_TO;
-    gondolaRefs.current.forEach(g => {
+    gondolaRigRefs.current.forEach(g => {
       if (g) g.visible = crew;
     });
     techRig.shown = crew ? 1 : 0;
@@ -2293,6 +2331,62 @@ export const UbiquitiHero = ({
     }
   };
 
+  /*
+   * The gondolas' routine: every few seconds one of them glides one rack level, the left and the
+   * right taking turns (left first). Each keeps going its own way (the left down, the right up)
+   * and turns back at the lowest or highest level. A move is a smooth glide with a little sway
+   * when it stops; the ropes pay out and reel in with it. Worked out from the clock alone, so it
+   * never drifts out of step. With reduced motion the clock stands and so do they.
+   */
+  const gondolaRoutine = (dt: number) => {
+    if (!c.techs) return;
+    const up = gondolaRigRefs.current.some(g => g?.visible);
+    if (up && c.gondolaRoutine && !motion.reduced) st.gT += dt;
+    const every = Math.max(c.gondolaEvery, 0.5);
+    const move = Math.min(Math.max(c.gondolaMove, 0.1), every * 1.9);
+    gondolas.forEach((g, gi) => {
+      const body = gondolaRefs.current[gi];
+      if (!body) return;
+      const m = g.levels.length - 1;
+      // the level after n moves, bouncing between the ends
+      const levelAfter = (n: number) => {
+        if (m < 1) return g.levels[0] ?? g.y;
+        const span = 2 * m;
+        const r = (((g.start + g.dir * n) % span) + span) % span;
+        return g.levels[r <= m ? r : span - r];
+      };
+      // this gondola's moves start at (2j + gi + 1) * every
+      const sinceFirst = st.gT - (gi + 1) * every;
+      let y = g.levels.length ? levelAfter(0) : g.y;
+      let sway = 0;
+      if (sinceFirst >= 0) {
+        const j = Math.floor(sinceFirst / (2 * every));
+        const into = sinceFirst - j * 2 * every;
+        const from = levelAfter(j);
+        const to = levelAfter(j + 1);
+        if (into < move) {
+          const f = THREE.MathUtils.smootherstep(into / move, 0, 1);
+          y = from + (to - from) * f;
+        } else {
+          y = to;
+          const after = into - move;
+          if (after < 2)
+            sway = 0.035 * Math.exp(-3 * after) * Math.sin(after * 9);
+        }
+      }
+      body.position.y = y;
+      body.rotation.z = sway;
+      // the ropes, from the davit arms down to the gondola's floor
+      const top = roofY + RIM_H + 2;
+      for (let k = 0; k < 2; k++) {
+        const rope = ropeRefs.current[gi * 2 + k];
+        if (!rope) continue;
+        rope.position.y = (top + y + 0.3) / 2;
+        rope.scale.y = Math.max(top - y - 0.3, 0.01);
+      }
+    });
+  };
+
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const target = targetAt(navRef.current, stop, timeline);
@@ -2311,6 +2405,7 @@ export const UbiquitiHero = ({
       st.acc = 0;
     }
     saucer(dt, target, anim.p);
+    gondolaRoutine(dt);
     st.lifeAcc += motion.reduced ? 0 : dt;
     if (clock.tick) {
       live(st.lifeAcc);
@@ -2510,61 +2605,72 @@ export const UbiquitiHero = ({
         {/* the window cleaners' gondolas off the rim, two technicians on each patching */}
         {c.techs &&
           gondolas.map((g, gi) => {
-            const ropeTop = roofY + RIM_H + 2 - g.y;
+            // the davit arms' height, where the ropes hang from (rack-local, like g.y)
+            const top = roofY + RIM_H + 2;
             return (
               <group
                 key={gi}
                 ref={el => {
-                  gondolaRefs.current[gi] = el;
+                  gondolaRigRefs.current[gi] = el;
                 }}
-                position={[g.x, g.y, gz]}
                 visible={false}
               >
-                {box("floor", [0, 0.15, 0], [7, 0.3, 1.8], mats.gondola)}
-                {box("front", [0, 0.75, 0.85], [7, 0.9, 0.1], mats.gondola)}
-                {[-1, 1].map(sd =>
-                  box(
-                    `side${sd}`,
-                    [sd * 3.45, 0.75, 0],
-                    [0.1, 0.9, 1.8],
-                    mats.gondola
-                  )
-                )}
-                {box("rail", [0, 1.25, -0.85], [7, 0.12, 0.12], mats.silver)}
+                {/* the davits on the rim and the ropes: they stay; the ropes pay out and reel in */}
                 {[-1, 1].map(sd => (
-                  <group key={sd} position-x={sd * 3.1}>
-                    {box(
-                      "rope",
-                      [0, (ropeTop + 0.3) / 2, 0],
-                      [0.08, ropeTop - 0.3, 0.08],
-                      mats.rope,
-                      false
-                    )}
+                  <group key={sd} position={[g.x + sd * 3.1, 0, gz]}>
                     {box(
                       "davit",
-                      [0, ropeTop - 1, davitZ],
+                      [0, top - 1, davitZ],
                       [0.35, 2, 0.35],
                       mats.frame
                     )}
                     {box(
                       "arm",
-                      [0, ropeTop, davitZ / 2],
+                      [0, top, davitZ / 2],
                       [0.3, 0.3, -davitZ + 0.2],
                       mats.frame
                     )}
+                    <mesh
+                      ref={el => {
+                        ropeRefs.current[gi * 2 + (sd > 0 ? 1 : 0)] = el;
+                      }}
+                      geometry={unit}
+                      material={mats.rope}
+                      position={[0, (top + g.y + 0.3) / 2, 0]}
+                      scale={[0.08, top - g.y - 0.3, 0.08]}
+                    />
                   </group>
                 ))}
-                <Crowd
-                  people={g.people}
-                  colors={{
-                    shirts: g.shirts,
-                    skins: g.skins,
-                    pants: "#2F3540"
+                {/* the gondola and its crew, gliding between levels */}
+                <group
+                  ref={el => {
+                    gondolaRefs.current[gi] = el;
                   }}
-                  bpm={90}
-                  rig={techRig}
-                  y={0.3}
-                />
+                  position={[g.x, g.y, gz]}
+                >
+                  {box("floor", [0, 0.15, 0], [7, 0.3, 1.8], mats.gondola)}
+                  {box("front", [0, 0.75, 0.85], [7, 0.9, 0.1], mats.gondola)}
+                  {[-1, 1].map(sd =>
+                    box(
+                      `side${sd}`,
+                      [sd * 3.45, 0.75, 0],
+                      [0.1, 0.9, 1.8],
+                      mats.gondola
+                    )
+                  )}
+                  {box("rail", [0, 1.25, -0.85], [7, 0.12, 0.12], mats.silver)}
+                  <Crowd
+                    people={g.people}
+                    colors={{
+                      shirts: g.shirts,
+                      skins: g.skins,
+                      pants: "#2F3540"
+                    }}
+                    bpm={90}
+                    rig={techRig}
+                    y={0.3}
+                  />
+                </group>
               </group>
             );
           })}

@@ -2,14 +2,24 @@ import React from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Placements } from "./cityGeometry";
-import { dusk, duskLook, stepDusk, updateGlows } from "./dusk";
+import { dusk, duskLook, duskUniforms, stepDusk, updateGlows } from "./dusk";
 import { motion } from "./lifeClock";
 import { SIDEWALK_Y } from "./streetGeometry";
 
 /*
  * Eases dusk toward `on` (dusk.ts) and updates the glowing signs. Mounted once in the map.
+ * The map starts straight in the page's mode (dark mode opens at dusk, with no fade from day);
+ * only a later switch of the theme eases.
  */
 export const DuskDriver = ({ on }: { on: boolean }) => {
+  const started = React.useRef(false);
+  if (!started.current) {
+    // before the first frame renders: start where the page already is
+    started.current = true;
+    dusk.target = dusk.k = on ? 1 : 0;
+    dusk.e = dusk.k;
+    duskUniforms.uDusk.value = dusk.e;
+  }
   React.useEffect(() => {
     dusk.target = on ? 1 : 0;
   }, [on]);

@@ -205,11 +205,19 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "overview z"
       },
       stopHeight: {
-        value: 180,
+        value: 300,
         min: 120,
         max: 2000,
         step: 10,
         label: "stop zoom (m)"
+      },
+      // workplaces dialled in on their own (the rest use the stop zoom)
+      comeonHeight: {
+        value: 180,
+        min: 60,
+        max: 2000,
+        step: 10,
+        label: "ComeOn zoom (m)"
       },
       zoomTime: {
         value: 2.2,
@@ -439,7 +447,7 @@ export const StockholmMap = (): React.JSX.Element => {
     const stops = city.heroes.map(h => ({
       x: h.center[0],
       z: h.center[1],
-      h: look.stopHeight
+      h: h.id === "comeon" ? look.comeonHeight : look.stopHeight
     }));
     return [overview, ...stops];
   }, [
@@ -447,7 +455,8 @@ export const StockholmMap = (): React.JSX.Element => {
     look.overviewX,
     look.overviewZ,
     look.overviewHeight,
-    look.stopHeight
+    look.stopHeight,
+    look.comeonHeight
   ]);
   const stops = Math.max(keys.length - 1, 0);
 

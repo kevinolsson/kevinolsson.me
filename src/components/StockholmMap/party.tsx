@@ -19,7 +19,6 @@ export interface PartyRig {
 const UP = new THREE.Vector3(0, 1, 0);
 const BALLOON = 1.1; // balloon radius (m), exaggerated so they read from the map's height
 const STRING = 5;
-const FLOATERS = 36;
 const CONFETTI = 900;
 
 interface Balloon {
@@ -39,6 +38,7 @@ export const Party = ({
   area,
   colors,
   confetti,
+  floaters: count = 12,
   rig
 }: {
   // where bunches are tied
@@ -49,6 +49,8 @@ export const Party = ({
   area: { x: number; z: number; r: number; top: number; bottom: number };
   colors: string[];
   confetti: boolean;
+  // how many let-go balloons are in the air at a time
+  floaters?: number;
   rig: PartyRig;
 }) => {
   const clock = useLifeClock();
@@ -76,7 +78,7 @@ export const Party = ({
     return out;
   }, [anchors, colors.length]);
   // no let-go balloons without places to let them go from
-  const floaters = release.length ? FLOATERS : 0;
+  const floaters = release.length ? count : 0;
   const balloons = Math.max(tied.length + floaters, 1);
 
   const geo = React.useMemo(

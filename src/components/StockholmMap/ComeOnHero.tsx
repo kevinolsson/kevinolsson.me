@@ -811,23 +811,12 @@ export const ComeOnHero = ({
   }, [cx, wheelOn, R, fh]);
   const deckRig = React.useMemo<DeckRig>(() => ({ k: 0, crowd: 0 }), []);
 
-  // balloons tied round the wheel's rim, the deck's corners and the tower roof; more let go
-  // from them; confetti over the whole complex
+  // balloons tied at the deck's corners, a few let go from there; confetti (off by default)
+  // over the whole complex
   const partyRig = React.useMemo<PartyRig>(() => ({ k: 0 }), []);
   const party = React.useMemo(() => {
     const anchors: XYZ[] = [];
     const release: XYZ[] = [];
-    if (wheelOn)
-      for (let i = 0; i < 10; i++) {
-        const t = (i / 10) * Math.PI * 2 + 0.2;
-        const p: XYZ = [
-          cx.drum.x + Math.cos(t) * R * 0.985,
-          drumTop + 0.062 * R,
-          cx.drum.z - Math.sin(t) * R * 0.985
-        ];
-        anchors.push(p);
-        release.push(p);
-      }
     if (deck) {
       const { spot, y } = deck;
       const cs = Math.cos(spot.yaw);
@@ -849,15 +838,6 @@ export const ComeOnHero = ({
         release.push(p);
       }
     }
-    for (const [lx, lz] of [
-      [1, 1],
-      [-1, 1],
-      [1, -1],
-      [-1, -1]
-    ]) {
-      const [x, z] = toWorld(f, lx * (f.L / 2 - 1), lz * (f.D / 2 - 1));
-      anchors.push([x, H + 0.8, z]);
-    }
     return {
       anchors,
       release,
@@ -870,7 +850,7 @@ export const ComeOnHero = ({
       },
       colors: [BRAND, "#FFFFFF", "#16181B", "#F2C94C", BRAND, "#FFFFFF"]
     };
-  }, [wheelOn, cx, R, drumTop, deck, f, H]);
+  }, [cx, R, deck, H]);
   const deckColors = React.useMemo<DeckColors>(
     () => ({
       wood: c.wood,
@@ -1451,6 +1431,7 @@ export const ComeOnHero = ({
           area={party.area}
           colors={party.colors}
           confetti={c.confetti}
+          floaters={12}
           rig={partyRig}
         />
       )}

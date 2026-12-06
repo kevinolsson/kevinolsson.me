@@ -15,6 +15,23 @@ import { LoadPhase, useLoadPhase } from "./loadPhase";
 
 const BASE = import.meta.env.BASE_URL;
 export const POSTER_URL = BASE + "stockholm/overview-preview.webp";
+// the same overview at night, for dark mode (the map turns to night with the site's theme)
+export const POSTER_NIGHT_URL = BASE + "stockholm/overview-preview-night.webp";
+
+// Dark mode, as ThemeProvider decides it (its .dark class, or before that's set, the saved
+// choice or the OS setting), so the poster matches the map that's coming.
+const darkPage = () => {
+  if (typeof document === "undefined") return false;
+  if (document.documentElement.classList.contains("dark")) return true;
+  try {
+    const saved = window.localStorage.getItem("theme");
+    if (saved === "light" || saved === "dark") return saved === "dark";
+  } catch {
+    // storage blocked: the OS setting
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+};
+export const posterUrl = () => (darkPage() ? POSTER_NIGHT_URL : POSTER_URL);
 const CITY_URL = BASE + "stockholm/city.json";
 
 // The city data's text, fetched once and shared (a remount or React's double effects reuse it);
@@ -39,7 +56,7 @@ let poster: Promise<void> | null = null;
 export const posterReady = (wait = 1500): Promise<void> => {
   poster ??= new Promise<void>(resolve => {
     const img = new Image();
-    img.src = POSTER_URL;
+    img.src = posterUrl();
     img
       .decode()
       .then(() => resolve())
@@ -166,7 +183,7 @@ export const MapPoster = ({
     >
       <img
         className="sm-poster-img"
-        src={POSTER_URL}
+        src={posterUrl()}
         alt=""
         decoding="sync"
         fetchPriority="high"

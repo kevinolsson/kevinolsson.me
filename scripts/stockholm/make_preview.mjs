@@ -1,6 +1,7 @@
 /*
- * Render the Stockholm map's overview once and save it as the blurred loading poster:
- * public/stockholm/overview-preview.webp (see src/components/StockholmMap/MapPoster.tsx).
+ * Render the Stockholm map's overview and save it as the blurred loading poster, by day and at
+ * night (the map's dark-mode look): public/stockholm/overview-preview.webp and
+ * overview-preview-night.webp (see src/components/StockholmMap/MapPoster.tsx).
  * Re-run it whenever the map changes.
  *
  * Usage: node scripts/stockholm/make_preview.mjs [origin]   (default http://localhost:3000)
@@ -23,7 +24,10 @@ const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../.."
 );
-const out = path.join(root, "public/stockholm/overview-preview.webp");
+const outs = {
+  day: path.join(root, "public/stockholm/overview-preview.webp"),
+  night: path.join(root, "public/stockholm/overview-preview-night.webp")
+};
 const WIDTH = 2400;
 const HEIGHT = 800;
 const OUT_WIDTH = 1000;
@@ -52,50 +56,61 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium-browser",
   args: ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist"]
 });
-const page = await browser.newPage({
-  viewport: { width: WIDTH, height: HEIGHT },
-  deviceScaleFactor: 1
-});
-await page.goto(origin + "/lab/stockholm", { waitUntil: "load" });
-await page.waitForSelector("canvas", { timeout: 120000 });
-// the poster gone, then a few seconds for the city to settle
-await page.waitForFunction(() => !document.querySelector(".sm-poster"), null, {
-  timeout: 120000
-});
-await page.waitForTimeout(4000);
-// just the map: no Tweak panel, timeline or labels
-await page.addStyleTag({
-  content:
-    ".sm-timeline, .sm-labels { visibility: hidden !important; } [class*='leva-'] { display: none !important; }"
-});
-await page.evaluate(() =>
-  [...document.querySelectorAll("div")]
-    .filter(
-      d =>
-        getComputedStyle(d).position === "fixed" &&
-        d.textContent.includes("Tweak") &&
-        !d.querySelector("canvas")
-    )
-    .forEach(d => (d.style.visibility = "hidden"))
-);
-await page.waitForTimeout(500);
-const png = path.join(
-  fs.mkdtempSync(path.join(os.tmpdir(), "sm-preview-")),
-  "overview.png"
-);
-await page.screenshot({ path: png });
+for (const [mode, out] of Object.entries(outs)) {
+  const page = await browser.newPage({
+    viewport: { width: WIDTH, height: HEIGHT },
+    deviceScaleFactor: 1
+  });
+  // the map follows the page's theme: dark mode is night
+  await page.addInitScript(
+    t => window.localStorage.setItem("theme", t),
+    mode === "night" ? "dark" : "light"
+  );
+  await page.goto(origin + "/lab/stockholm", { waitUntil: "load" });
+  await page.waitForSelector("canvas", { timeout: 120000 });
+  // the poster gone, then a few seconds for the city to settle
+  await page.waitForFunction(
+    () => !document.querySelector(".sm-poster"),
+    null,
+    {
+      timeout: 120000
+    }
+  );
+  await page.waitForTimeout(4000);
+  // just the map: no Tweak panel, timeline or labels
+  await page.addStyleTag({
+    content:
+      ".sm-timeline, .sm-labels { visibility: hidden !important; } [class*='leva-'] { display: none !important; }"
+  });
+  await page.evaluate(() =>
+    [...document.querySelectorAll("div")]
+      .filter(
+        d =>
+          getComputedStyle(d).position === "fixed" &&
+          d.textContent.includes("Tweak") &&
+          !d.querySelector("canvas")
+      )
+      .forEach(d => (d.style.visibility = "hidden"))
+  );
+  await page.waitForTimeout(500);
+  const png = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), "sm-preview-")),
+    "overview.png"
+  );
+  await page.screenshot({ path: png });
+  await page.close();
+  execFileSync("magick", [
+    png,
+    "-resize",
+    `${OUT_WIDTH}x`,
+    "-quality",
+    "58",
+    "-define",
+    "webp:method=6",
+    out
+  ]);
+  console.log(
+    `wrote ${path.relative(root, out)} (${Math.round(fs.statSync(out).size / 1024)} KB)`
+  );
+}
 await browser.close();
-
-execFileSync("magick", [
-  png,
-  "-resize",
-  `${OUT_WIDTH}x`,
-  "-quality",
-  "58",
-  "-define",
-  "webp:method=6",
-  out
-]);
-console.log(
-  `wrote ${path.relative(root, out)} (${Math.round(fs.statSync(out).size / 1024)} KB)`
-);

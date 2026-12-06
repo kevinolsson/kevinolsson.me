@@ -4,13 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useControls } from "leva";
 import { CityData } from "./cityGeometry";
 import { useLifeClock } from "./lifeClock";
-import {
-  buildWaterNav,
-  createFleet,
-  Fleet,
-  stepFleet,
-  WaterNav
-} from "./boatNav";
+import { cachedNav, createFleet, Fleet, navFor, stepFleet } from "./boatNav";
 import {
   assignTypes,
   BOAT_SPECS,
@@ -49,15 +43,6 @@ const PART_MESH = BOAT_SPECS.map(sp =>
 );
 
 // one water graph per city data, kept across remounts (hot reloads of the page)
-const navCache = new WeakMap<CityData, WaterNav>();
-const navFor = (data: CityData) => {
-  let nav = navCache.get(data);
-  if (!nav) {
-    nav = buildWaterNav(data);
-    navCache.set(data, nav);
-  }
-  return nav;
-};
 
 // Instance slots per mesh: boat b owns [prefix[b], prefix[b + 1]) in boat order.
 type Layout = Record<PartMesh, Int32Array>;
@@ -221,7 +206,7 @@ export const Boats = ({
   // the water graph takes ~150 ms, so build it after the city has shown
   const [built, setBuilt] = React.useState(() => ({
     data,
-    nav: navCache.get(data) ?? null
+    nav: cachedNav(data)
   }));
   const nav = built.data === data ? built.nav : null;
   React.useEffect(() => {

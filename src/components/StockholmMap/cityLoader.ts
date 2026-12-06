@@ -1,0 +1,90 @@
+import { buildCity, CityData, CityScene, heroCenters } from "./cityGeometry";
+import {
+  PackedScene,
+  PackedStreets,
+  unpackScene,
+  unpackStreets
+} from "./cityTransfer";
+import type { CityJob } from "./cityWorker";
+import { seedNav, WaterNav } from "./boatNav";
+import { PathNet, seedLife } from "./life";
+import { DeckOutline } from "./bridgeGeometry";
+import { bakeStreets } from "./streetGeometry";
+import { loadCityText } from "./MapPoster";
+
+/*
+ * Loads the city once: city.json's text (fetched early by the poster), parsed here for the
+ * components that read the data, and built in two workers at the same time (cityWorker.ts): the
+ * city's geometry in one, the street detail, the bridges' outline and the boats', cars' and
+ * people's paths in the other. The page never freezes while the city builds. The paths go to
+ * their caches (boatNav.ts, life.ts) keyed by this page's data. Without workers it all happens
+ * here instead.
+ */
+interface Extras {
+  streets: PackedStreets;
+  bridgeOutline: DeckOutline;
+  nav: WaterNav;
+  lanes: PathNet;
+  walks: PathNet;
+}
+
+function runJob(text: string, job: "city"): Promise<PackedScene>;
+function runJob(text: string, job: "extras"): Promise<Extras>;
+function runJob(text: string, job: CityJob) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./cityWorker.ts", import.meta.url), {
+      type: "module"
+    });
+    worker.onmessage = (
+      e: MessageEvent<
+        { ok: true; result: unknown } | { ok: false; error: string }
+      >
+    ) => {
+      worker.terminate();
+      if (e.data.ok) resolve(e.data.result);
+      else reject(new Error(e.data.error));
+    };
+    worker.onerror = e => {
+      worker.terminate();
+      reject(new Error(e.message || "the city build worker failed"));
+    };
+    worker.postMessage({ text, job });
+  });
+}
+
+// Everything on this thread, if the workers can't run.
+const buildHere = (data: CityData): CityScene => {
+  const scene = buildCity(data);
+  scene.streets = bakeStreets(
+    data,
+    heroCenters(data).map(([x, z]) => [x, -z])
+  );
+  return scene;
+};
+
+let city: Promise<{ data: CityData; scene: CityScene }> | null = null;
+export const loadCity = () => {
+  city ??= loadCityText()
+    .then(async text => {
+      performance.mark("sm:build-start");
+      const built = Promise.all([runJob(text, "city"), runJob(text, "extras")]);
+      const data = JSON.parse(text) as CityData;
+      const scene = await built
+        .then(([packed, extras]) => {
+          const s = unpackScene(packed);
+          s.streets = unpackStreets(extras.streets);
+          s.bridgeOutline = extras.bridgeOutline;
+          seedNav(data, extras.nav);
+          seedLife(data, extras.lanes, extras.walks);
+          return s;
+        })
+        .catch(() => buildHere(data));
+      performance.mark("sm:build-end");
+      return { data, scene };
+    })
+    .catch(e => {
+      city = null;
+      throw e;
+    });
+  return city;
+};

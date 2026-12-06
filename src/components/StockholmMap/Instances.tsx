@@ -9,95 +9,22 @@ import { Placements } from "./cityGeometry";
  *
  * The instances are split into square tiles (`tile` m), one instanced mesh each with its own bounds,
  * so three skips the tiles off screen (and outside the sun's shadow box) instead of drawing every
- * tree in the city every frame.
+ * tree in the city every frame. The meshes are made here directly, sharing one material.
  */
 const TILE = 400;
 
-interface Tile {
-  // indices into the placements, in their original order (colors cycle by it)
-  ids: number[];
-}
-
 const tilesOf = (placements: Placements, count: number, tile: number) => {
   const d = placements.data;
-  const byKey = new Map<string, Tile>();
+  const byKey = new Map<number, number[]>();
   for (let i = 0; i < count; i++) {
-    const key = `${Math.floor(d[i * 7] / tile)},${Math.floor(d[i * 7 + 2] / tile)}`;
-    let t = byKey.get(key);
-    if (!t) byKey.set(key, (t = { ids: [] }));
-    t.ids.push(i);
+    const key =
+      (Math.floor(d[i * 7] / tile) + 32768) * 65536 +
+      (Math.floor(d[i * 7 + 2] / tile) + 32768);
+    const ids = byKey.get(key);
+    if (ids) ids.push(i);
+    else byKey.set(key, [i]);
   }
   return [...byKey.values()];
-};
-
-const InstanceTile = ({
-  geometry,
-  placements,
-  ids,
-  cols,
-  color,
-  scale,
-  flatShading,
-  castShadow,
-  receiveShadow
-}: {
-  geometry: THREE.BufferGeometry;
-  placements: Placements;
-  ids: number[];
-  cols: THREE.Color[] | null;
-  color?: string;
-  scale: number;
-  flatShading: boolean;
-  castShadow: boolean;
-  receiveShadow: boolean;
-}) => {
-  const ref = React.useRef<THREE.InstancedMesh>(null);
-
-  React.useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    const p = new THREE.Vector3();
-    const s = new THREE.Vector3();
-    const d = placements.data;
-    ids.forEach((id, i) => {
-      const o = id * 7;
-      p.set(d[o], d[o + 1], d[o + 2]);
-      s.set(d[o + 3] * scale, d[o + 4] * scale, d[o + 5] * scale);
-      // a map-space angle (counter-clockwise from east) is the same turn around +y in scene space
-      q.setFromAxisAngle(up, d[o + 6]);
-      m.compose(p, q, s);
-      mesh.setMatrixAt(i, m);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    // the tile's own bounds, so it's culled when off screen
-    mesh.computeBoundingSphere();
-  }, [placements, ids, scale]);
-
-  React.useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh || !cols) return;
-    ids.forEach((id, i) => mesh.setColorAt(i, cols[id % cols.length]));
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [ids, cols]);
-
-  return (
-    <instancedMesh
-      ref={ref}
-      args={[geometry, undefined, ids.length]}
-      castShadow={castShadow}
-      receiveShadow={receiveShadow}
-    >
-      {/* keyed: three.js reads flatShading only when it builds the material */}
-      <meshLambertMaterial
-        key={String(flatShading)}
-        color={cols ? "#ffffff" : color}
-        flatShading={flatShading}
-      />
-    </instancedMesh>
-  );
 };
 
 export const Instances = ({
@@ -124,33 +51,73 @@ export const Instances = ({
   tile?: number;
 }) => {
   const count = Math.floor(placements.count * amount);
+  const material = React.useMemo(() => new THREE.MeshLambertMaterial(), []);
+  React.useEffect(() => () => material.dispose(), [material]);
+
+  // the tiles' meshes, each with the indices of its instances (in their original order)
   const tiles = React.useMemo(
-    () => tilesOf(placements, count, tile),
-    [placements, count, tile]
+    () =>
+      tilesOf(placements, count, tile).map(ids => ({
+        ids,
+        mesh: new THREE.InstancedMesh(geometry, material, ids.length)
+      })),
+    [placements, count, tile, geometry, material]
   );
+  React.useEffect(() => () => tiles.forEach(t => t.mesh.dispose()), [tiles]);
+  React.useLayoutEffect(() => {
+    tiles.forEach(({ mesh }) => {
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = receiveShadow;
+    });
+  }, [tiles, castShadow, receiveShadow]);
+
+  React.useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const p = new THREE.Vector3();
+    const s = new THREE.Vector3();
+    const d = placements.data;
+    tiles.forEach(({ ids, mesh }) => {
+      ids.forEach((id, i) => {
+        const o = id * 7;
+        p.set(d[o], d[o + 1], d[o + 2]);
+        s.set(d[o + 3] * scale, d[o + 4] * scale, d[o + 5] * scale);
+        // a map-space angle (counter-clockwise from east) is the same turn around +y in scene space
+        q.setFromAxisAngle(up, d[o + 6]);
+        m.compose(p, q, s);
+        mesh.setMatrixAt(i, m);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      // the tile's own bounds, so it's culled when off screen
+      mesh.computeBoundingSphere();
+    });
+  }, [tiles, placements, scale]);
+
   // by the colors' values, not the array's identity
   const colorKey = colors?.length ? colors.join() : "";
-  const cols = React.useMemo(
-    () => (colorKey ? colorKey.split(",").map(c => new THREE.Color(c)) : null),
-    [colorKey]
-  );
+  React.useLayoutEffect(() => {
+    material.color.set(colorKey ? "#ffffff" : (color ?? "#ffffff"));
+    if (!colorKey) return;
+    const cols = colorKey.split(",").map(c => new THREE.Color(c));
+    tiles.forEach(({ ids, mesh }) => {
+      ids.forEach((id, i) => mesh.setColorAt(i, cols[id % cols.length]));
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    });
+  }, [tiles, material, colorKey, color]);
+
+  // three reads flatShading only when it builds the shader
+  React.useLayoutEffect(() => {
+    if (material.flatShading === flatShading) return;
+    material.flatShading = flatShading;
+    material.needsUpdate = true;
+  }, [material, flatShading]);
 
   if (!count) return null;
   return (
-    <group key={count}>
-      {tiles.map((t, i) => (
-        <InstanceTile
-          key={i}
-          geometry={geometry}
-          placements={placements}
-          ids={t.ids}
-          cols={cols}
-          color={color}
-          scale={scale}
-          flatShading={flatShading}
-          castShadow={castShadow}
-          receiveShadow={receiveShadow}
-        />
+    <group>
+      {tiles.map(({ mesh }, i) => (
+        <primitive key={i} object={mesh} />
       ))}
     </group>
   );

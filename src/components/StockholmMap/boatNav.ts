@@ -924,3 +924,17 @@ export const stepFleet = (
       stepBoat(nav, f, specs, b, sdt, speed, size);
   }
 };
+
+// One water graph per data set; the build worker can hand one over ready-made (cityLoader.ts).
+const navCache = new WeakMap<CityData, WaterNav>();
+export const cachedNav = (data: CityData) => navCache.get(data) ?? null;
+export const navFor = (data: CityData) => {
+  let nav = navCache.get(data);
+  if (!nav) {
+    nav = buildWaterNav(data);
+    navCache.set(data, nav);
+  }
+  return nav;
+};
+export const seedNav = (data: CityData, nav: WaterNav) =>
+  navCache.set(data, nav);

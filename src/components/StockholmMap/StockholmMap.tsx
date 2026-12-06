@@ -4,7 +4,6 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift2 } from "@react-three/postprocessing";
 import { useControls, folder, button, Leva } from "leva";
 import {
-  buildCity,
   CityData,
   CityScene,
   Hero,
@@ -30,7 +29,8 @@ import {
 import { CHAPTERS } from "./chapters";
 import { createNav, Leg, Nav, placeOf, tourLegs } from "./nav";
 import { resetControls } from "./levaDefaults";
-import { loadCityData, MapPoster, posterReady } from "./MapPoster";
+import { loadCityText, MapPoster, posterReady } from "./MapPoster";
+import { loadCity } from "./cityLoader";
 import "./StockholmMap.css";
 
 const paletteOf = (look: Look): string[] => [
@@ -169,12 +169,12 @@ const City = React.memo(function City({
         amount={look.treeAmount}
         flatShading={look.flatTrees}
       />
-      <Streets data={data} heroes={city.heroes} />
+      <Streets data={data} heroes={city.heroes} baked={city.streets} />
       <Life data={data} />
       <Boats data={data} />
       <Railway data={data} />
       <Landmarks data={data} />
-      <Bridges data={data} />
+      <Bridges data={data} outline={city.bridgeOutline} />
       <Heroes
         data={data}
         heroes={city.heroes}
@@ -207,26 +207,20 @@ export const StockholmMap = (): React.JSX.Element => {
   const [view, setView] = React.useState({ from: 0, to: 0, u: 0 });
   const [playing, setPlaying] = React.useState(false);
 
-  // The data is fetched once (MapPoster starts it early); the build runs once, after the poster
-  // and the message have painted, since it holds up the page while it runs.
+  // The data is fetched once (MapPoster starts it early) and built once, in a worker
+  // (cityLoader.ts); mounting the map holds up the page a moment, so only once the poster shows.
   React.useEffect(() => {
     let cancelled = false;
-    Promise.all([loadCityData(), posterReady()])
-      .then(([d]) => {
+    loadCityText()
+      .then(() => {
+        if (!cancelled) setLoadMsg("Building the city…");
+      })
+      .catch(() => {});
+    Promise.all([loadCity(), posterReady()])
+      .then(([{ data: d, scene }]) => {
         if (cancelled) return;
-        setLoadMsg("Building the city…");
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() =>
-            setTimeout(() => {
-              if (cancelled) return;
-              performance.mark("sm:build-start");
-              const c = buildCity(d);
-              performance.mark("sm:build-end");
-              setData(d);
-              setCity(c);
-            }, 0)
-          )
-        );
+        setData(d);
+        setCity(scene);
       })
       .catch(e => {
         if (!cancelled) setLoadMsg("Could not load the map: " + e.message);

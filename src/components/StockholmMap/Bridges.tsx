@@ -2,7 +2,7 @@ import React from "react";
 import { useControls } from "leva";
 import { CityData } from "./cityGeometry";
 import { bridgeHeight, liftDepthMaterial, liftShader } from "./bridgeLift";
-import { buildBridges, deckOutline } from "./bridgeGeometry";
+import { buildBridges, deckOutline, DeckOutline } from "./bridgeGeometry";
 import { streetNet } from "./streetGeometry";
 
 /*
@@ -10,7 +10,14 @@ import { streetNet } from "./streetGeometry";
  * Owns the "Bridges" folder in the Tweak panel. Its height also lifts the roads, sidewalks,
  * cars and people on the bridges: one shared uniform, so dragging it rebuilds nothing.
  */
-export const Bridges = ({ data }: { data: CityData }): React.JSX.Element => {
+export const Bridges = ({
+  data,
+  outline: baked
+}: {
+  data: CityData;
+  // the deck outline from the build worker, if it made one
+  outline?: DeckOutline;
+}): React.JSX.Element => {
   const c = useControls("Bridges", {
     bridgeHeight: {
       value: 8,
@@ -38,7 +45,10 @@ export const Bridges = ({ data }: { data: CityData }): React.JSX.Element => {
   }, [c.bridgeHeight]);
 
   // the outline only depends on the data; the meshes are rebuilt for the side depth
-  const outline = React.useMemo(() => deckOutline(streetNet(data)), [data]);
+  const outline = React.useMemo(
+    () => baked ?? deckOutline(streetNet(data)),
+    [baked, data]
+  );
   const geo = React.useMemo(
     () =>
       buildBridges(

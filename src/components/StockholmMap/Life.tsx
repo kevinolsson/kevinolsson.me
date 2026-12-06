@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useControls } from "leva";
 import { CityData } from "./cityGeometry";
 import { useLifeClock } from "./lifeClock";
-import { laneNet, peopleNet, Movers, MoveLook, PathNet } from "./life";
+import { laneNetFor, peopleNetFor, Movers, MoveLook, PathNet } from "./life";
 import { bridgeHeight } from "./bridgeLift";
 
 // Slider tops, three times the defaults. Room for that many is made once, so moving the
@@ -332,8 +332,8 @@ const People = ({ net }: { net: PathNet }) => {
 
 // Cars on the lanes and people on walks and sidewalks. Owns the "Traffic" and "People" folders in the Tweak panel.
 export const Life = ({ data }: { data: CityData }): React.JSX.Element => {
-  const lanes = React.useMemo(() => laneNet(data), [data]);
-  const walks = React.useMemo(() => peopleNet(data), [data]);
+  const lanes = React.useMemo(() => laneNetFor(data), [data]);
+  const walks = React.useMemo(() => peopleNetFor(data), [data]);
   return (
     <React.Fragment>
       <Traffic net={lanes} />

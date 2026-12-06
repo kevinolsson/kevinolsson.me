@@ -9,8 +9,11 @@ import {
   buildCrosswalks,
   buildStreetTrees,
   CURB_Y,
+  nearAny,
   SIDEWALK,
   SIDEWALK_Y,
+  STREET_DEFAULTS as D,
+  StreetBake,
   streetNet
 } from "./streetGeometry";
 
@@ -23,17 +26,21 @@ const trunk = new THREE.CylinderGeometry(0.16, 0.22, 2.4, 5, 1, true).translate(
 );
 const canopy = new THREE.IcosahedronGeometry(2.3, 0).translate(0, 4.2, 0);
 
-// Frees a built geometry's GPU buffers once it is replaced or unmounted.
+// Frees a geometry's GPU buffers once it is replaced or unmounted (a baked one re-uploads if it
+// comes back).
 const useDispose = (g: THREE.BufferGeometry) =>
   React.useEffect(() => () => g.dispose(), [g]);
 
 // Street detail: sidewalks, curbs, crosswalks, street trees. Owns the "Streets" folder in the Tweak panel.
 export const Streets = ({
   data,
-  heroes
+  heroes,
+  baked
 }: {
   data: CityData;
   heroes: Hero[];
+  // the detail at the default settings, from the build worker
+  baked?: StreetBake;
 }): React.JSX.Element => {
   const s = useControls("Streets", {
     sidewalks: true,
@@ -41,7 +48,7 @@ export const Streets = ({
     curb: true,
     curbColor: { value: "#BCC0C5", label: "curb color" },
     curbWidth: {
-      value: 0.35,
+      value: D.curbWidth,
       min: 0.1,
       max: 1,
       step: 0.05,
@@ -50,7 +57,7 @@ export const Streets = ({
     crosswalks: true,
     crosswalkColor: { value: "#FFFFFF", label: "zebra" },
     crosswalkLength: {
-      value: 3,
+      value: D.crosswalkLength,
       min: 1.5,
       max: 6,
       step: 0.25,
@@ -58,16 +65,16 @@ export const Streets = ({
     },
     // street trees line the streets round the workplaces only, unless "everywhere"
     streetTrees: { value: true, label: "street trees" },
-    streetTreesEverywhere: { value: false, label: "everywhere" },
+    streetTreesEverywhere: { value: D.treesEverywhere, label: "everywhere" },
     streetTreeRadius: {
-      value: 300,
+      value: D.treeRadius,
       min: 50,
       max: 1500,
       step: 10,
       label: "around workplaces (m)"
     },
     streetTreeSpacing: {
-      value: 14,
+      value: D.treeSpacing,
       min: 6,
       max: 40,
       step: 1,
@@ -88,41 +95,72 @@ export const Streets = ({
     streetTrunk: { value: "#7A5A43", label: "trunk" }
   });
 
-  // geometry is static: rebuilt only for the data and the size settings, never for colors
-  const net = React.useMemo(() => streetNet(data), [data]);
+  // Geometry is static: rebuilt only for the data and the size settings, never for colors. At the
+  // default settings it comes baked from the build worker; the street net is worked out here only
+  // once a setting moves off its default.
+  const curbAsBaked = !!baked && s.curbWidth === D.curbWidth;
+  const zebraAsBaked = !!baked && s.crosswalkLength === D.crosswalkLength;
+  const treesAsBaked =
+    !!baked &&
+    s.streetTreeSpacing === D.treeSpacing &&
+    s.streetTreeRadius === D.treeRadius &&
+    s.streetTreesEverywhere === D.treesEverywhere;
+  // worked out on first need, once per data
+  const netFor = React.useRef<{
+    data: CityData;
+    net: ReturnType<typeof streetNet>;
+  } | null>(null);
+  const net = () => {
+    if (netFor.current?.data !== data)
+      netFor.current = { data, net: streetNet(data) };
+    return netFor.current.net;
+  };
+
   const sidewalks = React.useMemo(
-    () => buildBand(net, SIDEWALK, SIDEWALK_Y),
-    [net]
+    () => baked?.sidewalks ?? buildBand(net(), SIDEWALK, SIDEWALK_Y),
+    // net() is only read when there's no baked one
+    [baked, data]
   );
   const curbs = React.useMemo(
-    () => buildBand(net, s.curbWidth, CURB_Y),
-    [net, s.curbWidth]
+    () =>
+      curbAsBaked && baked
+        ? baked.curbs
+        : buildBand(net(), s.curbWidth, CURB_Y),
+    [baked, curbAsBaked, s.curbWidth, data]
   );
   const crosswalks = React.useMemo(
-    () => buildCrosswalks(net, s.crosswalkLength),
-    [net, s.crosswalkLength]
+    () =>
+      zebraAsBaked && baked
+        ? baked.crosswalks
+        : buildCrosswalks(net(), s.crosswalkLength),
+    [baked, zebraAsBaked, s.crosswalkLength, data]
   );
   // the workplaces in map meters (x east, y north)
   const centers = React.useMemo(
     () => heroes.map(h => [h.center[0], -h.center[1]]),
     [heroes]
   );
-  const trees = React.useMemo(() => {
-    const r = s.streetTreeRadius;
-    return buildStreetTrees(
-      net,
+  const trees = React.useMemo(
+    () =>
+      treesAsBaked && baked
+        ? baked.trees
+        : buildStreetTrees(
+            net(),
+            s.streetTreeSpacing,
+            s.streetTreesEverywhere
+              ? undefined
+              : nearAny(centers, s.streetTreeRadius)
+          ),
+    [
+      baked,
+      treesAsBaked,
       s.streetTreeSpacing,
-      s.streetTreesEverywhere
-        ? undefined
-        : (x, y) => centers.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < r)
-    );
-  }, [
-    net,
-    s.streetTreeSpacing,
-    s.streetTreesEverywhere,
-    s.streetTreeRadius,
-    centers
-  ]);
+      s.streetTreesEverywhere,
+      s.streetTreeRadius,
+      centers,
+      data
+    ]
+  );
   useDispose(sidewalks);
   useDispose(curbs);
   useDispose(crosswalks);

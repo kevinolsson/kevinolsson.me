@@ -714,3 +714,18 @@ export class Movers {
     }
   }
 }
+
+// The cars' and the people's nets, once per data set; the build worker can hand them over
+// ready-made (cityLoader.ts).
+const nets = new WeakMap<CityData, { lanes?: PathNet; walks?: PathNet }>();
+const netsOf = (data: CityData) => {
+  let n = nets.get(data);
+  if (!n) nets.set(data, (n = {}));
+  return n;
+};
+export const laneNetFor = (data: CityData) =>
+  (netsOf(data).lanes ??= laneNet(data));
+export const peopleNetFor = (data: CityData) =>
+  (netsOf(data).walks ??= peopleNet(data));
+export const seedLife = (data: CityData, lanes: PathNet, walks: PathNet) =>
+  nets.set(data, { lanes, walks });

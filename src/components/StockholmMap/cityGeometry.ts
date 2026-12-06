@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import type { StreetBake } from "./streetGeometry";
+import type { DeckOutline } from "./bridgeGeometry";
 import { laneLifts, setLift } from "./bridgeLift";
 
 /*
@@ -122,6 +124,10 @@ export interface CityScene {
   asphalt: THREE.BufferGeometry;
   heroes: Hero[];
   bounds: { cx: number; cz: number; w: number; d: number };
+  // the street detail at its default settings, when the build worker made it (streetGeometry.ts)
+  streets?: StreetBake;
+  // the lifted bridges' deck outline (bridgeGeometry.ts), also from the worker
+  bridgeOutline?: DeckOutline;
 }
 
 export type Vec3 = [number, number, number];
@@ -194,12 +200,32 @@ export const pointInPolygon = (
   holes: THREE.Vector2[][]
 ) => pointInRing(x, y, outer) && !holes.some(h => pointInRing(x, y, h));
 
+// A growable Float32Array: the builder writes millions of numbers, so no plain arrays or spreads.
+class Floats {
+  a = new Float32Array(4096);
+  n = 0;
+  // makes room for k more and returns where they go
+  take(k: number) {
+    const at = this.n;
+    if (at + k > this.a.length) {
+      const b = new Float32Array(Math.max(this.a.length * 2, at + k));
+      b.set(this.a.subarray(0, at));
+      this.a = b;
+    }
+    this.n = at + k;
+    return at;
+  }
+  done() {
+    return this.a.slice(0, this.n);
+  }
+}
+
 export class Builder {
-  pos: number[] = [];
-  nrm: number[] = [];
-  pal: number[] = [];
-  top: number[] = [];
-  col: number[] = [];
+  pos = new Floats();
+  nrm = new Floats();
+  pal = new Floats();
+  top = new Floats();
+  col = new Floats();
   slot = 0;
   // a set color for the next faces (linear rgb + 1), or [0, 0, 0, 0] to use the palette
   color: number[] = [0, 0, 0, 0];
@@ -218,21 +244,46 @@ export class Builder {
     const cy = uz * vx - ux * vz;
     const cz = ux * vy - uy * vx;
     if (cx * n[0] + cy * n[1] + cz * n[2] < 0) [b, c] = [c, b];
-    this.pos.push(...a, ...b, ...c);
-    this.nrm.push(...n, ...n, ...n);
-    this.pal.push(this.slot, this.slot, this.slot);
-    this.top.push(this.roofTop, this.roofTop, this.roofTop);
+    const p = this.pos.take(9);
+    const P = this.pos.a;
+    P[p] = a[0];
+    P[p + 1] = a[1];
+    P[p + 2] = a[2];
+    P[p + 3] = b[0];
+    P[p + 4] = b[1];
+    P[p + 5] = b[2];
+    P[p + 6] = c[0];
+    P[p + 7] = c[1];
+    P[p + 8] = c[2];
+    const q = this.nrm.take(9);
+    const N = this.nrm.a;
+    for (let k = 0; k < 9; k += 3) {
+      N[q + k] = n[0];
+      N[q + k + 1] = n[1];
+      N[q + k + 2] = n[2];
+    }
+    const s = this.pal.take(3);
+    this.pal.a.fill(this.slot, s, s + 3);
+    const t = this.top.take(3);
+    this.top.a.fill(this.roofTop, t, t + 3);
+    const o = this.col.take(12);
+    const C = this.col.a;
     const col = this.color;
-    this.col.push(...col, ...col, ...col);
+    for (let k = 0; k < 12; k += 4) {
+      C[o + k] = col[0];
+      C[o + k + 1] = col[1];
+      C[o + k + 2] = col[2];
+      C[o + k + 3] = col[3];
+    }
   }
 
   geometry() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nrm, 3));
-    g.setAttribute("pal", new THREE.Float32BufferAttribute(this.pal, 1));
-    g.setAttribute("top", new THREE.Float32BufferAttribute(this.top, 1));
-    g.setAttribute("col", new THREE.Float32BufferAttribute(this.col, 4));
+    g.setAttribute("position", new THREE.BufferAttribute(this.pos.done(), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(this.nrm.done(), 3));
+    g.setAttribute("pal", new THREE.BufferAttribute(this.pal.done(), 1));
+    g.setAttribute("top", new THREE.BufferAttribute(this.top.done(), 1));
+    g.setAttribute("col", new THREE.BufferAttribute(this.col.done(), 4));
     g.computeBoundingSphere();
     return g;
   }
@@ -663,6 +714,16 @@ const mergePlacements = (a: Placements, b: Placements): Placements => {
   data.set(b.data.subarray(0, b.count * 7), a.count * 7);
   return { data, count: a.count + b.count };
 };
+
+// Each workplace's middle in scene coordinates (x, z): the average of its building's outline.
+export const heroCenters = (city: CityData): [number, number][] =>
+  city.stops.map(s => {
+    const pts = ringToVec2(city.buildings[s.building].r[0]);
+    const c = pts
+      .reduce((acc, p) => acc.add(p), new THREE.Vector2())
+      .divideScalar(pts.length);
+    return [c.x, -c.y];
+  });
 
 export const buildCity = (city: CityData): CityScene => {
   // workplaces and the neighbours they take in are drawn by the heroes, not the city mesh

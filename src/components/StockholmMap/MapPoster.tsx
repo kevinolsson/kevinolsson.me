@@ -1,5 +1,4 @@
 import React from "react";
-import type { CityData } from "./cityGeometry";
 import "./MapPoster.css";
 
 /*
@@ -17,13 +16,14 @@ const BASE = import.meta.env.BASE_URL;
 export const POSTER_URL = BASE + "stockholm/overview-preview.webp";
 const CITY_URL = BASE + "stockholm/city.json";
 
-// The city data, fetched once and shared (a remount or React's double effects reuse it).
-let city: Promise<CityData> | null = null;
-export const loadCityData = (): Promise<CityData> => {
+// The city data's text, fetched once and shared (a remount or React's double effects reuse it);
+// cityLoader.ts parses and builds it.
+let city: Promise<string> | null = null;
+export const loadCityText = (): Promise<string> => {
   city ??= fetch(CITY_URL)
     .then(r => {
       if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-      return r.json() as Promise<CityData>;
+      return r.text();
     })
     .catch(e => {
       city = null;
@@ -60,7 +60,7 @@ export const MapPoster = ({
   onGone?: () => void;
 }): React.JSX.Element => {
   React.useEffect(() => {
-    loadCityData().catch(() => {});
+    loadCityText().catch(() => {});
   }, []);
   return (
     <div

@@ -1061,3 +1061,44 @@ export const buildStreetTrees = (
   });
   return { data, count };
 };
+
+/*
+ * The street detail at the Streets folder's default settings, made with the rest of the city in
+ * the build worker (cityWorker.ts) so the page doesn't spend its first moments on it. Streets.tsx
+ * uses these while its settings are the defaults and builds its own as soon as one changes.
+ */
+export const STREET_DEFAULTS = {
+  curbWidth: 0.35,
+  crosswalkLength: 3,
+  treeSpacing: 14,
+  // street trees only within this far of a workplace, unless everywhere
+  treeRadius: 300,
+  treesEverywhere: false
+};
+export interface StreetBake {
+  sidewalks: THREE.BufferGeometry;
+  curbs: THREE.BufferGeometry;
+  crosswalks: THREE.BufferGeometry;
+  trees: Placements;
+}
+// Is (x, y) within r of one of the centers (map meters)?
+export const nearAny =
+  (centers: number[][], r: number) => (x: number, y: number) =>
+    centers.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < r);
+export const bakeStreets = (
+  data: CityData,
+  centers: number[][]
+): StreetBake => {
+  const D = STREET_DEFAULTS;
+  const net = streetNet(data);
+  return {
+    sidewalks: buildBand(net, SIDEWALK, SIDEWALK_Y),
+    curbs: buildBand(net, D.curbWidth, CURB_Y),
+    crosswalks: buildCrosswalks(net, D.crosswalkLength),
+    trees: buildStreetTrees(
+      net,
+      D.treeSpacing,
+      D.treesEverywhere ? undefined : nearAny(centers, D.treeRadius)
+    )
+  };
+};

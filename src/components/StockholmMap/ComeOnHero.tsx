@@ -44,6 +44,7 @@ import {
   RouletteTop
 } from "./roulette";
 import { DeckColors, DeckRig, deckSpot, RooftopDeck } from "./rooftop";
+import { Party, PartyRig, XYZ } from "./party";
 
 /*
  * ComeOn, exaggerated (from Kevin's sketch): one dark grey building in three parts that share
@@ -76,6 +77,7 @@ const ACCENT_AT = 0.7;
 const DECK_AT = 0.72;
 const CROWD_FROM = 0.74;
 const CROWD_TO = 0.88;
+const PARTY_AT = 0.86;
 const SCAFFOLD_DOWN_FROM = 0.78;
 const SCAFFOLD_DOWN_TO = 0.92;
 const CRANE_DOWN_FROM = 0.86;
@@ -91,7 +93,8 @@ const FLAG = 3;
 const ACCENT = 4;
 const DIAMONDS = 5;
 const DECK = 13;
-const LETTERS = 14;
+const PARTY = 14;
+const LETTERS = 15;
 
 /*
  * The site, in map meters (x east, y north), on Hagastaden's streets and yards: trucks park on
@@ -285,7 +288,9 @@ const useComeOnControls = () =>
         wood: { value: "#B98A5E", label: "deck" },
         people: { value: 64, min: 0, max: 200, step: 1, label: "people" },
         bpm: { value: 124, min: 40, max: 200, step: 1, label: "beat (bpm)" },
-        bulbs: { value: "#FFE3A3", label: "string lights" }
+        bulbs: { value: "#FFE3A3", label: "string lights" },
+        balloons: true,
+        confetti: true
       },
       { collapsed: true }
     ),
@@ -805,6 +810,67 @@ export const ComeOnHero = ({
     return spot && { spot, y: wing.floors * fh + 0.8 };
   }, [cx, wheelOn, R, fh]);
   const deckRig = React.useMemo<DeckRig>(() => ({ k: 0, crowd: 0 }), []);
+
+  // balloons tied round the wheel's rim, the deck's corners and the tower roof; more let go
+  // from them; confetti over the whole complex
+  const partyRig = React.useMemo<PartyRig>(() => ({ k: 0 }), []);
+  const party = React.useMemo(() => {
+    const anchors: XYZ[] = [];
+    const release: XYZ[] = [];
+    if (wheelOn)
+      for (let i = 0; i < 10; i++) {
+        const t = (i / 10) * Math.PI * 2 + 0.2;
+        const p: XYZ = [
+          cx.drum.x + Math.cos(t) * R * 0.985,
+          drumTop + 0.062 * R,
+          cx.drum.z - Math.sin(t) * R * 0.985
+        ];
+        anchors.push(p);
+        release.push(p);
+      }
+    if (deck) {
+      const { spot, y } = deck;
+      const cs = Math.cos(spot.yaw);
+      const sn = Math.sin(spot.yaw);
+      for (const [lx, lz] of [
+        [1, 1],
+        [1, -1],
+        [-1, 1],
+        [-1, -1]
+      ]) {
+        const x = lx * (spot.length / 2 - 1);
+        const z = lz * (spot.width / 2 - 1);
+        const p: XYZ = [
+          spot.x + x * cs + z * sn,
+          y + 1.4,
+          spot.z - x * sn + z * cs
+        ];
+        anchors.push(p);
+        release.push(p);
+      }
+    }
+    for (const [lx, lz] of [
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+      [-1, -1]
+    ]) {
+      const [x, z] = toWorld(f, lx * (f.L / 2 - 1), lz * (f.D / 2 - 1));
+      anchors.push([x, H + 0.8, z]);
+    }
+    return {
+      anchors,
+      release,
+      area: {
+        x: cx.drum.x,
+        z: cx.drum.z,
+        r: R + 18,
+        top: H + 25,
+        bottom: 2
+      },
+      colors: [BRAND, "#FFFFFF", "#16181B", "#F2C94C", BRAND, "#FFFFFF"]
+    };
+  }, [wheelOn, cx, R, drumTop, deck, f, H]);
   const deckColors = React.useMemo<DeckColors>(
     () => ({
       wood: c.wood,
@@ -1143,6 +1209,7 @@ export const ComeOnHero = ({
       b.scale.y = 0.45 * Math.max(accentK, 0.001);
     }
     deckRig.k = pop(DECK, c.deck && p >= DECK_AT);
+    partyRig.k = pop(PARTY, p >= PARTY_AT);
     deckRig.crowd = frac(CROWD_FROM, CROWD_TO, p);
     const pin = pop(PIN, p < LOGO_FROM);
     anim.pin = pin;
@@ -1374,6 +1441,17 @@ export const ComeOnHero = ({
           people={c.people}
           bpm={c.bpm}
           rig={deckRig}
+        />
+      )}
+
+      {(c.balloons || c.confetti) && (
+        <Party
+          anchors={c.balloons ? party.anchors : []}
+          release={c.balloons ? party.release : []}
+          area={party.area}
+          colors={party.colors}
+          confetti={c.confetti}
+          rig={partyRig}
         />
       )}
 

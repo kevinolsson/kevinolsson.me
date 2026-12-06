@@ -783,11 +783,11 @@ const prismOf = (ring: XZ[]) => {
 };
 
 // A cable as a tube along a smooth curve; it grows from its first point by draw range.
-const cable = (pts: number[][], radius: number) => {
+const cable = (pts: number[][], radius: number, segments = 40, sides = 6) => {
   const curve = new THREE.CatmullRomCurve3(
     pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))
   );
-  return new THREE.TubeGeometry(curve, 40, radius, 6, false);
+  return new THREE.TubeGeometry(curve, segments, radius, sides, false);
 };
 
 const frac = (a: number, b: number, x: number) =>
@@ -1297,18 +1297,23 @@ export const UbiquitiHero = ({
     const [sA, sB, sC] = switches;
     const [gw] = of("gateway");
     const [nas] = of("nas");
-    const ph = sA.h * 0.3;
-    // the plug in a top-row port
-    const top = (u: RackUnit) => u.y0 + u.h * 0.69 + ph * 0.22;
+    // a top-row port's middle: the plug sits in it with its light all round
+    const top = (u: RackUnit) => u.y0 + u.h * 0.69;
     const drop = pA.y0 + pA.h / 2 - top(sA);
+    // out of the keystone's boot straight, a soft sag, straight into the port's boot
     const loop = cable(
       [
-        [0, drop, 0.95],
-        [0, drop * 0.64, 1.4],
-        [0, drop * 0.3, 1.4],
-        [0, 0, 0.95]
+        [0, drop, 0.8],
+        [0, drop, 1.25],
+        [0, drop - 0.4, 1.7],
+        [0, drop * 0.5, 1.9],
+        [0, 0.4, 1.7],
+        [0, 0, 1.25],
+        [0, 0, 0.8]
       ],
-      0.3
+      0.24,
+      64,
+      10
     );
     const loops: [number, number][] = [];
     const plugs: Box[] = [];
@@ -1318,15 +1323,9 @@ export const UbiquitiHero = ({
         .filter(([, ss2]) => ss2)) {
         const x = rack.colX(i);
         loops.push([x, top(ss)]);
-        plugs.push([
-          x,
-          pp.y0 + pp.h / 2,
-          zf + 0.5,
-          rack.pitch * 0.62,
-          pp.h * 0.36,
-          0.9
-        ]);
-        plugs.push([x, top(ss), zf + 0.5, rack.pitch * 0.62, ph * 0.5, 0.9]);
+        // slim boots, a touch thicker than the cable
+        plugs.push([x, pp.y0 + pp.h / 2, zf + 0.46, 0.62, 0.62, 0.8]);
+        plugs.push([x, top(ss), zf + 0.46, 0.62, 0.62, 0.8]);
       }
     const x1 = Wi / 2;
     const sfp = (u: RackUnit, row: number) => u.y0 + u.h * (row ? 0.31 : 0.69);
@@ -1397,6 +1396,8 @@ export const UbiquitiHero = ({
     if (l) {
       cables.loops.forEach(([x, y], i) => {
         o.position.set(x, y, zf);
+        // each sags a little to one side, so they don't look stamped
+        o.rotation.set(0, (hash(i, 23) - 0.5) * 0.24, 0);
         o.scale.set(1, 1, 1);
         o.updateMatrix();
         l.setMatrixAt(i, o.matrix);
@@ -1405,6 +1406,7 @@ export const UbiquitiHero = ({
     }
     const m = plugRef.current;
     if (m) {
+      o.rotation.set(0, 0, 0);
       cables.plugs.forEach(([x, y, z, w, h, d], i) => {
         o.position.set(x, y, z);
         o.scale.set(w, h, d);
@@ -1438,14 +1440,43 @@ export const UbiquitiHero = ({
     m.instanceMatrix.needsUpdate = true;
   }, [holes, zf]);
 
-  // the window cleaners' gondola, hung off the roof in front of the upper patch panel (lower
-  // down, the building in front hides it)
-  const gx = -Wi * 0.3;
-  const gy = (rack.units.find(u => u.kind === "patch")?.y0 ?? yB) + 0.2;
+  // the window cleaners' gondolas, hung off the rim: one high on the left in front of the upper
+  // patch panel (lower down, the building in front hides it)...
+  // and a second, lower on the right in front of the second switch, clear of the side cables
   const gz = zFront + 2;
   // the davits stand on the rim, the ropes hang from their arms
-  const ropeTop = roofY + RIM_H + 2 - gy;
   const davitZ = zFront - RIM_W / 2 - gz;
+  const gondolas = React.useMemo(() => {
+    const patches = rack.units.filter(u => u.kind === "patch");
+    const switches = rack.units.filter(u => u.kind === "switch");
+    const crew = (a: number, b: number): Person[] => [
+      {
+        x: -1.6,
+        z: -0.3,
+        yaw: Math.PI / 2,
+        pose: "stand",
+        phase: a,
+        arms: true
+      },
+      { x: 1.7, z: -0.3, yaw: Math.PI / 2, pose: "stand", phase: b, arms: true }
+    ];
+    return [
+      {
+        x: -Wi * 0.3,
+        y: (patches[0]?.y0 ?? yB) + 0.2,
+        people: crew(0, 1.3),
+        shirts: ["#F2C230", UI_BLUE],
+        skins: ["#EDC3A0", "#C98E64"]
+      },
+      {
+        x: Wi / 2 - 15,
+        y: (switches[1]?.y0 ?? yB) + 0.2,
+        people: crew(0.7, 2.1),
+        shirts: ["#E76F51", "#2A9D8F"],
+        skins: ["#8D5A3B", "#F3D2B5"]
+      }
+    ];
+  }, [rack, Wi]);
 
   const winRef = React.useRef<THREE.InstancedMesh>(null);
   const scafRef = React.useRef<THREE.InstancedMesh>(null);
@@ -1520,30 +1551,6 @@ export const UbiquitiHero = ({
     });
     return out.slice(0, c.people);
   }, [deck, ap, pl, toUV, drumR, c.people]);
-  const techs = React.useMemo<Person[]>(
-    () =>
-      c.techs
-        ? [
-            {
-              x: -1.6,
-              z: -0.3,
-              yaw: Math.PI / 2,
-              pose: "stand",
-              phase: 0,
-              arms: true
-            },
-            {
-              x: 1.7,
-              z: -0.3,
-              yaw: Math.PI / 2,
-              pose: "stand",
-              phase: 1.3,
-              arms: true
-            }
-          ]
-        : [],
-    [c.techs]
-  );
   const crowdRig = React.useMemo<CrowdRig>(() => ({ shown: 0 }), []);
   const techRig = React.useMemo<CrowdRig>(() => ({ shown: 0 }), []);
 
@@ -1570,7 +1577,7 @@ export const UbiquitiHero = ({
   const unitRefs = React.useRef<(THREE.Group | null)[]>([]);
   const cableRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const coilRef = React.useRef<THREE.Group>(null);
-  const gondolaRef = React.useRef<THREE.Group>(null);
+  const gondolaRefs = React.useRef<(THREE.Group | null)[]>([]);
   const drumRef = React.useRef<THREE.Group>(null);
   const domeRef = React.useRef<THREE.Group>(null);
   const deckRef = React.useRef<THREE.Group>(null);
@@ -1714,7 +1721,9 @@ export const UbiquitiHero = ({
     mats.panelText.emissiveIntensity = on ? 0.45 : 0;
     // the gondola comes down once the scaffold is off
     const crew = p >= SCAFFOLD_DOWN_TO;
-    if (gondolaRef.current) gondolaRef.current.visible = crew;
+    gondolaRefs.current.forEach(g => {
+      if (g) g.visible = crew;
+    });
     techRig.shown = crew ? 1 : 0;
 
     // the pavilion's drum, then the access point drops on
@@ -2057,56 +2066,67 @@ export const UbiquitiHero = ({
           ))}
         </group>
 
-        {/* the window cleaners' gondola off the roof, two technicians on it patching */}
-        {c.techs && (
-          <group ref={gondolaRef} position={[gx, gy, gz]} visible={false}>
-            {box("floor", [0, 0.15, 0], [7, 0.3, 1.8], mats.gondola)}
-            {box("front", [0, 0.75, 0.85], [7, 0.9, 0.1], mats.gondola)}
-            {[-1, 1].map(sd =>
-              box(
-                `side${sd}`,
-                [sd * 3.45, 0.75, 0],
-                [0.1, 0.9, 1.8],
-                mats.gondola
-              )
-            )}
-            {box("rail", [0, 1.25, -0.85], [7, 0.12, 0.12], mats.silver)}
-            {[-1, 1].map(sd => (
-              <group key={sd} position-x={sd * 3.1}>
-                {box(
-                  "rope",
-                  [0, (ropeTop + 0.3) / 2, 0],
-                  [0.08, ropeTop - 0.3, 0.08],
-                  mats.rope,
-                  false
+        {/* the window cleaners' gondolas off the rim, two technicians on each patching */}
+        {c.techs &&
+          gondolas.map((g, gi) => {
+            const ropeTop = roofY + RIM_H + 2 - g.y;
+            return (
+              <group
+                key={gi}
+                ref={el => {
+                  gondolaRefs.current[gi] = el;
+                }}
+                position={[g.x, g.y, gz]}
+                visible={false}
+              >
+                {box("floor", [0, 0.15, 0], [7, 0.3, 1.8], mats.gondola)}
+                {box("front", [0, 0.75, 0.85], [7, 0.9, 0.1], mats.gondola)}
+                {[-1, 1].map(sd =>
+                  box(
+                    `side${sd}`,
+                    [sd * 3.45, 0.75, 0],
+                    [0.1, 0.9, 1.8],
+                    mats.gondola
+                  )
                 )}
-                {box(
-                  "davit",
-                  [0, ropeTop - 1, davitZ],
-                  [0.35, 2, 0.35],
-                  mats.frame
-                )}
-                {box(
-                  "arm",
-                  [0, ropeTop, davitZ / 2],
-                  [0.3, 0.3, -davitZ + 0.2],
-                  mats.frame
-                )}
+                {box("rail", [0, 1.25, -0.85], [7, 0.12, 0.12], mats.silver)}
+                {[-1, 1].map(sd => (
+                  <group key={sd} position-x={sd * 3.1}>
+                    {box(
+                      "rope",
+                      [0, (ropeTop + 0.3) / 2, 0],
+                      [0.08, ropeTop - 0.3, 0.08],
+                      mats.rope,
+                      false
+                    )}
+                    {box(
+                      "davit",
+                      [0, ropeTop - 1, davitZ],
+                      [0.35, 2, 0.35],
+                      mats.frame
+                    )}
+                    {box(
+                      "arm",
+                      [0, ropeTop, davitZ / 2],
+                      [0.3, 0.3, -davitZ + 0.2],
+                      mats.frame
+                    )}
+                  </group>
+                ))}
+                <Crowd
+                  people={g.people}
+                  colors={{
+                    shirts: g.shirts,
+                    skins: g.skins,
+                    pants: "#2F3540"
+                  }}
+                  bpm={90}
+                  rig={techRig}
+                  y={0.3}
+                />
               </group>
-            ))}
-            <Crowd
-              people={techs}
-              colors={{
-                shirts: ["#F2C230", UI_BLUE],
-                skins: ["#EDC3A0", "#C98E64"],
-                pants: "#2F3540"
-              }}
-              bpm={90}
-              rig={techRig}
-              y={0.3}
-            />
-          </group>
-        )}
+            );
+          })}
       </group>
 
       {/* the toolless frame round the building: posts at the back corners, bars along the sides,

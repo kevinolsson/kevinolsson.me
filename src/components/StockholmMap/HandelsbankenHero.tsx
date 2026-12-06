@@ -113,7 +113,7 @@ const CRANE_EAST: XZ = [-526, 410];
 export const useHandelsbankenControls = () =>
   useControls("Handelsbanken", {
     buildTime: {
-      value: 4,
+      value: 3.4,
       min: 0.5,
       max: 15,
       step: 0.1,
@@ -140,7 +140,7 @@ export const useHandelsbankenControls = () =>
         },
         wordGlow: { value: 0.2, min: 0, max: 1, step: 0.01, label: "glow" },
         wordTop: {
-          value: 6.4,
+          value: 3,
           min: 0,
           max: 15,
           step: 0.5,

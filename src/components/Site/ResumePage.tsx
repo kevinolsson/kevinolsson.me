@@ -23,52 +23,77 @@ export const todo = (text: string): string | undefined =>
 export const linkClass =
   "text-primary underline decoration-primary/40 hover:decoration-inherit";
 
-const RoleSection = ({ role }: { role: Role }): React.JSX.Element => (
-  <section
-    id={role.id}
-    data-place={role.place}
-    aria-labelledby={`${role.id}-name`}
-    className={cn(
-      "scroll-mt-24 py-12",
-      role.place !== "overview" && "min-h-[55vh]"
-    )}
-  >
-    <div className="grid grid-cols-[auto_1fr] items-start gap-x-4">
-      <Avatar src={role.logo} alt={role.company} className="mt-1 size-14" />
-      <div>
-        <h3 id={`${role.id}-name`} className="m-0 site-h3 text-foreground">
-          {role.company}
-        </h3>
-        <div className="type-body1 text-foreground/80">{role.title}</div>
-        <div className="type-body2 text-foreground/70">
-          {role.dates} · {role.location}
-        </div>
-        {role.before && (
-          <div className="type-body2 text-foreground/70">{role.before}</div>
-        )}
-      </div>
-    </div>
-    <p
-      className={cn("mt-6 mb-4 type-body1 text-foreground", todo(role.summary))}
+// The role's logo is as tall as its header text (company, title, dates and any earlier title).
+const useTextHeight = () => {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [h, setH] = React.useState(56);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, h] as const;
+};
+
+const RoleSection = ({ role }: { role: Role }): React.JSX.Element => {
+  const [textRef, logoSize] = useTextHeight();
+  return (
+    <section
+      id={role.id}
+      data-place={role.place}
+      aria-labelledby={`${role.id}-name`}
+      className={cn(
+        "scroll-mt-24 py-12",
+        role.place !== "overview" && "min-h-[55vh]"
+      )}
     >
-      {role.summary}
-    </p>
-    {role.story?.map((para, i) => (
-      <p key={i} className={cn("mb-4 type-body1 text-foreground", todo(para))}>
-        {para}
+      <div className="grid grid-cols-[auto_1fr] items-start gap-x-5">
+        <div style={{ width: logoSize, height: logoSize }}>
+          <Avatar src={role.logo} alt={role.company} className="size-full" />
+        </div>
+        <div ref={textRef}>
+          <h3 id={`${role.id}-name`} className="m-0 site-h3 text-foreground">
+            {role.company}
+          </h3>
+          <div className="type-body1 text-foreground/80">{role.title}</div>
+          <div className="type-body2 text-foreground/70">
+            {role.dates} · {role.location}
+          </div>
+          {role.before && (
+            <div className="type-body2 text-foreground/70">{role.before}</div>
+          )}
+        </div>
+      </div>
+      <p
+        className={cn(
+          "mt-6 mb-4 type-body1 text-foreground",
+          todo(role.summary)
+        )}
+      >
+        {role.summary}
       </p>
-    ))}
-    {!!role.bullets.length && (
-      <ul className="m-0 pl-5 type-body1 text-foreground [&_li]:mb-2">
-        {role.bullets.map((b, i) => (
-          <li key={i} className={todo(b)}>
-            {b}
-          </li>
-        ))}
-      </ul>
-    )}
-  </section>
-);
+      {role.story?.map((para, i) => (
+        <p
+          key={i}
+          className={cn("mb-4 type-body1 text-foreground", todo(para))}
+        >
+          {para}
+        </p>
+      ))}
+      {!!role.bullets.length && (
+        <ul className="m-0 pl-5 type-body1 text-foreground [&_li]:mb-2">
+          {role.bullets.map((b, i) => (
+            <li key={i} className={todo(b)}>
+              {b}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
 
 /*
  * The home page: the resume. As it scrolls, the section crossing the middle of the window sets

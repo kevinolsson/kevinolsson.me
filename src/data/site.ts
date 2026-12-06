@@ -82,7 +82,7 @@ export const roles: Role[] = [
     place: "handelsbanken",
     company: "Svenska Handelsbanken",
     short: "Handelsbanken",
-    logo: "/images/logos/handelsbanken.png",
+    logo: "/images/handelsbanken.jpg",
     color: "#005FA5",
     title: "Tech Lead",
     dates: "June 2023 – July 2025",

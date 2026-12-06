@@ -982,7 +982,9 @@ export const buildCrosswalks = (net: StreetNet, depth: number) => {
  */
 export const buildStreetTrees = (
   net: StreetNet,
-  spacing: number
+  spacing: number,
+  // only where this says yes (map meters), if given
+  keep?: (x: number, y: number) => boolean
 ): Placements => {
   const offset = 2.5;
   // free space wanted between the trunk and a building wall behind it
@@ -1021,6 +1023,7 @@ export const buildStreetTrees = (
         const ny = p.tx * side;
         const x = p.x + nx * r;
         const y = p.y + ny * r;
+        if (keep && !keep(x, y)) continue;
         if (net.nearJunction(x, y, SIDEWALK + 5)) continue;
         // the canopy would poke through the deck
         if (net.underBridge(x, y, 2.5)) continue;

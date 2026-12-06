@@ -1,6 +1,6 @@
 import React from "react";
 import * as THREE from "three";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift2 } from "@react-three/postprocessing";
 import { useControls, folder, button, Leva } from "leva";
 import {
@@ -40,11 +40,15 @@ const paletteOf = (look: Look): string[] => [
 
 // Unit-sized shapes sitting on y = 0, scaled per instance.
 const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-const treeTrunk = new THREE.CylinderGeometry(0.35, 0.45, 3.2, 5).translate(
-  0,
-  1.6,
-  0
-);
+// open ended: the top sits inside the canopy, the bottom on the ground
+const treeTrunk = new THREE.CylinderGeometry(
+  0.35,
+  0.45,
+  3.2,
+  5,
+  1,
+  true
+).translate(0, 1.6, 0);
 const treeCanopy = new THREE.IcosahedronGeometry(3.4, 1).translate(0, 5.8, 0);
 
 // Calls onDrawn once the map's first frame is on screen (the second frame starts after it).
@@ -57,6 +61,24 @@ const FirstFrame = ({ onDrawn }: { onDrawn: () => void }) => {
       onDrawn();
     }
   });
+  return null;
+};
+
+// Compiles the scene's shaders off the main thread (where the browser can) before the first frame,
+// then calls onWarm. Mounted last, so the whole scene is in place.
+const Warmup = ({ onWarm }: { onWarm: () => void }) => {
+  const { gl, scene, camera } = useThree();
+  React.useEffect(() => {
+    let live = true;
+    gl.compileAsync(scene, camera)
+      .catch(() => {})
+      .finally(() => {
+        if (live) onWarm();
+      });
+    return () => {
+      live = false;
+    };
+  }, [gl, scene, camera]);
   return null;
 };
 
@@ -147,7 +169,7 @@ const City = React.memo(function City({
         amount={look.treeAmount}
         flatShading={look.flatTrees}
       />
-      <Streets data={data} />
+      <Streets data={data} heroes={city.heroes} />
       <Life data={data} />
       <Boats data={data} />
       <Railway data={data} />
@@ -171,6 +193,8 @@ export const StockholmMap = (): React.JSX.Element => {
   const [loadMsg, setLoadMsg] = React.useState("Loading the map…");
   // the blurred overview poster: on until the map's first frame, then it fades out
   const [drawn, setDrawn] = React.useState(false);
+  // the shaders compiled: the map starts drawing
+  const [warm, setWarm] = React.useState(false);
   const [posterDone, setPosterDone] = React.useState(false);
   // where the camera is (see nav.ts); tRef is the trip travelled, for the timelapse clock
   const navRef = React.useRef<Nav>(createNav());
@@ -773,6 +797,7 @@ export const StockholmMap = (): React.JSX.Element => {
             shadows="percentage"
             dpr={[1, 2]}
             gl={{ antialias: true }}
+            frameloop={warm ? "always" : "never"}
           >
             <color attach="background" args={[look.background]} />
             <FirstFrame onDrawn={() => setDrawn(true)} />
@@ -783,7 +808,12 @@ export const StockholmMap = (): React.JSX.Element => {
               fps={look.travelFps}
             />
             <LifeClockContext.Provider value={clock}>
-              <CameraRig keys={keys} navRef={navRef} look={look} />
+              <CameraRig
+                keys={keys}
+                navRef={navRef}
+                look={look}
+                castShadows={drawn}
+              />
               <City city={city} data={data} look={look} navRef={navRef} />
             </LifeClockContext.Provider>
             <LabelProjector
@@ -792,7 +822,8 @@ export const StockholmMap = (): React.JSX.Element => {
               enabled={look.pins && look.labels}
               screen={screenRef}
             />
-            {(look.ao || look.tiltShift) && (
+            {/* the shadows and these join a frame after the first, so the map shows sooner */}
+            {drawn && (look.ao || look.tiltShift) && (
               <EffectComposer multisampling={4} enableNormalPass={false}>
                 {look.ao && (
                   <N8AO
@@ -814,6 +845,7 @@ export const StockholmMap = (): React.JSX.Element => {
                 )}
               </EffectComposer>
             )}
+            <Warmup onWarm={() => setWarm(true)} />
           </Canvas>
         )}
         {!posterDone && (

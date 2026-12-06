@@ -1,7 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { useControls } from "leva";
-import { CityData } from "./cityGeometry";
+import { CityData, Hero } from "./cityGeometry";
 import { Instances } from "./Instances";
 import { liftShader } from "./bridgeLift";
 import {
@@ -15,7 +15,8 @@ import {
 } from "./streetGeometry";
 
 // Street tree on y = 0: a thin trunk under a round canopy. Placements stand it on the sidewalk.
-const trunk = new THREE.CylinderGeometry(0.16, 0.22, 2.4, 5).translate(
+// open ended: the top sits inside the canopy, the bottom on the ground
+const trunk = new THREE.CylinderGeometry(0.16, 0.22, 2.4, 5, 1, true).translate(
   0,
   1.2,
   0
@@ -27,7 +28,13 @@ const useDispose = (g: THREE.BufferGeometry) =>
   React.useEffect(() => () => g.dispose(), [g]);
 
 // Street detail: sidewalks, curbs, crosswalks, street trees. Owns the "Streets" folder in the Tweak panel.
-export const Streets = ({ data }: { data: CityData }): React.JSX.Element => {
+export const Streets = ({
+  data,
+  heroes
+}: {
+  data: CityData;
+  heroes: Hero[];
+}): React.JSX.Element => {
   const s = useControls("Streets", {
     sidewalks: true,
     sidewalkColor: { value: "#F4F3EF", label: "sidewalk" },
@@ -49,7 +56,16 @@ export const Streets = ({ data }: { data: CityData }): React.JSX.Element => {
       step: 0.25,
       label: "zebra (m)"
     },
+    // street trees line the streets round the workplaces only, unless "everywhere"
     streetTrees: { value: true, label: "street trees" },
+    streetTreesEverywhere: { value: false, label: "everywhere" },
+    streetTreeRadius: {
+      value: 300,
+      min: 50,
+      max: 1500,
+      step: 10,
+      label: "around workplaces (m)"
+    },
     streetTreeSpacing: {
       value: 14,
       min: 6,
@@ -86,10 +102,27 @@ export const Streets = ({ data }: { data: CityData }): React.JSX.Element => {
     () => buildCrosswalks(net, s.crosswalkLength),
     [net, s.crosswalkLength]
   );
-  const trees = React.useMemo(
-    () => buildStreetTrees(net, s.streetTreeSpacing),
-    [net, s.streetTreeSpacing]
+  // the workplaces in map meters (x east, y north)
+  const centers = React.useMemo(
+    () => heroes.map(h => [h.center[0], -h.center[1]]),
+    [heroes]
   );
+  const trees = React.useMemo(() => {
+    const r = s.streetTreeRadius;
+    return buildStreetTrees(
+      net,
+      s.streetTreeSpacing,
+      s.streetTreesEverywhere
+        ? undefined
+        : (x, y) => centers.some(([cx, cy]) => Math.hypot(x - cx, y - cy) < r)
+    );
+  }, [
+    net,
+    s.streetTreeSpacing,
+    s.streetTreesEverywhere,
+    s.streetTreeRadius,
+    centers
+  ]);
   useDispose(sidewalks);
   useDispose(curbs);
   useDispose(crosswalks);

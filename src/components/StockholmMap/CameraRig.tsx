@@ -52,11 +52,14 @@ const sunAt = (z: number, look: Look, camAz: number) => {
 export const CameraRig = React.memo(function CameraRig({
   keys,
   navRef,
-  look
+  look,
+  castShadows = true
 }: {
   keys: Keyframe[];
   navRef: React.RefObject<Nav>;
   look: Look;
+  // off for the very first frame, so the map shows sooner (shadows follow a frame later)
+  castShadows?: boolean;
 }) {
   const { camera, size } = useThree();
   const cur = React.useRef<Keyframe | null>(null);
@@ -130,7 +133,7 @@ export const CameraRig = React.memo(function CameraRig({
       sc.near = 10;
       sc.far = 7000;
       sc.updateProjectionMatrix();
-      light.castShadow = look.shadows;
+      light.castShadow = look.shadows && castShadows;
     }
   });
   return (

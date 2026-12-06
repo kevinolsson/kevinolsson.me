@@ -11,6 +11,8 @@ python3 scripts/stockholm/add_landmarks.py # adds Sergels torg (Plattan and the 
 cp public/stockholm/city.json scripts/stockholm/cache/city.base.json   # keep: the next two start from it
 python3 scripts/stockholm/add_detail.py    # detailed OSM buildings around the workplaces (+ overrides/)
 python3 scripts/stockholm/add_green.py     # lawns, woods and trees in the parts people see
+python3 scripts/stockholm/split_roads.py   # cuts the huge road surface into 200 m tiles (fast to draw)
+node scripts/stockholm/make_preview.mjs    # the blurred loading picture (needs the site running)
 ```
 
 The tiles have no railways, so `add_rail.py` reads them from OpenStreetMap through the Overpass API
@@ -26,4 +28,5 @@ To redo only the last two steps (for example after editing `overrides/`):
 ```sh
 cp scripts/stockholm/cache/city.base.json public/stockholm/city.json
 python3 scripts/stockholm/add_detail.py && python3 scripts/stockholm/add_green.py
+python3 scripts/stockholm/split_roads.py
 ```

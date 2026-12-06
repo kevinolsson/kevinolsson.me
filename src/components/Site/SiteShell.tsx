@@ -84,12 +84,8 @@ export const SiteShell = (): React.JSX.Element => {
               : undefined
           }
         >
-          <div
-            className={cn(
-              "mx-auto box-border px-6",
-              desktop && (resume ? "px-16" : "max-w-[1180px] px-18")
-            )}
-          >
+          {/* the nav stretches across the column; the content sits in a centered, capped column */}
+          <div className={cn("box-border px-6", desktop && "px-16")}>
             {!desktop && (
               <Link
                 to="/"
@@ -106,10 +102,12 @@ export const SiteShell = (): React.JSX.Element => {
               </Link>
             )}
             <SiteNav className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm" />
-            <main key={pathname} className="animate-fade-in">
-              <Outlet />
-            </main>
-            <SiteFooter />
+            <div className="mx-auto w-full max-w-[680px]">
+              <main key={pathname} className="animate-fade-in">
+                <Outlet />
+              </main>
+              <SiteFooter />
+            </div>
           </div>
         </div>
       </div>

@@ -17,8 +17,8 @@ const brand = (r: Role) => r.color ?? "var(--color-foreground)";
 /*
  * How far the resume has been read, per role: the fill of each role's line (written straight to
  * the elements registered in `fills`, every scroll frame) and, through React, which role is being
- * read, how many are done and whether the rail shows (from the Experience heading until just
- * after the last role). Roles that aren't on the page count as unread.
+ * read, how many are done and whether the rail shows (from the Experience heading until the
+ * last role is read, or the page's end). Roles that aren't on the page count as unread.
  */
 const useRoleProgress = (
   roles: Role[],
@@ -50,13 +50,18 @@ const useRoleProgress = (
       });
       const start = document.getElementById(RAIL_START_ID);
       const last = document.getElementById(roles[roles.length - 1].id);
+      // done once the last role's end passes the reading line, or the page can't scroll further
+      // (on a tall screen the last role never gets that far up)
+      const bottom =
+        window.scrollY + vh >= document.documentElement.scrollHeight - 4;
       setActive(now);
       setRead(done);
       setVisible(
         !!start &&
           !!last &&
           start.getBoundingClientRect().top < vh * 0.3 &&
-          last.getBoundingClientRect().bottom > vh * 0.3
+          last.getBoundingClientRect().bottom > mid &&
+          !bottom
       );
     };
     const onScroll = () => {

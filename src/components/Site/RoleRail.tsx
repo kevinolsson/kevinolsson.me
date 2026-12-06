@@ -9,7 +9,7 @@ const LINE = 0.45;
 // where the nav keeps a slot for the phone's progress bar (SiteNav)
 export const NAV_PROGRESS_ID = "nav-progress";
 
-// the line between two icons (and the dashed gap before the earlier roles), in px
+// the line between two icons, in px
 export const RAIL_LINE = 64;
 
 // a role without a brand color (the earlier ones) is drawn in the text color
@@ -93,8 +93,8 @@ type State = "read" | "active" | "upcoming" | "idle" | "off";
 /*
  * Where you are in the resume (variant B of the timeline rail): one icon per role, its real logo,
  * joined by a thin line that fills down as you read each role. Read roles turn grey, the role
- * you're reading takes its brand color, the ones still to come are outlined. The earlier roles,
- * with no building on the map, follow after a dashed gap. A click scrolls to the role, and the
+ * you're reading takes its brand color, the ones still to come are muted. Every line is solid,
+ * the earlier roles (no building on the map) included. A click scrolls to the role, and the
  * scroll flies the map there.
  *
  * It sits fixed at the left edge of the page column, beside the map's divider, and slides with it.
@@ -126,7 +126,6 @@ export const RoleRail = ({
 }): React.JSX.Element => {
   const fills = React.useRef<(HTMLElement | null)[]>([]);
   const { active, read, visible } = useRoleProgress(roles, fills, "y");
-  const gap = roles.findIndex(r => r.place === "overview");
   const on = full || (shown && visible);
 
   const stateOf = (r: Role, i: number): State => {
@@ -168,19 +167,9 @@ export const RoleRail = ({
     >
       {roles.map((r, i) => {
         const state = stateOf(r, i);
-        const earlier = r.place === "overview";
         const label = `${r.short ?? r.company} · ${r.span}`;
         return (
           <React.Fragment key={r.id}>
-            {i === gap && i > 0 && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "block h-(--rail-line) shrink-0 border-l-2 border-dashed",
-                  full ? "border-white/70" : "border-border"
-                )}
-              />
-            )}
             <button
               type="button"
               onClick={() => go(r)}
@@ -196,10 +185,7 @@ export const RoleRail = ({
                   // border-box and no shrinking: the site has no CSS reset, so without these the
                   // padding made it taller than the button was wide, squashed into an ellipse
                   "box-border block size-8 shrink-0 rounded-full p-[2px] transition-[box-shadow,background-color,opacity] duration-300",
-                  state === "upcoming" &&
-                    (earlier
-                      ? "bg-transparent opacity-60 outline-[1.5px] outline-offset-[-1.5px] outline-foreground/40 outline-dashed"
-                      : "bg-border opacity-60"),
+                  state === "upcoming" && "bg-border opacity-60",
                   state === "read" && "bg-foreground/70",
                   state === "idle" && "bg-white",
                   state === "off" && "bg-white/60 opacity-50"
@@ -237,7 +223,7 @@ export const RoleRail = ({
                 {label}
               </span>
             </button>
-            {i < roles.length - 1 && i + 1 !== gap && (
+            {i < roles.length - 1 && (
               <span
                 aria-hidden="true"
                 className={cn(

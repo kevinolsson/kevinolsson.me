@@ -5,10 +5,12 @@ import { useControls } from "leva";
 import { addFlat, Builder, CityData } from "./cityGeometry";
 import { useLifeClock } from "./lifeClock";
 import { Brunkebergstorg } from "./Brunkebergstorg";
+import { Hotorget } from "./Hotorget";
 
 /*
  * Hand-picked landmarks (scripts/stockholm/add_landmarks.py). Owns the "Landmarks" Tweak folder.
- * Brunkebergstorg has its own component and folder (Brunkebergstorg.tsx).
+ * The squares dialed in by hand have their own components and folders (Brunkebergstorg.tsx,
+ * Hotorget.tsx).
  * Sergels torg: Plattan's black and white triangles, the glass obelisk (Kristallvertikalaccent)
  * in Sergelfontänen, and the fountain's jets.
  */
@@ -239,5 +241,6 @@ export const Landmarks = ({ data }: { data: CityData }) => (
   <group>
     <Sergels data={data} />
     <Brunkebergstorg />
+    <Hotorget />
   </group>
 );

@@ -387,7 +387,8 @@ interface Complex {
   towerRing: XZ[];
   drum: { x: number; z: number; R: number; facets: number };
   wings: { ring: XZ[]; floors: number }[];
-  inside: (x: number, z: number, except: number) => boolean;
+  // is this spot (a window, say) inside another part below its roof?
+  inside: (x: number, z: number, y: number, except: number) => boolean;
 }
 const TOWER = 0;
 const DRUM = 1;
@@ -423,7 +424,7 @@ const complexWindows = (
     yaw: number,
     part: number
   ) => {
-    if (cx.inside(x, z, part)) return;
+    if (cx.inside(x, z, y, part)) return;
     const lit = hash(n++, 91) < litShare ? 1 : 0;
     list.add(x, y, z, w, fh * 0.55, 0.4, lit, yaw);
   };
@@ -680,23 +681,32 @@ export const ComeOnHero = ({
       R,
       facets: Math.max(16, Math.round((2 * Math.PI * R) / c.bay))
     };
-    const inside = (x: number, z: number, except: number) => {
+    const inside = (x: number, z: number, y: number, except: number) => {
       const ex = x - f.cx;
       const ez = z - f.cz;
       const lx = ex * Math.cos(f.rot) - ez * Math.sin(f.rot);
       const lz = ex * Math.sin(f.rot) + ez * Math.cos(f.rot);
       if (
         except !== TOWER &&
+        y < H &&
         Math.abs(lx) < f.L / 2 + 0.3 &&
         Math.abs(lz) < f.D / 2 + 0.3
       )
         return true;
-      if (wheelOn && except !== DRUM && Math.hypot(x - dx, z - dz) < R + 0.3)
+      if (
+        wheelOn &&
+        except !== DRUM &&
+        y < drumTop &&
+        Math.hypot(x - dx, z - dz) < R + 0.3
+      )
         return true;
-      return except !== WING && wings.some(w => inRing(x, z, w.ring));
+      return (
+        except !== WING &&
+        wings.some(w => y < w.floors * fh && inRing(x, z, w.ring))
+      );
     };
     return { f, towerRing, drum, wings, inside };
-  }, [f, c.shift, c.gap, R, annexes, fh, c.bay, wheelOn]);
+  }, [f, c.shift, c.gap, R, annexes, fh, c.bay, wheelOn, H, drumTop]);
 
   // logo: letters, size and where it sits on the tower's front
   const logo = React.useMemo(
@@ -722,9 +732,10 @@ export const ComeOnHero = ({
       x0: -(logo.width * logoScale) / 2 - 1,
       x1: (logo.width * logoScale) / 2 + 1,
       y0: logoY - logoH / 2 - 0.6,
-      y1: logoY + logoH / 2 + 0.6
+      // the sign sits on clean wall up to the roof; windows only under it
+      y1: H + 1
     }),
-    [logo.width, logoScale, logoY, logoH]
+    [logo.width, logoScale, logoY, logoH, H]
   );
 
   const windows = React.useMemo(

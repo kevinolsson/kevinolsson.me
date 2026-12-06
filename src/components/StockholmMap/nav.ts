@@ -37,7 +37,13 @@ export const placeOf = (nav: Nav) => (nav.u >= 0.5 ? nav.to : nav.from);
 export const zoomPath = (o: Keyframe, s: Keyframe, z: number): Keyframe => {
   const h = o.h * Math.pow(s.h / o.h, z);
   const f = (h / o.h) * (1 - z);
-  return { x: s.x + (o.x - s.x) * f, z: s.z + (o.z - s.z) * f, h };
+  return {
+    x: s.x + (o.x - s.x) * f,
+    z: s.z + (o.z - s.z) * f,
+    h,
+    az: o.az + (s.az - o.az) * z,
+    el: o.el + (s.el - o.el) * z
+  };
 };
 
 /*
@@ -45,7 +51,7 @@ export const zoomPath = (o: Keyframe, s: Keyframe, z: number): Keyframe => {
  * workplaces it flies straight over, pulling back by `arc` times the distance half way.
  */
 export const cameraAt = (nav: Nav, keys: Keyframe[], arc: number) => {
-  const o = keys[0] ?? { x: 0, z: 0, h: 1000 };
+  const o = keys[0] ?? { x: 0, z: 0, h: 1000, az: 0, el: 35 };
   const a = keys[nav.from] ?? o;
   const b = keys[nav.to] ?? o;
   const u = nav.u;
@@ -56,7 +62,9 @@ export const cameraAt = (nav: Nav, keys: Keyframe[], arc: number) => {
   return {
     x: a.x + (b.x - a.x) * u,
     z: a.z + (b.z - a.z) * u,
-    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) ** 2 * d * arc
+    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) ** 2 * d * arc,
+    az: a.az + (b.az - a.az) * u,
+    el: a.el + (b.el - a.el) * u
   };
 };
 

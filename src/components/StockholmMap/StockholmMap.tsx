@@ -227,11 +227,26 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "Handelsbanken zoom (m)"
       },
       ubiquitiHeight: {
-        value: 220,
+        value: 180,
         min: 60,
         max: 2000,
         step: 10,
         label: "Ubiquiti zoom (m)"
+      },
+      // a workplace can have its own turn and tilt too (the rest use the camera's)
+      ubiquitiTurn: {
+        value: -1,
+        min: -180,
+        max: 180,
+        step: 1,
+        label: "Ubiquiti turn (°)"
+      },
+      ubiquitiTilt: {
+        value: 31,
+        min: 15,
+        max: 75,
+        step: 0.5,
+        label: "Ubiquiti tilt (°)"
       },
       zoomTime: {
         value: 2.2,
@@ -456,11 +471,15 @@ export const StockholmMap = (): React.JSX.Element => {
     const overview = {
       x: look.overviewX,
       z: look.overviewZ,
-      h: look.overviewHeight
+      h: look.overviewHeight,
+      az: look.azimuth,
+      el: look.elevation
     };
     const stops = city.heroes.map(h => ({
       x: h.center[0],
       z: h.center[1],
+      az: h.id === "ubiquiti" ? look.ubiquitiTurn : look.azimuth,
+      el: h.id === "ubiquiti" ? look.ubiquitiTilt : look.elevation,
       h:
         h.id === "comeon"
           ? look.comeonHeight
@@ -479,7 +498,11 @@ export const StockholmMap = (): React.JSX.Element => {
     look.stopHeight,
     look.comeonHeight,
     look.handelsbankenHeight,
-    look.ubiquitiHeight
+    look.ubiquitiHeight,
+    look.ubiquitiTurn,
+    look.ubiquitiTilt,
+    look.azimuth,
+    look.elevation
   ]);
   const stops = Math.max(keys.length - 1, 0);
 

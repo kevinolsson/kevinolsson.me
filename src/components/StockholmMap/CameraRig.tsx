@@ -9,6 +9,9 @@ export interface Keyframe {
   x: number;
   z: number;
   h: number;
+  // the camera's turn and tilt there (°)
+  az: number;
+  el: number;
 }
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
@@ -20,7 +23,7 @@ const smooth = (u: number) => u * u * (3 - 2 * u);
  * around the buildings, warming toward the sunset color when low.
  * At the overview and at every stop it is exactly the dialed-in sun.
  */
-const sunAt = (z: number, look: Look) => {
+const sunAt = (z: number, look: Look, camAz: number) => {
   const u = 1 - Math.min(Math.max(z, 0), 1);
   const days = look.sunTurns * smooth(u);
   // into the days just after leaving, back to the dialed sun just before arriving
@@ -30,7 +33,7 @@ const sunAt = (z: number, look: Look) => {
   const day = Math.sin(Math.PI * f);
   const el = look.sunLow + (look.sunHigh - look.sunLow) * day;
   // behind the camera (its turn), from the right at sunrise to the left at sunset
-  const az = look.azimuth + look.sunSpread * (1 - 2 * f);
+  const az = camAz + look.sunSpread * (1 - 2 * f);
   // the shortest way round from the dialed sun
   const d = ((((az - look.sunAzimuth) % 360) + 540) % 360) - 180;
   return {
@@ -42,8 +45,8 @@ const sunAt = (z: number, look: Look) => {
 };
 
 /*
- * Orthographic camera at a fixed turn and tilt, following the trip between places
- * (keys[0] is the overview, keys[i] workplace i).
+ * Orthographic camera following the trip between places (keys[0] is the overview, keys[i]
+ * workplace i), easing into each place's turn and tilt on the way.
  * The sun moves with the view so shadows stay sharp at every zoom.
  */
 export const CameraRig = React.memo(function CameraRig({
@@ -59,7 +62,7 @@ export const CameraRig = React.memo(function CameraRig({
   const cur = React.useRef<Keyframe | null>(null);
   const sun = React.useRef<THREE.DirectionalLight>(null);
   const clock = useLifeClock();
-  const sunNow = React.useRef(sunAt(1, look));
+  const sunNow = React.useRef(sunAt(1, look, look.azimuth));
   const day = React.useMemo(() => new THREE.Color(), []);
   const dusk = React.useMemo(() => new THREE.Color(), []);
   useFrame((_, dt) => {
@@ -71,9 +74,11 @@ export const CameraRig = React.memo(function CameraRig({
     cur.current.x += (target.x - cur.current.x) * k;
     cur.current.z += (target.z - cur.current.z) * k;
     cur.current.h += (target.h - cur.current.h) * k;
+    cur.current.az += (target.az - cur.current.az) * k;
+    cur.current.el += (target.el - cur.current.el) * k;
     const { x, z, h } = cur.current;
-    const az = THREE.MathUtils.degToRad(look.azimuth);
-    const el = THREE.MathUtils.degToRad(look.elevation);
+    const az = THREE.MathUtils.degToRad(cur.current.az);
+    const el = THREE.MathUtils.degToRad(cur.current.el);
     const cam = camera as THREE.OrthographicCamera;
     cam.position.set(
       x + Math.sin(az) * Math.cos(el) * 4000,
@@ -97,7 +102,11 @@ export const CameraRig = React.memo(function CameraRig({
     if (light) {
       // on a trip the sun moves in steps, with the rest of the timelapse
       if (clock.tick || !nav.auto)
-        sunNow.current = sunAt(nav.from === nav.to ? 1 : 1 - nav.u, look);
+        sunNow.current = sunAt(
+          nav.from === nav.to ? 1 : 1 - nav.u,
+          look,
+          cur.current.az
+        );
       const s = sunNow.current;
       const saz = THREE.MathUtils.degToRad(s.az);
       const sel = THREE.MathUtils.degToRad(s.el);

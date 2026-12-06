@@ -576,7 +576,8 @@ export const UbiquitiHero = ({
   );
   React.useEffect(() => () => patchMats.forEach(m => m.dispose()), [patchMats]);
 
-  const az = THREE.MathUtils.degToRad(look.azimuth);
+  // seen from its own turn
+  const az = THREE.MathUtils.degToRad(look.ubiquitiTurn ?? look.azimuth);
   const fh = look.floorHeight;
   const floors = Math.max(3, Math.round(c.height / fh));
   const band = Math.min(c.bandFloors, floors - 2);

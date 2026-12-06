@@ -246,7 +246,6 @@ export const skills: {
         { label: "Brand" },
         { label: "Prototyping" },
         { label: "Design Tokens" },
-        { label: "Token Management" },
         { label: "Accessibility (WCAG)" },
         { label: "Figma", favorite: true },
         { label: "User Interface (UI)" },

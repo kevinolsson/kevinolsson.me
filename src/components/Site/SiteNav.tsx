@@ -3,6 +3,7 @@ import { NavLink } from "react-router";
 import { useTheme } from "../ThemeProvider/ThemeProvider";
 import { cn } from "util/cn";
 import { NAV_PROGRESS_ID } from "./RoleRail";
+import { linkedIn } from "data/site";
 
 const PAGES = [
   { name: "Resume", to: "/", end: true },
@@ -50,7 +51,28 @@ export const ThemeToggle = (): React.JSX.Element => {
   );
 };
 
-/** The three pages on the left, the light/dark toggle on the right. */
+// His LinkedIn: a plain icon link, not a button, so it has no ring like the theme toggle beside it.
+const LinkedInLink = (): React.JSX.Element => (
+  <a
+    href={linkedIn}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="LinkedIn (opens in a new tab)"
+    className="flex size-11 shrink-0 items-center justify-center text-icon transition-colors hover:text-foreground"
+  >
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="3 3 18 18"
+      fill="currentColor"
+    >
+      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452z" />
+    </svg>
+  </a>
+);
+
+/** The three pages on the left; LinkedIn and the light/dark toggle on the right. */
 export const SiteNav = ({
   className
 }: {
@@ -82,7 +104,10 @@ export const SiteNav = ({
         ))}
       </ul>
     </nav>
-    <ThemeToggle />
+    <div className="flex items-center gap-1">
+      <LinkedInLink />
+      <ThemeToggle />
+    </div>
     {/* on phones, the resume's progress bar sits along the nav's bottom edge (RoleRail) */}
     <div id={NAV_PROGRESS_ID} className="absolute inset-x-0 bottom-0" />
   </header>

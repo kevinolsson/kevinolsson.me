@@ -455,6 +455,9 @@ export const projectsCopy = {
 export const projectBySlug = (slug?: string): Project | undefined =>
   projects.find(p => p.slug === slug && p.story);
 
+// his LinkedIn profile: the nav's icon and the Contact page
+export const linkedIn = settings.socialMedia.linkedIn;
+
 // Contact: the original site's page, word for word. Each line is plain text and links.
 export type Inline = string | { text: string; href: string; bold?: boolean };
 export const contact = {
@@ -467,11 +470,10 @@ export const contact = {
     "You can get in touch with me at ",
     {
       text: "hi@kevinolsson.com",
-      href: "mailto:hi@kevinolsson.com",
-      bold: true
+      href: "mailto:hi@kevinolsson.com"
     },
     ". You can also reach out to me on ",
-    { text: "LinkedIn", href: settings.socialMedia.linkedIn, bold: true },
+    { text: "LinkedIn", href: settings.socialMedia.linkedIn },
     "."
   ] as Inline[],
   note: [

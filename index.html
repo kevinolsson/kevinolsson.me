@@ -14,11 +14,33 @@
     <link rel="manifest" href="/favicon/site.webmanifest">
     <meta name="msapplication-config" content="/favicon/browserconfig.xml">
     <meta name="msapplication-TileColor" content="#ffffff">
-    <meta name="theme-color" content="#ffffff">
-
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#27222c" media="(prefers-color-scheme: dark)">
     <link async href="https://fonts.googleapis.com/css?family=Lora:700|Open+Sans:400,700&display=swap" rel="stylesheet">
-    <title>Kevin Olsson</title>
+    <!-- Search and share tags: the home page's here (and in dev); the build writes each route's own
+         copy of this file with its tags between these markers (scripts/seo/write_route_pages.ts,
+         from src/data/seo.ts), and the Meta component keeps them right as you browse. -->
+    <!-- seo:start -->
+    <title>Kevin Olsson · Design Systems Engineer</title>
+    <meta name="description" content="A design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.">
+    <meta name="robots" content="index, follow">
+    <meta property="og:site_name" content="Kevin Olsson">
+    <meta property="og:type" content="profile">
+    <meta property="og:title" content="Kevin Olsson · Design Systems Engineer">
+    <meta property="og:description" content="A design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.">
+    <meta property="og:image" content="https://www.kevinolsson.com/images/social-card.jpg">
+    <meta property="og:image:alt" content="Kevin Olsson over an isometric map of Stockholm">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Kevin Olsson · Design Systems Engineer">
+    <meta name="twitter:description" content="A design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.">
+    <meta name="twitter:image" content="https://www.kevinolsson.com/images/social-card.jpg">
+    <meta name="twitter:image:alt" content="Kevin Olsson over an isometric map of Stockholm">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:url" content="https://www.kevinolsson.com/">
+    <link rel="canonical" href="https://www.kevinolsson.com/">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Kevin Olsson","url":"https://www.kevinolsson.com/","image":"https://www.kevinolsson.com/images/uploads/avatar.jpg","jobTitle":"Design Systems Engineer","worksFor":{"@type":"Organization","name":"Ubiquiti","url":"https://ui.com/"},"homeLocation":{"@type":"Place","name":"Stockholm, Sweden"},"alumniOf":{"@type":"CollegeOrUniversity","name":"De La Salle University"},"sameAs":["https://www.linkedin.com/in/kevin-olsson-54bb21136/"]}</script>
+    <!-- seo:end -->
     <script>
       // The Stockholm map: start its data and its loading picture before the app's code arrives,
       // on its own page and on the site's pages wide enough to show it (not the old blog).

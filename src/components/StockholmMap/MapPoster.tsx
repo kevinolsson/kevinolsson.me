@@ -15,8 +15,8 @@ import { LoadPhase, useLoadPhase } from "./loadPhase";
 
 const BASE = import.meta.env.BASE_URL;
 export const POSTER_URL = BASE + "stockholm/overview-preview.webp";
-// the same overview at night, for dark mode (the map turns to night with the site's theme)
-export const POSTER_NIGHT_URL = BASE + "stockholm/overview-preview-night.webp";
+// the same overview at dusk, for dark mode (the map turns to dusk with the site's theme)
+export const POSTER_DUSK_URL = BASE + "stockholm/overview-preview-dusk.webp";
 
 // Dark mode, as ThemeProvider decides it (its .dark class, or before that's set, the saved
 // choice or the OS setting), so the poster matches the map that's coming.
@@ -31,7 +31,7 @@ const darkPage = () => {
   }
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 };
-export const posterUrl = () => (darkPage() ? POSTER_NIGHT_URL : POSTER_URL);
+export const posterUrl = () => (darkPage() ? POSTER_DUSK_URL : POSTER_URL);
 const CITY_URL = BASE + "stockholm/city.json";
 
 // The city data's text, fetched once and shared (a remount or React's double effects reuse it);

@@ -51,7 +51,22 @@
       )
         [
           ["/stockholm/city.json", "fetch"],
-          ["/stockholm/overview-preview.webp", "image"]
+          // the poster the map will show: dusk in dark mode (decided as ThemeProvider does)
+          [
+            (function () {
+              var dark;
+              try {
+                var saved = localStorage.getItem("theme");
+                if (saved === "light" || saved === "dark") dark = saved === "dark";
+              } catch (e) {}
+              if (dark === undefined)
+                dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+              return dark
+                ? "/stockholm/overview-preview-dusk.webp"
+                : "/stockholm/overview-preview.webp";
+            })(),
+            "image"
+          ]
         ].forEach(function (p) {
           var l = document.createElement("link");
           l.rel = "preload";

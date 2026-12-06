@@ -1,7 +1,7 @@
 /*
  * Render the Stockholm map's overview and save it as the blurred loading poster, by day and at
- * night (the map's dark-mode look): public/stockholm/overview-preview.webp and
- * overview-preview-night.webp (see src/components/StockholmMap/MapPoster.tsx).
+ * dusk (the map's dark-mode look): public/stockholm/overview-preview.webp and
+ * overview-preview-dusk.webp (see src/components/StockholmMap/MapPoster.tsx).
  * Re-run it whenever the map changes.
  *
  * Usage: node scripts/stockholm/make_preview.mjs [origin]   (default http://localhost:3000)
@@ -26,7 +26,7 @@ const root = path.resolve(
 );
 const outs = {
   day: path.join(root, "public/stockholm/overview-preview.webp"),
-  night: path.join(root, "public/stockholm/overview-preview-night.webp")
+  dusk: path.join(root, "public/stockholm/overview-preview-dusk.webp")
 };
 const WIDTH = 2400;
 const HEIGHT = 800;
@@ -61,10 +61,10 @@ for (const [mode, out] of Object.entries(outs)) {
     viewport: { width: WIDTH, height: HEIGHT },
     deviceScaleFactor: 1
   });
-  // the map follows the page's theme: dark mode is night
+  // the map follows the page's theme: dark mode is dusk
   await page.addInitScript(
     t => window.localStorage.setItem("theme", t),
-    mode === "night" ? "dark" : "light"
+    mode === "dusk" ? "dark" : "light"
   );
   await page.goto(origin + "/lab/stockholm", { waitUntil: "load" });
   await page.waitForSelector("canvas", { timeout: 120000 });

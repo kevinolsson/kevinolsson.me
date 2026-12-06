@@ -71,6 +71,7 @@ export const MapColumn = ({
   return (
     <aside
       aria-label="Map of Stockholm"
+      data-place={scene.tour ? "tour" : scene.place}
       className={cn(
         "fixed top-0 left-0 z-20 h-screen overflow-hidden bg-[#e9e7e2] motion-reduce:transition-none",
         !full && "border-r border-border"

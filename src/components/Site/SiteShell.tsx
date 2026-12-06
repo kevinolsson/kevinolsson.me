@@ -8,6 +8,7 @@ import { MapScene, MapSceneContext, OVERVIEW, useMapScene } from "./siteMap";
 import { ErrorMessage } from "../ErrorMessage/ErrorMessage";
 import { SiteNav } from "./SiteNav";
 import { SiteFooter } from "./SiteFooter";
+import { RoleRail } from "./RoleRail";
 import { cn } from "util/cn";
 
 // Wide enough for two columns; below it the site is content only and the map's code never loads.
@@ -71,6 +72,17 @@ export const SiteShell = (): React.JSX.Element => {
             onFull={setFull}
           />
         )}
+        {/* the timeline rail: beside the divider on the resume, over the map in full screen */}
+        {desktop && (
+          <RoleRail
+            roles={roles}
+            left={full ? "28px" : `calc(${width}vw + 28px)`}
+            full={full}
+            shown={resume}
+            place={shown.place}
+            onFly={r => setFullPlace(r.place)}
+          />
+        )}
         <div
           inert={full}
           className="motion-reduce:transition-none"
@@ -84,7 +96,13 @@ export const SiteShell = (): React.JSX.Element => {
           }
         >
           {/* the nav stretches across the column; the content sits in a centered, capped column */}
-          <div className={cn("box-border px-6", desktop && "px-16")}>
+          <div
+            className={cn(
+              "box-border px-6",
+              // on the resume, room on the left for the rail beside the divider
+              desktop && (resume ? "pr-8 pl-[92px] lg:pr-16" : "px-16")
+            )}
+          >
             {!desktop && (
               <Link
                 to="/"

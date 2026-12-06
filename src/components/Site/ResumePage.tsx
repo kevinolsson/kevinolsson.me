@@ -13,6 +13,7 @@ import {
   type Role
 } from "data/site";
 import { useSetMapScene } from "./siteMap";
+import { RAIL_START_ID } from "./RoleRail";
 import { cn } from "util/cn";
 
 // a [gap] still to be written: shown, but quietly
@@ -137,8 +138,9 @@ export const ResumePage = (): React.JSX.Element => {
           <h1 className="mt-0 mb-5 site-h1 text-foreground">{intro.heading}</h1>
           <p className="m-0 site-sub text-foreground/70">{intro.sub}</p>
         </div>
-        <div className="border-t border-border pt-8">
-          <h2 className="mt-0 mb-3 site-h2 text-foreground">
+        {/* no divider: room instead, so the intro stands on its own before Experience */}
+        <div className="pt-[max(26vh,9rem)]">
+          <h2 id={RAIL_START_ID} className="mt-0 mb-3 site-h2 text-foreground">
             {experience.heading}
           </h2>
           <p className="m-0 type-body1 text-foreground">

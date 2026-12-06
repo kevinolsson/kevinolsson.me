@@ -2,6 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { cameraAt, Nav } from "./nav";
+import { useFlightControls } from "./flightControls";
 import { useLifeClock } from "./lifeClock";
 
 export type Look = Record<string, any>;
@@ -68,9 +69,10 @@ export const CameraRig = React.memo(function CameraRig({
   const sunNow = React.useRef(sunAt(1, look, look.azimuth));
   const day = React.useMemo(() => new THREE.Color(), []);
   const dusk = React.useMemo(() => new THREE.Color(), []);
+  const fc = useFlightControls();
   useFrame((_, dt) => {
     const nav = navRef.current;
-    const target = cameraAt(nav, keys, look.flightArc);
+    const target = cameraAt(nav, keys, look.flightArc, fc.cap);
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
     const k = 1 - Math.exp(-dt * 10);

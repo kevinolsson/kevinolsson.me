@@ -48,9 +48,15 @@ export const zoomPath = (o: Keyframe, s: Keyframe, z: number): Keyframe => {
 
 /*
  * Camera target for the trip. keys[0] is the overview, keys[i] workplace i. Between two
- * workplaces it flies straight over, pulling back by `arc` times the distance half way.
+ * workplaces it flies straight over, pulling back by `arc` times the distance half way, but never
+ * higher than `cap` times the higher stop's zoom: low enough that the buildings stay big.
  */
-export const cameraAt = (nav: Nav, keys: Keyframe[], arc: number) => {
+export const cameraAt = (
+  nav: Nav,
+  keys: Keyframe[],
+  arc: number,
+  cap = Infinity
+) => {
   const o = keys[0] ?? { x: 0, z: 0, h: 1000, az: 0, el: 35 };
   const a = keys[nav.from] ?? o;
   const b = keys[nav.to] ?? o;
@@ -59,10 +65,11 @@ export const cameraAt = (nav: Nav, keys: Keyframe[], arc: number) => {
   if (nav.from === 0) return zoomPath(o, b, u);
   if (nav.to === 0) return zoomPath(o, a, 1 - u);
   const d = Math.hypot(b.x - a.x, b.z - a.z);
+  const pull = Math.min(d * arc, (cap - 1) * Math.max(a.h, b.h));
   return {
     x: a.x + (b.x - a.x) * u,
     z: a.z + (b.z - a.z) * u,
-    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) ** 2 * d * arc,
+    h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) ** 2 * Math.max(pull, 0),
     az: a.az + (b.az - a.az) * u,
     el: a.el + (b.el - a.el) * u
   };

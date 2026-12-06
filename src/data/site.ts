@@ -300,12 +300,6 @@ export const education = {
   ]
 };
 
-// the two quiet links at the end of the resume
-export const nextSteps = {
-  projects: "See my projects",
-  contact: "Get in touch"
-};
-
 export interface ProjectFacts {
   role: string;
   timeframe: string;

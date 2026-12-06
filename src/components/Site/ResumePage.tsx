@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router";
 import { Meta } from "../Meta/Meta";
 import { Avatar } from "../Avatar/Avatar";
 import { ChipArray } from "../ChipArray/ChipArray";
@@ -8,7 +7,6 @@ import {
   education,
   experience,
   intro,
-  nextSteps,
   roles,
   skills,
   type MapPlace,
@@ -261,14 +259,6 @@ export const ResumePage = (): React.JSX.Element => {
         {education.entries.map(e => (
           <EducationEntry key={e.school} entry={e} />
         ))}
-        <p className="m-0 flex gap-6 type-body1">
-          <Link to="/projects" className={linkClass}>
-            {nextSteps.projects}
-          </Link>
-          <Link to="/contact" className={linkClass}>
-            {nextSteps.contact}
-          </Link>
-        </p>
       </div>
     </div>
   );

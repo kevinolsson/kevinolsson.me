@@ -7,6 +7,7 @@ import {
   buildCity,
   CityData,
   CityScene,
+  Hero,
   WALL_SLOTS,
   ROOF_SLOTS
 } from "./cityGeometry";
@@ -227,7 +228,7 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "Handelsbanken zoom (m)"
       },
       pamindHeight: {
-        value: 220,
+        value: 190,
         min: 60,
         max: 2000,
         step: 10,
@@ -261,6 +262,14 @@ export const StockholmMap = (): React.JSX.Element => {
         max: 180,
         step: 1,
         label: "Påmind turn (°)"
+      },
+      // the giant P is tall: aim this far past its foot, so the whole P sits mid-screen
+      pamindAim: {
+        value: 30,
+        min: -100,
+        max: 200,
+        step: 5,
+        label: "Påmind aim past (m)"
       },
       zoomTime: {
         value: 2.2,
@@ -489,9 +498,14 @@ export const StockholmMap = (): React.JSX.Element => {
       az: look.azimuth,
       el: look.elevation
     };
+    const aim = (h: Hero) => {
+      if (h.id !== "pamind") return [0, 0];
+      const a = THREE.MathUtils.degToRad(look.pamindTurn);
+      return [-Math.sin(a) * look.pamindAim, -Math.cos(a) * look.pamindAim];
+    };
     const stops = city.heroes.map(h => ({
-      x: h.center[0],
-      z: h.center[1],
+      x: h.center[0] + aim(h)[0],
+      z: h.center[1] + aim(h)[1],
       az:
         h.id === "ubiquiti"
           ? look.ubiquitiTurn
@@ -524,6 +538,7 @@ export const StockholmMap = (): React.JSX.Element => {
     look.ubiquitiTurn,
     look.ubiquitiTilt,
     look.pamindTurn,
+    look.pamindAim,
     look.azimuth,
     look.elevation
   ]);

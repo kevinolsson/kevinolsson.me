@@ -36,22 +36,18 @@ import {
   TruckKind,
   XZ
 } from "./construction";
-import { FONTS } from "./heroLetters";
 
 /*
  * Påmind, exaggerated (Kevin's sketch, after the Silicon Valley logo): the block turns into a
  * giant P. It stands on Påmind's long wall along the street, its stem running north from the
  * corner and its bowl reaching east into the block next door (taken in; the rest of that block
- * stays). Cream walls with a grid of windows, glass ribbons round the bowl, the counter an open
- * courtyard, a pink roof inside a raised ledge. "Påmind" runs down a tall billboard mounted flat on
- * the stem's street wall at its front end, letter under letter.
+ * stays). Clean walls with a grid of tall windows, glass ribbons round the bowl, the counter an
+ * open courtyard, a pink roof inside a raised ledge.
  *
  * Arriving plays the construction: trucks and cranes, the old blocks down floor by floor, the P up
- * on one floor clock inside one scaffold, the pink roof and its ledge popping on, the scaffold off,
- * the billboard unrolling down the wall and its letters popping in from the top. Owns the "Påmind" folder.
+ * on one floor clock inside one scaffold, then the pink roof and its ledge pop on and the scaffold
+ * comes off. Owns the "Påmind" folder.
  */
-
-const WORD = "Påmind";
 
 // Steps along the build progress p.
 const CRANE_UP = 0.05;
@@ -62,9 +58,6 @@ const GROW_TO = 0.55;
 const ROOF_AT = 0.57;
 const SCAFFOLD_DOWN_FROM = 0.6;
 const SCAFFOLD_DOWN_TO = 0.72;
-const SIGN_AT = 0.7;
-const LETTERS_FROM = 0.74;
-const LETTERS_TO = 0.86;
 const CRANE_DOWN_FROM = 0.78;
 const CRANE_DOWN_TO = 0.86;
 const TRUCKS_OUT = 0.8;
@@ -72,8 +65,7 @@ const ROAD_Y = 1.0;
 // spring slots
 const PIN = 0;
 const ROOF = 1;
-const SIGN = 2;
-const LETTER = 3;
+const SLOTS = 8;
 
 /*
  * The site, in map meters (x east, y north): trucks park on the street along the P's stem, on the
@@ -124,7 +116,7 @@ const usePamindControls = () =>
       {
         height: { value: 57, min: 20, max: 100, step: 1, label: "height (m)" },
         stem: {
-          value: 20,
+          value: 18,
           min: 8,
           max: 40,
           step: 0.5,
@@ -139,14 +131,14 @@ const usePamindControls = () =>
         },
         width: { value: 48, min: 30, max: 80, step: 0.5, label: "width (m)" },
         stroke: {
-          value: 13,
+          value: 12,
           min: 5,
           max: 25,
           step: 0.5,
           label: "bowl stroke (m)"
         },
         roof: { value: "#FD968F", label: "roof" },
-        ledge: { value: "#EFE6D6", label: "roof ledge" },
+        ledge: { value: "#F3EDE3", label: "roof ledge" },
         ledgeHeight: {
           value: 1.6,
           min: 0.2,
@@ -161,74 +153,22 @@ const usePamindControls = () =>
           step: 0.1,
           label: "ledge width (m)"
         },
-        walls: { value: "#EFE6D6", label: "walls" },
-        glass: { value: "#8FA6B4", label: "windows" },
+        walls: { value: "#F3EDE3", label: "walls" },
+        glass: { value: "#7E98A6", label: "windows" },
         lit: { value: "#FFE3A3", label: "lit windows" },
         litShare: {
-          value: 0.12,
+          value: 0.05,
           min: 0,
           max: 1,
           step: 0.01,
           label: "lit share"
         },
         bay: {
-          value: 3.2,
+          value: 4,
           min: 2,
           max: 10,
           step: 0.1,
           label: "window bay (m)"
-        }
-      },
-      { collapsed: true }
-    ),
-    Sign: folder(
-      {
-        sign: { value: true, label: "billboard" },
-        signAt: {
-          value: 11,
-          min: 2,
-          max: 60,
-          step: 0.5,
-          label: "from the front (m)"
-        },
-        signWidth: {
-          value: 20,
-          min: 4,
-          max: 30,
-          step: 0.5,
-          label: "width (m)"
-        },
-        signBase: {
-          value: 6,
-          min: 0,
-          max: 30,
-          step: 0.5,
-          label: "starts at (m)"
-        },
-        signTop: {
-          value: 3,
-          min: 0,
-          max: 20,
-          step: 0.5,
-          label: "under the roof (m)"
-        },
-        signColor: { value: "#2A2326", label: "panel" },
-        signFrame: { value: "#FD968F", label: "frame" },
-        letterColor: { value: "#FFFFFF", label: "letters" },
-        // the wall is seen at a slant from the Påmind stop: wider letters read as normal there
-        stretch: {
-          value: 1.8,
-          min: 1,
-          max: 3,
-          step: 0.05,
-          label: "letters wider along the wall"
-        },
-        letterDepth: {
-          value: 0.6,
-          min: 0.2,
-          max: 4,
-          step: 0.1,
-          label: "raised (m)"
         }
       },
       { collapsed: true }
@@ -437,8 +377,8 @@ const pWindows = (
             x,
             y,
             z,
-            round ? len : (len / cols) * 0.62,
-            fh * (round ? 0.62 : 0.55),
+            round ? len : (len / cols) * 0.7,
+            fh * (round ? 0.64 : 0.62),
             0.4,
             lit,
             yaw
@@ -450,20 +390,6 @@ const pWindows = (
   }
   return list.done();
 };
-
-// One mesh per letter of the sign, centered on its own middle (1 unit = 1 em, 1 deep along +z).
-const signLetters = (text: string) =>
-  [...text].map(ch => {
-    const g = new THREE.ExtrudeGeometry(FONTS.black.generateShapes(ch, 1), {
-      depth: 1,
-      bevelEnabled: false,
-      curveSegments: 6
-    });
-    g.computeBoundingBox();
-    const bb = g.boundingBox!;
-    g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, 0);
-    return { geometry: g, w: bb.max.x - bb.min.x, h: bb.max.y - bb.min.y };
-  });
 
 const frac = (a: number, b: number, x: number) =>
   THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
@@ -500,10 +426,7 @@ export const PamindHero = ({
       deck: new THREE.MeshLambertMaterial({ color: "#A3A7AC" }),
       ledge: new THREE.MeshLambertMaterial({ flatShading: true }),
       roof: new THREE.MeshLambertMaterial(),
-      windows: new THREE.MeshLambertMaterial(),
-      panel: new THREE.MeshLambertMaterial({ flatShading: true }),
-      frame: new THREE.MeshLambertMaterial({ flatShading: true }),
-      letters: new THREE.MeshLambertMaterial({ emissiveIntensity: 0.25 })
+      windows: new THREE.MeshLambertMaterial()
     }),
     []
   );
@@ -511,11 +434,7 @@ export const PamindHero = ({
     mats.walls.color.set(c.walls);
     mats.ledge.color.set(c.ledge);
     mats.roof.color.set(c.roof);
-    mats.panel.color.set(c.signColor);
-    mats.frame.color.set(c.signFrame);
-    mats.letters.color.set(c.letterColor);
-    mats.letters.emissive.set(c.letterColor);
-  }, [mats, c.walls, c.ledge, c.roof, c.signColor, c.signFrame, c.letterColor]);
+  }, [mats, c.walls, c.ledge, c.roof]);
   React.useEffect(
     () => () => Object.values(mats).forEach(m => m.dispose()),
     [mats]
@@ -649,43 +568,6 @@ export const PamindHero = ({
   );
   const cranes = React.useMemo(() => [craneRig(), craneRig()], []);
 
-  // ---- the blade sign off the stem's front corner, the letters one under the other
-  const letters = React.useMemo(() => signLetters(WORD), []);
-  React.useEffect(
-    () => () => letters.forEach(l => l.geometry.dispose()),
-    [letters]
-  );
-  const sign = React.useMemo(() => {
-    const y1 = H - c.signTop;
-    const y0 = Math.min(c.signBase, y1 - 12);
-    const w = c.signWidth;
-    const t = 0.6;
-    const margin = 1.2;
-    const cell = (y1 - y0 - 2 * margin) / letters.length;
-    const em = Math.min(
-      (cell * 0.84) / Math.max(...letters.map(l => l.h)),
-      (w * 0.8) / (c.stretch * Math.max(...letters.map(l => l.w)))
-    );
-    return {
-      h: y1 - y0,
-      y1,
-      w,
-      t,
-      em,
-      v: THREE.MathUtils.clamp(c.signAt, w / 2 + 0.5, dims.L - w / 2),
-      at: letters.map((_, i) => -margin - cell * (i + 0.5))
-    };
-  }, [
-    c.signBase,
-    c.signTop,
-    c.signWidth,
-    c.signAt,
-    c.stretch,
-    H,
-    letters,
-    dims
-  ]);
-
   const oldRef = React.useRef<THREE.Mesh>(null);
   const annexRef = React.useRef<THREE.Mesh>(null);
   const takenRef = React.useRef<THREE.Mesh>(null);
@@ -693,8 +575,6 @@ export const PamindHero = ({
   const bodyRef = React.useRef<THREE.Mesh>(null);
   const capRef = React.useRef<THREE.Group>(null);
   const roofRef = React.useRef<THREE.Group>(null);
-  const signRef = React.useRef<THREE.Group>(null);
-  const letterRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const winRef = React.useRef<THREE.InstancedMesh>(null);
   const scafRef = React.useRef<THREE.InstancedMesh>(null);
   const pinRef = React.useRef<THREE.Group>(null);
@@ -718,9 +598,9 @@ export const PamindHero = ({
   );
 
   const anim = React.useMemo<HeroAnim>(() => {
-    const x = new Float32Array(LETTER + 16);
+    const x = new Float32Array(SLOTS);
     x[PIN] = 1;
-    return { p: 0, x, v: new Float32Array(LETTER + 16), top: oldTop, pin: 1 };
+    return { p: 0, x, v: new Float32Array(SLOTS), top: oldTop, pin: 1 };
   }, [oldTop]);
   React.useEffect(() => {
     anims.set(hero, anim);
@@ -785,27 +665,6 @@ export const PamindHero = ({
     }
     levels = Math.min(levels, scaffold.levels);
     if (scafRef.current) scafRef.current.count = scaffold.cum[levels];
-
-    // the billboard unrolls down the wall, then its letters pop in from the top
-    const sk = pop(SIGN, c.sign && p >= SIGN_AT);
-    if (signRef.current) {
-      signRef.current.visible = sk > 0.001;
-      signRef.current.scale.set(1, Math.max(sk, 0.001), 1);
-    }
-    const n = letters.length;
-    for (let i = 0; i < n; i++) {
-      const at =
-        LETTERS_FROM + ((LETTERS_TO - LETTERS_FROM) * i) / Math.max(n - 1, 1);
-      const k = pop(LETTER + i, c.sign && p >= at);
-      const m = letterRefs.current[i];
-      if (!m) continue;
-      m.visible = k > 0.001;
-      m.scale.set(
-        sign.em * c.stretch * k,
-        sign.em * k,
-        c.letterDepth * Math.max(k, 0.001)
-      );
-    }
 
     // cranes up first, swinging over the floors, down at the end
     let up = 0;
@@ -953,41 +812,6 @@ export const PamindHero = ({
               receiveShadow
             />
           </group>
-        </group>
-
-        {/* the billboard, flat on the stem's street wall at its front end, facing the street */}
-        <group position={[0, sign.y1, -sign.v]}>
-          <group ref={signRef} visible={false}>
-            <mesh
-              geometry={unit}
-              material={mats.frame}
-              position={[-sign.t * 0.35, -sign.h / 2, 0]}
-              scale={[sign.t * 0.7, sign.h + 1.6, sign.w + 1.6]}
-              castShadow
-            />
-            <mesh
-              geometry={unit}
-              material={mats.panel}
-              position={[-sign.t / 2, -sign.h / 2, 0]}
-              scale={[sign.t, sign.h, sign.w]}
-              castShadow
-              receiveShadow
-            />
-          </group>
-          {letters.map((l, i) => (
-            <mesh
-              key={i}
-              ref={m => {
-                letterRefs.current[i] = m;
-              }}
-              geometry={l.geometry}
-              material={mats.letters}
-              position={[-sign.t, sign.at[i], 0]}
-              rotation-y={-Math.PI / 2}
-              visible={false}
-              castShadow
-            />
-          ))}
         </group>
       </group>
 

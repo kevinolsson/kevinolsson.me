@@ -279,12 +279,23 @@ export const skills: {
   ]
 };
 
+// Education, as the old site had it: the school's seal, the degree and the thesis award.
 export const education = {
   heading: "Education",
   entries: [
     {
       school: "De La Salle University",
-      rest: ", Manila, Philippines · BS Computer Science, Major in Network Engineering · 2015"
+      logo: "/images/dlsu.jpg",
+      place: "Manila, Philippines",
+      degree: "BS Computer Science. Majored in Network Engineering 2015",
+      award: {
+        label: "Awards:",
+        text: "Most outstanding thesis:",
+        link: {
+          text: "A Tor-based distributed VPN network system (Potator)",
+          href: "https://github.com/mixxorz/potator"
+        }
+      }
     }
   ]
 };

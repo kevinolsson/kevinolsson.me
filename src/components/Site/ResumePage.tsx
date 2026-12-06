@@ -99,6 +99,40 @@ const RoleSection = ({ role }: { role: Role }): React.JSX.Element => {
   );
 };
 
+// A school, like a role: its seal as tall as the header, then the degree and the award.
+const EducationEntry = ({
+  entry: e
+}: {
+  entry: (typeof education.entries)[number];
+}): React.JSX.Element => {
+  const [textRef, logoSize] = useTextHeight();
+  return (
+    <div className="mb-16">
+      <div className="grid grid-cols-[auto_1fr] items-start gap-x-5">
+        <div style={{ width: logoSize, height: logoSize }}>
+          <Avatar src={e.logo} alt={e.school} className="size-full" />
+        </div>
+        <div ref={textRef}>
+          <h3 className="m-0 site-h3 text-foreground">{e.school}</h3>
+          <div className="type-body2 text-foreground/70">{e.place}</div>
+        </div>
+      </div>
+      <p className="mt-6 mb-2 type-body1 text-foreground">{e.degree}</p>
+      <p className="m-0 type-body1 text-foreground">
+        <b>{e.award.label}</b> {e.award.text}{" "}
+        <a
+          href={e.award.link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
+        >
+          {e.award.link.text}
+        </a>
+      </p>
+    </div>
+  );
+};
+
 /*
  * The home page: the resume. As it scrolls, the section crossing the middle of the window sets
  * where the map is: the intro and everything after the roles show the overview, each workplace
@@ -225,10 +259,7 @@ export const ResumePage = (): React.JSX.Element => {
           {education.heading}
         </h2>
         {education.entries.map(e => (
-          <p key={e.school} className="mt-0 mb-16 type-body1 text-foreground">
-            <b>{e.school}</b>
-            {e.rest}
-          </p>
+          <EducationEntry key={e.school} entry={e} />
         ))}
         <p className="m-0 flex gap-6 type-body1">
           <Link to="/projects" className={linkClass}>

@@ -195,8 +195,14 @@ export const ResumePage = (): React.JSX.Element => {
             <p className="m-0 site-sub text-foreground/70">{intro.sub}</p>
             <p className="mt-6 mb-0 type-body1 text-foreground">
               {experience.cvBefore}{" "}
-              <a href={experience.cvUrl} className={linkClass}>
+              <a
+                href={experience.cvUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={linkClass}
+              >
                 {experience.cvLink}
+                <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </p>
           </div>

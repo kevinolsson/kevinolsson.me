@@ -92,7 +92,7 @@ export const roles: Role[] = [
     location: "Stockholm, Sweden",
     span: "2021 – 2025",
     summary:
-      "Tech Lead for the bank's design system and front-end standards, after two years as a front-end developer.",
+      "Led the bank's design system and front-end standards, with a focus on accessibility and growing people.",
     bullets: [],
     story: [
       "Accessibility was the name of the game at Handelsbanken. Our big goal was to make the bank's whole web app WCAG-compliant under the European Accessibility Act. We did it through the design system. We built accessible components and defined clear patterns, so developers got accessibility right by default instead of fixing it one page at a time.",

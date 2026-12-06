@@ -1,9 +1,8 @@
 import React from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hash } from "./cityGeometry";
-import { useLifeClock } from "./lifeClock";
+import { Crowd, CrowdRig, Person } from "./people";
 import { XZ } from "./construction";
 
 /*
@@ -113,17 +112,6 @@ export interface DeckRig {
   crowd: number;
 }
 
-interface Person {
-  x: number;
-  z: number;
-  yaw: number;
-  dancer: boolean;
-  arms: boolean;
-  phase: number;
-}
-
-const FIG = 1.4; // people size, as in the street crowds
-
 // the crowd: bar first, then the dancers by the DJ, then the lounge and the railing
 const crowdOf = (L: number, W: number, count: number): Person[] => {
   const out: Person[] = [];
@@ -147,7 +135,7 @@ const crowdOf = (L: number, W: number, count: number): Person[] => {
         x,
         z,
         yaw: face(x, z) + (hash(salt++, 41) - 0.5) * 0.8,
-        dancer,
+        pose: dancer ? "dance" : "stand",
         arms: dancer && hash(salt++, 41) < 0.45,
         phase: hash(salt++, 41) * Math.PI * 2
       });
@@ -190,15 +178,6 @@ const crowdOf = (L: number, W: number, count: number): Person[] => {
   return out;
 };
 
-const box = (
-  w: number,
-  h: number,
-  d: number,
-  x: number,
-  y: number,
-  z: number
-) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-
 export const RooftopDeck = ({
   spot,
   y,
@@ -214,60 +193,9 @@ export const RooftopDeck = ({
   bpm: number;
   rig: DeckRig;
 }) => {
-  const clock = useLifeClock();
   const L = spot.length;
   const W = spot.width;
   const crowd = React.useMemo(() => crowdOf(L, W, people), [L, W, people]);
-  const figure = React.useMemo(
-    () => ({
-      legs: box(0.24, 0.82, 0.34, 0, 0.41, 0),
-      torso: box(0.3, 0.63, 0.48, 0, 1.135, 0),
-      head: box(0.26, 0.26, 0.26, 0, 1.63, 0),
-      arms: mergeGeometries([
-        box(0.1, 0.62, 0.1, 0, 1.72, 0.29),
-        box(0.1, 0.62, 0.1, 0, 1.72, -0.29)
-      ])
-    }),
-    []
-  );
-  React.useEffect(
-    () => () => Object.values(figure).forEach(g => g.dispose()),
-    [figure]
-  );
-  const legsRef = React.useRef<THREE.InstancedMesh>(null);
-  const torsoRef = React.useRef<THREE.InstancedMesh>(null);
-  const headRef = React.useRef<THREE.InstancedMesh>(null);
-  const armsRef = React.useRef<THREE.InstancedMesh>(null);
-  const groupRef = React.useRef<THREE.Group>(null);
-  const armIdx = React.useMemo(
-    () => crowd.map((p, i) => (p.arms ? i : -1)).filter(i => i >= 0),
-    [crowd]
-  );
-
-  // shirts and skins per person
-  React.useLayoutEffect(() => {
-    const shirts = colors.shirts.map(h => new THREE.Color(h));
-    const skins = colors.skins.map(h => new THREE.Color(h));
-    crowd.forEach((_, i) => {
-      torsoRef.current?.setColorAt(
-        i,
-        shirts[Math.floor(hash(i, 77) * shirts.length)]
-      );
-      headRef.current?.setColorAt(
-        i,
-        skins[Math.floor(hash(i, 78) * skins.length)]
-      );
-    });
-    armIdx.forEach((p, j) =>
-      armsRef.current?.setColorAt(
-        j,
-        skins[Math.floor(hash(p, 78) * skins.length)]
-      )
-    );
-    for (const m of [torsoRef.current, headRef.current, armsRef.current])
-      if (m?.instanceColor) m.instanceColor.needsUpdate = true;
-  }, [crowd, armIdx, colors.shirts, colors.skins]);
-
   // string lights zigzagging over the deck: cable segments and bulbs
   const lights = React.useMemo(() => {
     const cables: { x: number; z: number; len: number; yaw: number }[] = [];
@@ -308,69 +236,15 @@ export const RooftopDeck = ({
     m.instanceMatrix.needsUpdate = true;
   }, [lights]);
 
-  const st = React.useMemo(
-    () => ({
-      t: 0,
-      acc: 0,
-      m: new THREE.Matrix4(),
-      o: new THREE.Object3D(),
-      c: new THREE.Color()
-    }),
-    []
-  );
-  useFrame((_, delta) => {
+  const groupRef = React.useRef<THREE.Group>(null);
+  const crowdRig = React.useMemo<CrowdRig>(() => ({ shown: 0 }), []);
+  useFrame(() => {
     const g = groupRef.current;
     if (!g) return;
     const k = Math.max(rig.k, 0);
     g.visible = k > 0.001;
     g.scale.setScalar(Math.max(k, 0.001));
-    if (!g.visible) return;
-    st.acc += Math.min(delta, 0.1);
-    if (!clock.tick) return;
-    st.t += st.acc;
-    st.acc = 0;
-    const beat = (st.t * bpm) / 60;
-    const shown = Math.round(
-      Math.max(0, Math.min(1, rig.crowd)) * crowd.length
-    );
-    const o = st.o;
-    let a = 0;
-    for (let i = 0; i < crowd.length; i++) {
-      const p = crowd[i];
-      const on = i < shown;
-      const ph = beat * Math.PI * 2 + p.phase;
-      const bob = p.dancer ? Math.abs(Math.sin(ph / 2)) * 0.35 : 0;
-      o.position.set(p.x, 0.3 + bob, p.z);
-      o.rotation.set(
-        0,
-        p.yaw + (p.dancer ? Math.sin(ph / 4) * 0.5 : Math.sin(ph / 8) * 0.15),
-        0
-      );
-      o.scale.setScalar(on ? FIG : 0.0001);
-      o.updateMatrix();
-      legsRef.current?.setMatrixAt(i, o.matrix);
-      torsoRef.current?.setMatrixAt(i, o.matrix);
-      headRef.current?.setMatrixAt(i, o.matrix);
-      if (p.arms) {
-        // arms pump with the beat
-        const up = 0.6 + 0.4 * Math.abs(Math.sin(ph / 2));
-        o.scale.set(
-          on ? FIG : 0.0001,
-          on ? FIG * up : 0.0001,
-          on ? FIG : 0.0001
-        );
-        o.updateMatrix();
-        armsRef.current?.setMatrixAt(a, o.matrix);
-        a++;
-      }
-    }
-    for (const m of [
-      legsRef.current,
-      torsoRef.current,
-      headRef.current,
-      armsRef.current
-    ])
-      if (m) m.instanceMatrix.needsUpdate = true;
+    crowdRig.shown = g.visible ? rig.crowd : 0;
   });
 
   const hw = W / 2;
@@ -530,40 +404,13 @@ export const RooftopDeck = ({
           <meshBasicMaterial color={colors.bulbs} toneMapped={false} />
         </instancedMesh>
         {/* the crowd */}
-        <instancedMesh
-          key={`l${crowd.length}`}
-          ref={legsRef}
-          args={[figure.legs, undefined, Math.max(crowd.length, 1)]}
-          frustumCulled={false}
-          castShadow
-        >
-          <meshLambertMaterial color={colors.pants} />
-        </instancedMesh>
-        <instancedMesh
-          key={`t${crowd.length}`}
-          ref={torsoRef}
-          args={[figure.torso, undefined, Math.max(crowd.length, 1)]}
-          frustumCulled={false}
-          castShadow
-        >
-          <meshLambertMaterial />
-        </instancedMesh>
-        <instancedMesh
-          key={`h${crowd.length}`}
-          ref={headRef}
-          args={[figure.head, undefined, Math.max(crowd.length, 1)]}
-          frustumCulled={false}
-        >
-          <meshLambertMaterial />
-        </instancedMesh>
-        <instancedMesh
-          key={`a${armIdx.length}`}
-          ref={armsRef}
-          args={[figure.arms, undefined, Math.max(armIdx.length, 1)]}
-          frustumCulled={false}
-        >
-          <meshLambertMaterial />
-        </instancedMesh>
+        <Crowd
+          people={crowd}
+          colors={colors}
+          bpm={bpm}
+          rig={crowdRig}
+          y={0.3}
+        />
       </group>
     </group>
   );

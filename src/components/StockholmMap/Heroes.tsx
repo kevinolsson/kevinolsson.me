@@ -26,6 +26,10 @@ import {
 
 export { windowLook };
 import { ComeOnHero } from "./ComeOnHero";
+import {
+  HandelsbankenExtras,
+  useHandelsbankenControls
+} from "./HandelsbankenHero";
 
 /*
  * The workplace buildings (heroes), their pins and their HTML labels.
@@ -327,7 +331,9 @@ const HeroBuilding = ({
   look,
   cfg,
   shapes,
-  navRef
+  navRef,
+  plain = false,
+  buildTime
 }: {
   hero: Hero;
   stop: number;
@@ -337,7 +343,12 @@ const HeroBuilding = ({
   cfg: HeroConfig;
   shapes: Shapes;
   navRef: React.RefObject<Nav>;
+  // no rooftop sign or roof units: the hero brings its own roof
+  plain?: boolean;
+  // its own build time (s), instead of the shared one
+  buildTime?: number;
 }) => {
+  const showSign = cfg.sign && !plain;
   // the brand color is always set; how much of it shows is driven per frame below
   const mat = useBuildingMaterial(palette, windowLook(look), hero.color);
   const grow = React.useRef<THREE.Group>(null);
@@ -398,8 +409,8 @@ const HeroBuilding = ({
   const leg = Math.max(1.6, spot.h * 0.18);
 
   const props = React.useMemo(
-    () => heroRoofProps(building, hero.building, cfg.sign ? spot : null),
-    [building, hero.building, cfg.sign, spot]
+    () => heroRoofProps(building, hero.building, showSign ? spot : null),
+    [building, hero.building, showSign, spot]
   );
   const count = props.length / 7;
   const pops = React.useMemo(
@@ -426,7 +437,7 @@ const HeroBuilding = ({
     const target = targetAt(navRef.current, stop, cfg);
     anim.p += Math.min(
       Math.max(target - anim.p, -dt / cfg.downTime),
-      dt / cfg.buildTime
+      dt / (buildTime ?? cfg.buildTime)
     );
     const p = anim.p;
     const x = anim.x;
@@ -472,7 +483,7 @@ const HeroBuilding = ({
     }
 
     // the sign pops up as the pin drops away
-    spring(x, v, SIGN, cfg.sign && p >= SIGN_AT ? 1 : 0, dt, w, zeta);
+    spring(x, v, SIGN, showSign && p >= SIGN_AT ? 1 : 0, dt, w, zeta);
     const sg = signRef.current;
     if (sg) {
       const s = Math.max(x[SIGN], 0);
@@ -493,7 +504,7 @@ const HeroBuilding = ({
     // roof details pop in last, one after another, and ride on the roof
     const dm = detailsRef.current;
     if (dm) {
-      const on = look.roofDetails && cfg.details && n > 0;
+      const on = look.roofDetails && cfg.details && !plain && n > 0;
       let any = false;
       for (let j = 0; j < count; j++) {
         const at =
@@ -592,6 +603,7 @@ export const Heroes = ({
   navRef: React.RefObject<Nav>;
 }) => {
   const cfg = useHeroControls();
+  const hb = useHandelsbankenControls();
   const shapes = React.useMemo<Shapes>(
     () => ({
       box: new THREE.BoxGeometry(1, 1, 1),
@@ -621,6 +633,27 @@ export const Heroes = ({
             timeline={cfg}
             navRef={navRef}
           />
+        ) : h.id === "handelsbanken" ? (
+          <group key={h.id}>
+            <HeroBuilding
+              hero={h}
+              stop={i + 1}
+              building={data.buildings[h.building]}
+              palette={palette}
+              look={look}
+              cfg={cfg}
+              shapes={shapes}
+              navRef={navRef}
+              plain
+              buildTime={hb.buildTime}
+            />
+            <HandelsbankenExtras
+              hero={h}
+              building={data.buildings[h.building]}
+              look={look}
+              c={hb}
+            />
+          </group>
         ) : (
           <HeroBuilding
             key={h.id}

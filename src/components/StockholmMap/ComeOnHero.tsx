@@ -2,13 +2,12 @@ import React from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { folder, useControls } from "leva";
-import { Font, FontData } from "three/examples/jsm/loaders/FontLoader.js";
-import fontJson from "./heroFont.json";
 import { CityBuilding, Hero, hash, normalizePolygon } from "./cityGeometry";
 import { useBuildingMaterial } from "./buildingMaterial";
 import { Look } from "./CameraRig";
 import { Nav } from "./nav";
 import { useLifeClock } from "./lifeClock";
+import { FONTS, wordLetters } from "./heroLetters";
 import {
   anims,
   HeroAnim,
@@ -60,7 +59,6 @@ import { Party, PartyRig, XYZ } from "./party";
  */
 
 const BRAND = "#39F56A";
-const font = new Font(fontJson as unknown as FontData);
 
 // Choreography along the build progress p (0 the plain city, 1 done).
 const CRANE_UP = 0.07;
@@ -519,60 +517,6 @@ const complexWindows = (
   return list.done();
 };
 
-// The logo as one extruded mesh per letter, slanted and tilted like the real one. Each letter is
-// centered on its own middle (so it pops in place); offsets place it in the word, 1 unit = 1 em.
-interface Letter {
-  geometry: THREE.ExtrudeGeometry;
-  x: number;
-  y: number;
-}
-const logoLetters = (
-  text: string,
-  slant: number,
-  tilt: number,
-  spacing: number
-) => {
-  const data = font.data;
-  const shear = new THREE.Matrix4().makeShear(0, 0, Math.tan(slant), 0, 0, 0);
-  const m = new THREE.Matrix4().makeRotationZ(tilt).multiply(shear);
-  const letters: Letter[] = [];
-  const all = new THREE.Box3();
-  const box = new THREE.Box3();
-  const c = new THREE.Vector3();
-  let x = 0;
-  for (const ch of text) {
-    const glyph = data.glyphs[ch] ?? data.glyphs["?"];
-    if (!glyph) continue;
-    const shapes = font.generateShapes(ch, 1);
-    if (shapes.length) {
-      const g = new THREE.ExtrudeGeometry(shapes, {
-        depth: 1,
-        bevelEnabled: false,
-        curveSegments: 5
-      });
-      g.translate(x, 0, 0);
-      g.applyMatrix4(m);
-      g.computeBoundingBox();
-      box.copy(g.boundingBox!);
-      all.union(box);
-      box.getCenter(c);
-      g.translate(-c.x, -c.y, 0);
-      letters.push({ geometry: g, x: c.x, y: c.y });
-    }
-    x += glyph.ha / data.resolution + spacing;
-  }
-  const mid = all.getCenter(new THREE.Vector3());
-  for (const l of letters) {
-    l.x -= mid.x;
-    l.y -= mid.y;
-  }
-  return {
-    letters,
-    width: all.max.x - all.min.x,
-    height: all.max.y - all.min.y
-  };
-};
-
 // A footprint ring (scene meters) stood up as a prism of height 1 on y = 0.
 const prismOf = (ring: XZ[]) => {
   const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -731,7 +675,8 @@ export const ComeOnHero = ({
   // logo: letters, size and where it sits on the tower's front
   const logo = React.useMemo(
     () =>
-      logoLetters(
+      wordLetters(
+        FONTS.italic,
         c.text,
         THREE.MathUtils.degToRad(c.logoSlant),
         THREE.MathUtils.degToRad(c.logoTilt),

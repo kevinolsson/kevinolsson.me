@@ -14,9 +14,18 @@ export interface Nav {
   dir: number;
   // total trip travelled; how fast it grows drives the timelapse
   odo: number;
+  // a trip is playing on its own (a chip, a key, Play), not driven by scrolling
+  auto: boolean;
 }
 
-export const createNav = (): Nav => ({ from: 0, to: 0, u: 0, dir: 0, odo: 0 });
+export const createNav = (): Nav => ({
+  from: 0,
+  to: 0,
+  u: 0,
+  dir: 0,
+  odo: 0,
+  auto: false
+});
 
 // The place the camera is nearest.
 export const placeOf = (nav: Nav) => (nav.u >= 0.5 ? nav.to : nav.from);

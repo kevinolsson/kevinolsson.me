@@ -58,9 +58,9 @@ export const LifeClockDriver = ({
       label: "base speed"
     },
     travelBoost: {
-      value: 40,
+      value: 150,
       min: 1,
-      max: 200,
+      max: 400,
       step: 1,
       label: "travel speed-up"
     },

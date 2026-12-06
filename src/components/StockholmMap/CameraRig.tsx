@@ -51,7 +51,8 @@ export const CameraRig = React.memo(function CameraRig({
     const target = cameraAt(nav, keys, look.flightArc);
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
-    const k = 1 - Math.exp(-dt * 10);
+    // a playing trip steps straight to each frame's spot (the slide-show look); scrolling glides
+    const k = navRef.current.auto ? 1 : 1 - Math.exp(-dt * 10);
     cur.current.x += (target.x - cur.current.x) * k;
     cur.current.z += (target.z - cur.current.z) * k;
     cur.current.h += (target.h - cur.current.h) * k;

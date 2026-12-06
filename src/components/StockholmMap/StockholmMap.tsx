@@ -1,6 +1,6 @@
 import React from "react";
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift2 } from "@react-three/postprocessing";
 import { useControls, folder, Leva } from "leva";
 import {
@@ -148,6 +148,34 @@ const City = React.memo(function City({
   );
 });
 
+/*
+ * Draws every frame while the camera rests or is scrolled, and only a few frames per second while
+ * a trip plays, so moving between workplaces looks like a stepped timelapse, a slide show.
+ */
+const FrameDriver = ({
+  navRef,
+  travelFps
+}: {
+  navRef: React.RefObject<Nav>;
+  travelFps: number;
+}) => {
+  const invalidate = useThree(s => s.invalidate);
+  React.useEffect(() => {
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      if (!navRef.current.auto || now - last >= 1000 / travelFps - 2) {
+        last = now;
+        invalidate();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [navRef, travelFps, invalidate]);
+  return null;
+};
+
 export const StockholmMap = (): React.JSX.Element => {
   const [city, setCity] = React.useState<CityScene | null>(null);
   const [data, setData] = React.useState<CityData | null>(null);
@@ -215,11 +243,18 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "zoom in or out (s)"
       },
       flyTime: {
-        value: 3,
+        value: 2.6,
         min: 0.5,
         max: 10,
         step: 0.1,
         label: "workplace to workplace (s)"
+      },
+      travelFps: {
+        value: 9,
+        min: 2,
+        max: 60,
+        step: 1,
+        label: "frames per second on the way"
       },
       flightArc: {
         value: 0.35,
@@ -349,9 +384,9 @@ export const StockholmMap = (): React.JSX.Element => {
     }),
     "Sun sweep": folder({
       sunTurns: {
-        value: 1,
+        value: 3,
         min: 0,
-        max: 3,
+        max: 8,
         step: 1,
         label: "turns per flight"
       },
@@ -439,6 +474,7 @@ export const StockholmMap = (): React.JSX.Element => {
   const stopTrip = React.useCallback(() => {
     cancelAnimationFrame(tripRaf.current);
     navRef.current.dir = 0;
+    navRef.current.auto = false;
   }, []);
   React.useEffect(() => stopTrip, [stopTrip]);
   const runLegs = React.useCallback(
@@ -454,9 +490,12 @@ export const StockholmMap = (): React.JSX.Element => {
         const leg = legs[i];
         if (!leg) {
           navRef.current.dir = 0;
+          navRef.current.auto = false;
           done?.();
           return;
         }
+        // moving on its own: the slide-show frame rate applies (not while waiting at a stop)
+        navRef.current.auto = !("wait" in leg);
         if (start < 0) {
           start = now;
           if ("to" in leg) {
@@ -600,10 +639,12 @@ export const StockholmMap = (): React.JSX.Element => {
         {city && data && (
           <Canvas
             orthographic
+            frameloop="demand"
             shadows="percentage"
             dpr={[1, 2]}
             gl={{ antialias: true }}
           >
+            <FrameDriver navRef={navRef} travelFps={look.travelFps} />
             <color attach="background" args={[look.background]} />
             <LifeClockDriver clock={clock} tRef={tRef} />
             <LifeClockContext.Provider value={clock}>

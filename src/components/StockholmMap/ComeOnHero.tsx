@@ -43,6 +43,7 @@ import {
   rouletteRig,
   RouletteTop
 } from "./roulette";
+import { DeckColors, DeckRig, deckSpot, RooftopDeck } from "./rooftop";
 
 /*
  * ComeOn, exaggerated (from Kevin's sketch): one dark grey building in three parts that share
@@ -72,6 +73,9 @@ const LOGO_FROM = 0.52;
 const LOGO_TO = 0.66;
 const FLAG_AT = 0.68;
 const ACCENT_AT = 0.7;
+const DECK_AT = 0.72;
+const CROWD_FROM = 0.74;
+const CROWD_TO = 0.88;
 const SCAFFOLD_DOWN_FROM = 0.78;
 const SCAFFOLD_DOWN_TO = 0.92;
 const CRANE_DOWN_FROM = 0.86;
@@ -86,7 +90,8 @@ const TURRET = 2;
 const FLAG = 3;
 const ACCENT = 4;
 const DIAMONDS = 5;
-const LETTERS = 13;
+const DECK = 13;
+const LETTERS = 14;
 
 /*
  * The site, in map meters (x east, y north), on Hagastaden's streets and yards: trucks park on
@@ -271,6 +276,16 @@ const useComeOnControls = () =>
         chrome: { value: "#DADDE1", label: "chrome" },
         rpm: { value: 2.5, min: 0, max: 30, step: 0.5, label: "spin (rpm)" },
         ball: true
+      },
+      { collapsed: true }
+    ),
+    Rooftop: folder(
+      {
+        deck: { value: true, label: "rooftop party" },
+        wood: { value: "#B98A5E", label: "deck" },
+        people: { value: 64, min: 0, max: 200, step: 1, label: "people" },
+        bpm: { value: 124, min: 40, max: 200, step: 1, label: "beat (bpm)" },
+        bulbs: { value: "#FFE3A3", label: "string lights" }
       },
       { collapsed: true }
     ),
@@ -779,6 +794,40 @@ export const ComeOnHero = ({
     [cx, H, drumTop, R, fh, lift, wheelOn]
   );
 
+  // the rooftop party on the annex, on its longest stretch clear of the drum
+  const deck = React.useMemo(() => {
+    const wing = cx.wings[0];
+    if (!wing) return null;
+    const spot = deckSpot(
+      wing.ring,
+      wheelOn ? { x: cx.drum.x, z: cx.drum.z, r: R } : null
+    );
+    return spot && { spot, y: wing.floors * fh + 0.8 };
+  }, [cx, wheelOn, R, fh]);
+  const deckRig = React.useMemo<DeckRig>(() => ({ k: 0, crowd: 0 }), []);
+  const deckColors = React.useMemo<DeckColors>(
+    () => ({
+      wood: c.wood,
+      brand: BRAND,
+      planter: "#2C2F34",
+      glass: "#BFE3F2",
+      bulbs: c.bulbs,
+      shirts: [
+        "#E8412F",
+        "#F9C623",
+        "#2E6FD8",
+        "#FFFFFF",
+        "#E85A9B",
+        "#1FB5A8",
+        BRAND,
+        "#16181B"
+      ],
+      skins: ["#EDC3A0", "#C98E64", "#8D5A3B", "#F3D2B5"],
+      pants: "#3A4150"
+    }),
+    [c.wood, c.bulbs]
+  );
+
   const geo = React.useMemo(() => {
     const drumBody = new THREE.CylinderGeometry(1, 1, 1, cx.drum.facets)
       .translate(0, 0.5, 0)
@@ -1093,6 +1142,8 @@ export const ComeOnHero = ({
       b.visible = accentK > 0.001;
       b.scale.y = 0.45 * Math.max(accentK, 0.001);
     }
+    deckRig.k = pop(DECK, c.deck && p >= DECK_AT);
+    deckRig.crowd = frac(CROWD_FROM, CROWD_TO, p);
     const pin = pop(PIN, p < LOGO_FROM);
     anim.pin = pin;
     anim.top = F > 0 ? towerTop : oldTop * keep;
@@ -1314,6 +1365,17 @@ export const ComeOnHero = ({
           />
         </group>
       ))}
+
+      {deck && (
+        <RooftopDeck
+          spot={deck.spot}
+          y={deck.y}
+          colors={deckColors}
+          people={c.people}
+          bpm={c.bpm}
+          rig={deckRig}
+        />
+      )}
 
       {/* every window of the complex, and the one scaffold round it */}
       <instancedMesh

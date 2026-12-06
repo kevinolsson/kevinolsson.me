@@ -80,7 +80,8 @@ export interface PathNet {
 
 const group = (cls: number) => (cls < WALK ? 0 : cls);
 
-const buildNet = (lines: Line[]): PathNet => {
+// loner: lines with no link at either end and shorter than this (m) get nobody placed on them
+const buildNet = (lines: Line[], loner = 0): PathNet => {
   const xs: number[] = [];
   const ys: number[] = [];
   const es: number[] = [];
@@ -232,6 +233,21 @@ const buildNet = (lines: Line[]): PathNet => {
   }
   links[2 * n] = lp.length;
 
+  // Short pieces joined to nothing at either end (a scrap of footway between two others, cut off
+  // by a level change or the map's edge): anyone there would only pace up and down it, so nobody
+  // is placed there.
+  if (loner > 0) {
+    let sum = 0;
+    for (let p = 0; p < n; p++) {
+      const alone =
+        links[2 * p + 1] === links[2 * p] &&
+        links[2 * p + 2] === links[2 * p + 1] &&
+        len[p] < loner;
+      sum += alone ? 0 : len[p] * kept[p].weight;
+      pick[p] = sum;
+    }
+  }
+
   return {
     n,
     first: new Int32Array(first),
@@ -281,32 +297,38 @@ export const laneNet = (data: CityData): PathNet =>
       })
   );
 
+// Isolated footway scraps shorter than this (m) get no people (buildNet).
+const LONER = 120;
+
 // Footways at their centerline, plus sidewalks on both sides of minor and tertiary roads.
 export const peopleNet = (data: CityData): PathNet =>
-  buildNet([
-    ...(data.walks ?? []).map((pts, i) => ({
-      pts,
-      // over the water the walk rises onto its bridge
-      lift: data.walkE?.[i]
-        ? Float32Array.from(data.walkE[i], e => e / 100)
-        : undefined,
-      off: 0,
-      y: 0.8,
-      cls: WALK,
-      weight: 1
-    })),
-    ...(data.lanes ?? [])
-      .filter(l => l.c === "minor" || l.c === "tertiary")
-      .map(l => ({
-        pts: l.p,
-        lift: laneLifts(data.lanes ?? []).get(l),
-        off: l.w / 2 + 1.5,
-        y: 0.9,
-        cls: SIDEWALK,
-        // two sides
-        weight: 2
-      }))
-  ]);
+  buildNet(
+    [
+      ...(data.walks ?? []).map((pts, i) => ({
+        pts,
+        // over the water the walk rises onto its bridge
+        lift: data.walkE?.[i]
+          ? Float32Array.from(data.walkE[i], e => e / 100)
+          : undefined,
+        off: 0,
+        y: 0.8,
+        cls: WALK,
+        weight: 1
+      })),
+      ...(data.lanes ?? [])
+        .filter(l => l.c === "minor" || l.c === "tertiary")
+        .map(l => ({
+          pts: l.p,
+          lift: laneLifts(data.lanes ?? []).get(l),
+          off: l.w / 2 + 1.5,
+          y: 0.9,
+          cls: SIDEWALK,
+          // two sides
+          weight: 2
+        }))
+    ],
+    LONER
+  );
 
 // Small seeded random so the city looks the same on every load.
 const random = (seed: number) => () => {

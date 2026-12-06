@@ -282,12 +282,14 @@ const Traffic = ({ net }: { net: PathNet }) => {
 const People = ({ net }: { net: PathNet }) => {
   const clock = useLifeClock();
   const c = useControls("People", {
-    people: {
-      value: 18000,
+    // people per km of walkway (sidewalks count for both sides): a density, like the cars, so
+    // trimming or growing the map keeps the city as lively as it is
+    peopleDensity: {
+      value: 27,
       min: 0,
-      max: MAX_PEOPLE,
-      step: 100,
-      label: "amount"
+      max: 60,
+      step: 1,
+      label: "amount (per km)"
     },
     peopleSize: { value: 1.4, min: 0.5, max: 3, step: 0.05, label: "size" },
     peopleJunctions: { value: true, label: "continue at junctions" },
@@ -306,6 +308,8 @@ const People = ({ net }: { net: PathNet }) => {
     () => new Movers(net, MAX_PEOPLE, false, 11),
     [net]
   );
+  // the walkways' length, sidewalks counted for both sides (km)
+  const walkKm = net.n ? net.pick[net.n - 1] / 1000 : 0;
   // shirts take the per-person color; legs and head share the same matrices
   const figure = React.useMemo(() => {
     const top = boxes([[-0.15, 0.82, -0.24, 0.15, 1.45, 0.24, 0, 0]]);
@@ -364,7 +368,7 @@ const People = ({ net }: { net: PathNet }) => {
     []
   );
   useFrame(() => {
-    const n = Math.min(c.people, MAX_PEOPLE);
+    const n = Math.min(Math.round(c.peopleDensity * walkKm), MAX_PEOPLE);
     movers.junctions = c.peopleJunctions;
     look.size = c.peopleSize;
     look.lift = bridgeHeight.value;

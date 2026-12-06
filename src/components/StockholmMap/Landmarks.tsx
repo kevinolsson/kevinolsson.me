@@ -4,9 +4,11 @@ import { useFrame } from "@react-three/fiber";
 import { useControls } from "leva";
 import { addFlat, Builder, CityData } from "./cityGeometry";
 import { useLifeClock } from "./lifeClock";
+import { Brunkebergstorg } from "./Brunkebergstorg";
 
 /*
  * Hand-picked landmarks (scripts/stockholm/add_landmarks.py). Owns the "Landmarks" Tweak folder.
+ * Brunkebergstorg has its own component and folder (Brunkebergstorg.tsx).
  * Sergels torg: Plattan's black and white triangles, the glass obelisk (Kristallvertikalaccent)
  * in Sergelfontänen, and the fountain's jets.
  */
@@ -234,5 +236,8 @@ const Sergels = ({ data }: { data: CityData }) => {
 };
 
 export const Landmarks = ({ data }: { data: CityData }) => (
-  <Sergels data={data} />
+  <group>
+    <Sergels data={data} />
+    <Brunkebergstorg />
+  </group>
 );

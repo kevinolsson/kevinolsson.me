@@ -749,6 +749,98 @@ for wi, flat in enumerate(city["walks"]):
     if max(es) > 0:
         city["walks"][wi] = [v for q in qs for v in (round(q.x * 10), round(q.y * 10))]
         walk_e[str(wi)] = [round(e) for e in es]
+
+# Sidewalks mapped as footways along a lifted street (over the water or the tracks) rise with it
+# the whole length of the bridge, ramps included, not only where they cross the water: otherwise a
+# walk piece ends up on the deck with its neighbour on the ground, and people turn round mid-bridge.
+# Only where the walk runs along the street (paths passing under it stay down). Where a lifted walk
+# still ends beside walks on the ground, it ramps down to them over WALK_RAMP m.
+WALK_RAMP = 8.0
+
+
+def street_lift_along(q, ux, uy):
+    best, bestd = 0, 1e9
+    for k in lift_tree.query(q.buffer(20)):
+        g, reach, es = lifted_runs[k]
+        d = g.distance(q)
+        if d > reach + 3.0 or d >= bestd:
+            continue
+        cs = list(g.coords)
+        i = min(range(len(cs)), key=lambda j: (cs[j][0] - q.x) ** 2 + (cs[j][1] - q.y) ** 2)
+        a, b = cs[max(i - 1, 0)], cs[min(i + 1, len(cs) - 1)]
+        dl = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        if abs((b[0] - a[0]) / dl * ux + (b[1] - a[1]) / dl * uy) < 0.8:
+            continue
+        best, bestd = es[i], d
+    return best
+
+
+lifted_area = unary_union([g.buffer(reach + 3.0) for g, reach, _ in lifted_runs]) if lifted_runs else None
+along = 0
+for wi, flat in enumerate(city["walks"]):
+    if lifted_area is None:
+        break
+    pts = dec_pts(flat)
+    if len(pts) < 2:
+        continue
+    line = LineString(pts)
+    if not line.intersects(lifted_area):
+        continue
+    old = walk_e.get(str(wi))
+    cum = [0.0]
+    for i in range(1, len(pts)):
+        cum.append(cum[-1] + math.dist(pts[i - 1], pts[i]))
+    ss = sorted(set(cum + [k * STEP for k in range(int(line.length / STEP) + 1)]))
+    es = []
+    for s0 in ss:
+        q = line.interpolate(s0)
+        q0, q1 = line.interpolate(max(s0 - 1, 0)), line.interpolate(min(s0 + 1, line.length))
+        dl = math.hypot(q1.x - q0.x, q1.y - q0.y) or 1
+        e = street_lift_along(q, (q1.x - q0.x) / dl, (q1.y - q0.y) / dl)
+        if old:
+            j = min(range(len(cum)), key=lambda k: abs(cum[k] - s0))
+            e = max(e, old[j])
+        es.append(e)
+    if max(es) <= 0 or (old and max(es) <= max(old) and len(old) == len(ss)):
+        continue
+    city["walks"][wi] = [v for s0 in ss for v in (round(line.interpolate(s0).x * 10), round(line.interpolate(s0).y * 10))]
+    walk_e[str(wi)] = [round(e) for e in es]
+    along += 1
+
+# a lifted walk end next to walks on the ground ramps down to them
+ends = {}
+for wi, flat in enumerate(city["walks"]):
+    if len(flat) < 4:
+        continue
+    e = walk_e.get(str(wi))
+    for k, end in ((0, (flat[0] / 10, flat[1] / 10)), (1, (flat[-2] / 10, flat[-1] / 10))):
+        ends.setdefault((round(end[0] / 1.5), round(end[1] / 1.5)), []).append((wi, k, end, (e[0] if k == 0 else e[-1]) if e else 0))
+ramped = 0
+for wi_s, e in list(walk_e.items()):
+    wi = int(wi_s)
+    flat = city["walks"][wi]
+    pts = dec_pts(flat)
+    for k in (0, 1):
+        lift_end = e[0] if k == 0 else e[-1]
+        if lift_end <= 5:
+            continue
+        x, y = pts[0] if k == 0 else pts[-1]
+        near = [n for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                for n in ends.get((round(x / 1.5) + dx, round(y / 1.5) + dy), [])
+                if n[0] != wi and math.dist(n[2], (x, y)) <= 1.5]
+        if not near or any(abs(n[3] - lift_end) <= 8 for n in near):
+            continue
+        # ramp down to the ground walks over WALK_RAMP m from this end
+        cum = [0.0]
+        for i in range(1, len(pts)):
+            cum.append(cum[-1] + math.dist(pts[i - 1], pts[i]))
+        total = cum[-1]
+        for i in range(len(e)):
+            dist = cum[i] if k == 0 else total - cum[i]
+            if dist < WALK_RAMP:
+                e[i] = round(min(e[i], lift_end * smooth01(dist / WALK_RAMP)))
+        ramped += 1
+print("walks along lifted streets:", along, "lifted walk ends ramped to the ground:", ramped, file=sys.stderr)
 city["footbridges"] = footbridges
 city["walkE"] = walk_e
 city["pillars"] = city.get("pillars", []) + pillars_w

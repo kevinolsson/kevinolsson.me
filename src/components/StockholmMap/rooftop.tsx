@@ -112,10 +112,15 @@ export interface DeckRig {
   crowd: number;
 }
 
-// the crowd: bar first, then the dancers by the DJ, then the lounge and the railing
-const crowdOf = (L: number, W: number, count: number): Person[] => {
+// the crowd: bar first, then the dancers by the DJ, then the lounge and the railing; they walk in
+// from the door (deck local x, z), by default the stair hut's beside the bar
+const crowdOf = (
+  L: number,
+  W: number,
+  count: number,
+  door: [number, number] = [L / 2 - 3.4, W / 2 - 1.8]
+): Person[] => {
   const out: Person[] = [];
-  const door: [number, number] = [L / 2 - 3.4, W / 2 - 1.8];
   let salt = 0;
   const near = (x: number, z: number, d: number) =>
     out.some(p => Math.hypot(p.x - x, p.z - z) < d);
@@ -187,7 +192,8 @@ export const RooftopDeck = ({
   colors,
   people,
   bpm,
-  rig
+  rig,
+  door
 }: {
   spot: DeckSpot;
   y: number;
@@ -195,10 +201,16 @@ export const RooftopDeck = ({
   people: number;
   bpm: number;
   rig: DeckRig;
+  // a door in a building's wall at the bar end (+x), in deck local x, z: people walk out of it,
+  // and there's no stair hut and no railing on that end
+  door?: [number, number];
 }) => {
   const L = spot.length;
   const W = spot.width;
-  const crowd = React.useMemo(() => crowdOf(L, W, people), [L, W, people]);
+  const crowd = React.useMemo(
+    () => crowdOf(L, W, people, door),
+    [L, W, people, door]
+  );
   // string lights zigzagging over the deck: cable segments and bulbs
   const lights = React.useMemo(() => {
     const cables: { x: number; z: number; len: number; yaw: number }[] = [];
@@ -269,7 +281,7 @@ export const RooftopDeck = ({
         {[
           [0, hw, L, 0],
           [0, -hw, L, 0],
-          [L / 2, 0, W, Math.PI / 2],
+          ...(door ? [] : [[L / 2, 0, W, Math.PI / 2]]),
           [-L / 2, 0, W, Math.PI / 2]
         ].map(([x, z, len, r], i) => (
           <group key={i} position={[x, 0, z]} rotation-y={r}>
@@ -300,8 +312,8 @@ export const RooftopDeck = ({
             </group>
           ))
         )}
-        {/* the stair hut people come up through, and a tree by the bar */}
-        <group position={[L / 2 - 1.5, 0, hw - 1.8]}>
+        {/* the stair hut people come up through (unless they come out of a wall), a tree by the bar */}
+        <group position={[L / 2 - 1.5, 0, hw - 1.8]} visible={!door}>
           <mesh position={[0, 1.6, 0]} castShadow>
             <boxGeometry args={[2.6, 3.2, 2.6]} />
             <meshLambertMaterial color="#2C2F34" />

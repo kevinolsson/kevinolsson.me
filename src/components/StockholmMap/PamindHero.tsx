@@ -9,6 +9,7 @@ import {
   Hero,
   hash,
   normalizePolygon,
+  PARAPET,
   pointInPolygon,
   signedArea
 } from "./cityGeometry";
@@ -697,10 +698,12 @@ export const PamindHero = ({
   const clock = useLifeClock();
 
   /*
-   * The party: on the roof of the block just south of the P (the one in front of its stem), a wood
-   * deck with a bar, a DJ and a crowd walking out of the stair hut, placed along that roof clear of
-   * its roof units; balloon bunches tied at its corners and on the P's roof corners (away from
-   * the courtyard), a few let go to float up. Pink, white and a soft mint.
+   * The party: on the roof of the block just south of the P, at its end against the P's stem, a
+   * wood deck with a bar against the P's wall, a DJ at the far end, string lights and a crowd
+   * walking out of a lit glass door in the P's wall. The deck stands on a plinth in the P's wall
+   * color, high enough to clear that roof's parapet and roof units. Balloon bunches at its corners
+   * and on the P's roof corners (away from the courtyard), a few let go to float up. Pink, white
+   * and a soft mint.
    */
   const south = React.useMemo(() => {
     const [px, py] = toMap(fr, dims.S / 2, -6);
@@ -722,68 +725,98 @@ export const PamindHero = ({
     if (!south) return null;
     const { b, i } = south;
     const roof = Math.max(b.mh + 0.5, b.h);
-    const { outer } = normalizePolygon(b.ri?.[0] ?? b.r);
-    // the city's roof units on that roof (the same picks as roofProps), to keep clear of
-    const units: [number, number, number][] = [];
-    if (b.ri?.length && Math.abs(signedArea(outer)) >= 120) {
-      const xs = outer.map(q => q.x);
-      const ys = outer.map(q => q.y);
-      const [x0, x1, y0, y1] = [
-        Math.min(...xs),
-        Math.max(...xs),
-        Math.min(...ys),
-        Math.max(...ys)
-      ];
-      const n = Math.min(5, Math.floor(Math.abs(signedArea(outer)) / 260) + 1);
-      let salt = 30;
-      for (let k = 0; k < n; k++)
-        for (let tries = 0; tries < 8; tries++) {
-          const x = x0 + (x1 - x0) * hash(i, salt++);
-          const y = y0 + (y1 - y0) * hash(i, salt++);
-          if (!pointInPolygon(x, y, outer, [])) continue;
-          const sx = 1.6 + hash(i, salt++) * 2.6;
-          salt++;
-          const sz = 1.4 + hash(i, salt++) * 1.8;
-          units.push([x, y, Math.hypot(sx, sz) / 2]);
-          break;
-        }
+    // that roof in the P's frame, and its west and east edges at a given v
+    const ring = normalizePolygon(b.r).outer.map(q => toUV(fr, q.x, q.y));
+    const spanAt = (v: number): UV => {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let k = 0; k < ring.length; k++) {
+        const a = ring[k];
+        const q = ring[(k + 1) % ring.length];
+        if ((a[1] - v) * (q[1] - v) > 0 || a[1] === q[1]) continue;
+        const u = a[0] + ((q[0] - a[0]) * (v - a[1])) / (q[1] - a[1]);
+        lo = Math.min(lo, u);
+        hi = Math.max(hi, u);
+      }
+      return [lo, hi];
+    };
+    // flush against the P's wall (v = 0), this far down the block, inside its parapet
+    const vN = Math.min(Math.max(...ring.map(q => q[1])), 0) - 0.05;
+    const L = Math.min(26, vN - Math.min(...ring.map(q => q[1])) - 3);
+    let uL = -Infinity;
+    let uR = Infinity;
+    for (let v = vN - L; v <= vN - 0.05; v += 1) {
+      const [lo, hi] = spanAt(Math.min(v, vN - 0.1));
+      uL = Math.max(uL, lo + 1);
+      uR = Math.min(uR, hi - 1);
     }
-    // the roof in the P's frame: slide a deck down it from the P's end until it is clear
-    const ring = outer.map(q => toUV(fr, q.x, q.y));
-    const us = ring.map(q => q[0]);
-    const vs = ring.map(q => q[1]);
-    const [u0, u1, v0, v1] = [
-      Math.min(...us),
-      Math.max(...us),
-      Math.min(...vs),
-      Math.max(...vs)
-    ];
-    const W = u1 - u0 - 5;
-    const L = Math.min(30, v1 - v0 - 5);
-    if (W < 8 || L < 10) return null;
-    const um = (u0 + u1) / 2;
-    let vm = v1 - 2.5 - L / 2;
-    for (; vm - L / 2 > v0 + 2.5; vm -= 2) {
-      const clear = units.every(([x, y, r]) => {
-        const [uu, vv] = toUV(fr, x, y);
-        return (
-          Math.abs(uu - um) > W / 2 + r + 1 || Math.abs(vv - vm) > L / 2 + r + 1
-        );
-      });
-      if (clear) break;
+    const W = uR - uL;
+    if (!(W >= 8) || L < 10) return null;
+    const um = (uL + uR) / 2;
+    const vm = vN - L / 2;
+    // the city's roof units on that roof (the same picks as roofProps): the plinth covers them
+    let raise = PARAPET + 0.3;
+    if (b.ri?.length) {
+      const { outer } = normalizePolygon(b.ri[0]);
+      const area = Math.abs(signedArea(outer));
+      if (area >= 120) {
+        const xs = outer.map(q => q.x);
+        const ys = outer.map(q => q.y);
+        const [x0, x1, y0, y1] = [
+          Math.min(...xs),
+          Math.max(...xs),
+          Math.min(...ys),
+          Math.max(...ys)
+        ];
+        const n = Math.min(5, Math.floor(area / 260) + 1);
+        let salt = 30;
+        for (let k = 0; k < n; k++)
+          for (let tries = 0; tries < 8; tries++) {
+            const x = x0 + (x1 - x0) * hash(i, salt++);
+            const y = y0 + (y1 - y0) * hash(i, salt++);
+            if (!pointInPolygon(x, y, outer, [])) continue;
+            const sx = 1.6 + hash(i, salt++) * 2.6;
+            const sy = 1.2 + hash(i, salt++) * 1.2;
+            const sz = 1.4 + hash(i, salt++) * 1.8;
+            const [uu, vv] = toUV(fr, x, y);
+            const r = Math.hypot(sx, sz) / 2;
+            if (Math.abs(uu - um) < W / 2 + r && Math.abs(vv - vm) < L / 2 + r)
+              raise = Math.max(raise, sy + 0.3);
+            break;
+          }
+      }
     }
     const [cx, cy] = toMap(fr, um, vm);
-    // local x runs along the block, away from the P
+    // the door: in the stem's wall, toward the deck's west end (clear of the tree by the bar)
+    const doorU = Math.min(uL + 7.5, dims.S - 2.5);
+    // local x runs up the block toward the P, so the bar end is against its wall
     const spot: DeckSpot = {
       x: cx,
       z: -cy,
-      yaw: Math.atan2(-fr.V[1], -fr.V[0]),
+      yaw: Math.atan2(fr.V[1], fr.V[0]),
       length: L,
       width: W
     };
-    return { spot, y: roof + 0.4 };
-  }, [south, fr]);
+    return {
+      spot,
+      roof,
+      raise,
+      y: roof + raise,
+      uL,
+      uR,
+      um,
+      vm,
+      vN,
+      L,
+      W,
+      doorU,
+      // the door in the deck's own frame, for the crowd to walk out of
+      door: [-vm, doorU - um] as [number, number]
+    };
+  }, [south, fr, dims]);
   const deckRig = React.useMemo<DeckRig>(() => ({ k: 0, crowd: 0 }), []);
+  const plinthRef = React.useRef<THREE.Group>(null);
+  const doorRef = React.useRef<THREE.Group>(null);
   const partyRig = React.useMemo<PartyRig>(() => ({ k: 0 }), []);
   const balloons = React.useMemo(() => {
     const anchors: XYZ[] = [];
@@ -850,15 +883,26 @@ export const PamindHero = ({
 
   const windows = React.useMemo(
     () =>
-      pWindows(shape, floors, fh, c.bay, c.litShare, (x, y, z) =>
-        note.on
-          ? Math.abs(x) < 1 &&
+      pWindows(
+        shape,
+        floors,
+        fh,
+        c.bay,
+        c.litShare,
+        (x, y, z) =>
+          (note.on &&
+            Math.abs(x) < 1 &&
             y > note.y0 - 0.6 &&
             y < note.y0 + note.h + 0.6 &&
-            Math.abs(-z - note.v) < note.w / 2 + 0.6
-          : false
+            Math.abs(-z - note.v) < note.w / 2 + 0.6) ||
+          (!!deck &&
+            c.party &&
+            Math.abs(z) < 1 &&
+            Math.abs(x - deck.doorU) < 2.4 &&
+            y > deck.roof - 0.5 &&
+            y < deck.y + 4.2)
       ),
-    [shape, floors, fh, c.bay, c.litShare, note]
+    [shape, floors, fh, c.bay, c.litShare, note, deck, c.party]
   );
 
   /*
@@ -1122,6 +1166,13 @@ export const PamindHero = ({
     deckRig.k = pop(PARTY, p >= PARTY_AT);
     deckRig.crowd = frac(CROWD_FROM, CROWD_TO, p);
     partyRig.k = deckRig.k;
+    if (plinthRef.current) {
+      plinthRef.current.visible = deckRig.k > 0.001;
+      plinthRef.current.scale.y = Math.max(deckRig.k, 0.001);
+    }
+    // the door in the P's wall is there once the floors are
+    if (doorRef.current && deck)
+      doorRef.current.visible = c.party && top >= deck.y + 3.5;
 
     const pin = pop(PIN, p < 0.02);
     anim.pin = pin;
@@ -1416,6 +1467,68 @@ export const PamindHero = ({
           </group>
         )}
 
+        {/* the party's plinth against the P, a railing where it looks over the yard, the door */}
+        {c.party && deck && (
+          <group>
+            <group ref={plinthRef} position-y={deck.roof} visible={false}>
+              <mesh
+                geometry={unit}
+                material={mats.walls}
+                position={[deck.um, deck.raise / 2, -deck.vm]}
+                scale={[deck.W, deck.raise, deck.L]}
+                castShadow
+                receiveShadow
+              />
+              {deck.uR > dims.S + 1 && (
+                <group
+                  position={[
+                    (dims.S + deck.uR) / 2,
+                    deck.raise + 0.25,
+                    -deck.vN - 0.1
+                  ]}
+                >
+                  <mesh position={[0, 0.8, 0]}>
+                    <boxGeometry args={[deck.uR - dims.S, 1.1, 0.08]} />
+                    <meshLambertMaterial
+                      color="#BFE3F2"
+                      transparent
+                      opacity={0.55}
+                    />
+                  </mesh>
+                  <mesh position={[0, 1.38, 0]}>
+                    <boxGeometry args={[deck.uR - dims.S, 0.08, 0.14]} />
+                    <meshLambertMaterial color="#2C2F34" />
+                  </mesh>
+                </group>
+              )}
+            </group>
+            <group
+              ref={doorRef}
+              position={[deck.doorU, deck.y + 0.25, 0]}
+              visible={false}
+            >
+              <mesh
+                geometry={unit}
+                position={[0, 1.7, 0.15]}
+                scale={[2.8, 3.4, 0.3]}
+              >
+                <meshLambertMaterial color="#8E949B" flatShading />
+              </mesh>
+              <mesh
+                geometry={unit}
+                position={[0, 1.55, 0.32]}
+                scale={[2.2, 3.0, 0.06]}
+              >
+                <meshLambertMaterial
+                  color="#FFF4D6"
+                  emissive="#FFE7A8"
+                  emissiveIntensity={0.35}
+                />
+              </mesh>
+            </group>
+          </group>
+        )}
+
         {/* the notification, set into the stem's street wall */}
         {note.on && (
           <group position={[0, note.y0, -note.v]} rotation-y={-Math.PI / 2}>
@@ -1503,6 +1616,7 @@ export const PamindHero = ({
           people={c.partyPeople}
           bpm={118}
           rig={deckRig}
+          door={deck.door}
         />
       )}
       {c.balloons && (

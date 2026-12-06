@@ -37,6 +37,7 @@ import {
   XZ
 } from "./construction";
 import { FONTS } from "./heroLetters";
+import { useLifeClock } from "./lifeClock";
 
 /*
  * Påmind, exaggerated (Kevin's sketch, after the Silicon Valley logo): the block turns into a
@@ -71,6 +72,13 @@ const SLOTS = 8;
 const BADGE = 2;
 const BADGE_AT = 0.76;
 const LIGHTS_AT = 0.8;
+// the piggy bank in the courtyard: pops in once the building is up
+const PIG = 3;
+const PIG_AT = 0.8;
+// a coin every so often (life seconds), each flying this long, a few in the air at once
+const COIN_EVERY = 2.4;
+const COIN_FLIGHT = 1.4;
+const COINS = 3;
 
 /*
  * The site, in map meters (x east, y north): trucks park on the street along the P's stem, on the
@@ -212,6 +220,20 @@ const usePamindControls = () =>
           step: 0.05,
           label: "badge glow when lit"
         }
+      },
+      { collapsed: true }
+    ),
+    Piggy: folder(
+      {
+        pig: { value: true, label: "piggy bank in the courtyard" },
+        pigSize: {
+          value: 11,
+          min: 4,
+          max: 18,
+          step: 0.5,
+          label: "length (m)"
+        },
+        pigColor: { value: "#F7A8B8", label: "pig" }
       },
       { collapsed: true }
     ),
@@ -505,6 +527,14 @@ export const PamindHero = ({
   const geo = React.useMemo(
     () => ({
       body: prismOf(shape),
+      court: (() => {
+        const g = new THREE.ExtrudeGeometry(
+          new THREE.Shape(shape.hole.map(([u, v]) => new THREE.Vector2(u, v))),
+          { depth: 1, bevelEnabled: false, curveSegments: 1 }
+        );
+        g.rotateX(-Math.PI / 2);
+        return g;
+      })(),
       roof: prismOf(pShape(dims, ledgeW / 2)),
       ledge: ledgeOf(dims, ledgeW),
       unit: new THREE.BoxGeometry(1, 1, 1)
@@ -606,6 +636,41 @@ export const PamindHero = ({
     [noteMats]
   );
   const noteRef = React.useRef<THREE.Group>(null);
+
+  /*
+   * A giant piggy bank in the P's courtyard. The courtyard floor is raised to a sunken garden two
+   * floors under the roof, so the pig shows from the camera. Toy style from simple shapes: a round
+   * body, four legs, a snout, ears, a curly tail and a coin slot on top; it faces the camera. Now
+   * and then a gold coin hops up from the garden and drops into the slot. Pig space: z out of the
+   * snout, y up from the garden.
+   */
+  const pig = React.useMemo(() => {
+    const L = c.pigSize;
+    const { S, Hb, W, k, L: len } = dims;
+    const R = Hb / 2;
+    const leg = L * 0.18;
+    const rx = L * 0.34;
+    const ry = L * 0.34;
+    const rz = L * 0.48;
+    return {
+      on: c.pig,
+      L,
+      leg,
+      rx,
+      ry,
+      rz,
+      top: leg + 2 * ry,
+      // the courtyard's middle (the bowl's round end) and its sunken garden
+      u: W - R,
+      v: len - R,
+      floor: Math.max(fh, (floors - 2) * fh),
+      reach: Math.min(R - k, W - R - S) - 1
+    };
+  }, [c.pig, c.pigSize, dims, floors, fh]);
+  const pigRef = React.useRef<THREE.Group>(null);
+  const courtRef = React.useRef<THREE.Group>(null);
+  const coinRefs = React.useRef<(THREE.Mesh | null)[]>([]);
+  const clock = useLifeClock();
   const badgeRef = React.useRef<THREE.Group>(null);
 
   const windows = React.useMemo(
@@ -864,6 +929,20 @@ export const PamindHero = ({
     const lights = p >= LIGHTS_AT;
     noteMats.badge.emissiveIntensity = lights ? c.noteGlow : 0;
 
+    // the sunken garden goes up with the floors; the pig pops in once the building is up
+    if (courtRef.current) {
+      courtRef.current.visible = pig.on && top > 0;
+      courtRef.current.scale.y = Math.max(
+        Math.min(top, pig.floor) / pig.floor,
+        0.001
+      );
+    }
+    const gk = pop(PIG, pig.on && p >= PIG_AT);
+    if (pigRef.current) {
+      pigRef.current.visible = gk > 0.001;
+      pigRef.current.scale.setScalar(Math.max(gk, 0.001));
+    }
+
     const pin = pop(PIN, p < 0.02);
     anim.pin = pin;
     anim.top = F > 0 ? top : oldTop * keep;
@@ -888,9 +967,39 @@ export const PamindHero = ({
       st.acc = 0;
     }
     for (const d of mixerRefs.current) if (d) d.rotation.x += dt * 2.5;
+    // coins hop from the garden into the slot, on the life clock
+    if (clock.tick) {
+      const flying = anim.p > 0.9;
+      coinRefs.current.forEach((m, i) => {
+        if (!m) return;
+        const t =
+          (clock.time + (i * COIN_EVERY) / COINS) % (COIN_EVERY * COINS);
+        const f = t / COIN_FLIGHT;
+        m.visible = flying && f < 1;
+        if (!m.visible) return;
+        // from a spot on the garden in front of the pig, up and over into the slot
+        const side = i % 2 ? 1 : -1;
+        const x0 = side * pig.L * 0.45;
+        const z0 = pig.rz + pig.L * 0.35;
+        const yTop = pig.top + pig.L * 0.55;
+        m.position.set(
+          x0 * (1 - f),
+          f < 0.7
+            ? THREE.MathUtils.lerp(
+                0.4,
+                yTop,
+                Math.sin((f / 0.7) * (Math.PI / 2))
+              )
+            : THREE.MathUtils.lerp(yTop, pig.top - 0.4, (f - 0.7) / 0.3),
+          z0 * (1 - f) - pig.rz * 0.05 * f
+        );
+        m.rotation.y = f * Math.PI * 4;
+      });
+    }
   }, -1);
 
   const unit = geo.unit;
+  const camAz = THREE.MathUtils.degToRad(look.pamindTurn ?? look.azimuth);
   return (
     <group>
       {/* the plain city buildings, until they come down */}
@@ -971,6 +1080,161 @@ export const PamindHero = ({
             />
           </group>
         </group>
+
+        {/* the sunken garden in the courtyard, and the piggy bank on it */}
+        {pig.on && (
+          <group>
+            <group ref={courtRef} visible={false}>
+              <mesh
+                geometry={geo.court}
+                material={mats.walls}
+                scale={[1, pig.floor - 0.3, 1]}
+              />
+              <mesh
+                geometry={geo.court}
+                position-y={pig.floor - 0.3}
+                scale={[1, 0.3, 1]}
+                receiveShadow
+              >
+                <meshLambertMaterial color="#7CC44A" />
+              </mesh>
+            </group>
+            <group
+              position={[pig.u, pig.floor, -pig.v]}
+              rotation-y={camAz - rot}
+            >
+              <group ref={pigRef} visible={false}>
+                {/* the body, round and pink */}
+                <mesh
+                  position={[0, pig.leg + pig.ry, 0]}
+                  scale={[pig.rx, pig.ry, pig.rz]}
+                  castShadow
+                  receiveShadow
+                >
+                  <sphereGeometry args={[1, 14, 10]} />
+                  <meshLambertMaterial color={c.pigColor} flatShading />
+                </mesh>
+                {/* four legs */}
+                {[
+                  [-1, -1],
+                  [1, -1],
+                  [-1, 1],
+                  [1, 1]
+                ].map(([sx, sz]) => (
+                  <mesh
+                    key={`${sx}${sz}`}
+                    position={[
+                      sx * pig.rx * 0.55,
+                      (pig.leg + pig.ry * 0.5) / 2,
+                      sz * pig.rz * 0.55
+                    ]}
+                    castShadow
+                  >
+                    <cylinderGeometry
+                      args={[
+                        pig.L * 0.075,
+                        pig.L * 0.085,
+                        pig.leg + pig.ry * 0.5,
+                        8
+                      ]}
+                    />
+                    <meshLambertMaterial color={c.pigColor} flatShading />
+                  </mesh>
+                ))}
+                {/* the snout with its nostrils */}
+                <group position={[0, pig.leg + pig.ry * 0.95, pig.rz * 0.97]}>
+                  <mesh rotation-x={Math.PI / 2} castShadow>
+                    <cylinderGeometry
+                      args={[pig.L * 0.13, pig.L * 0.14, pig.L * 0.12, 16]}
+                    />
+                    <meshLambertMaterial color="#F28FA4" flatShading />
+                  </mesh>
+                  {[-1, 1].map(sx => (
+                    <mesh
+                      key={sx}
+                      position={[sx * pig.L * 0.045, 0, pig.L * 0.061]}
+                      rotation-x={Math.PI / 2}
+                    >
+                      <cylinderGeometry
+                        args={[pig.L * 0.025, pig.L * 0.025, 0.1, 8]}
+                      />
+                      <meshLambertMaterial color="#B5566B" />
+                    </mesh>
+                  ))}
+                </group>
+                {/* eyes */}
+                {[-1, 1].map(sx => (
+                  <mesh
+                    key={sx}
+                    position={[
+                      sx * pig.rx * 0.42,
+                      pig.leg + pig.ry * 1.42,
+                      pig.rz * 0.74
+                    ]}
+                  >
+                    <sphereGeometry args={[pig.L * 0.035, 8, 6]} />
+                    <meshLambertMaterial color="#2A2326" />
+                  </mesh>
+                ))}
+                {/* ears */}
+                {[-1, 1].map(sx => (
+                  <mesh
+                    key={sx}
+                    position={[
+                      sx * pig.rx * 0.55,
+                      pig.leg + pig.ry * 1.85,
+                      pig.rz * 0.45
+                    ]}
+                    rotation={[0.5, 0, sx * -0.35]}
+                    castShadow
+                  >
+                    <coneGeometry args={[pig.L * 0.09, pig.L * 0.16, 4]} />
+                    <meshLambertMaterial color="#F28FA4" flatShading />
+                  </mesh>
+                ))}
+                {/* the curly tail */}
+                <mesh
+                  position={[0, pig.leg + pig.ry * 1.2, -pig.rz - pig.L * 0.03]}
+                  rotation-y={Math.PI / 2}
+                >
+                  <torusGeometry
+                    args={[pig.L * 0.055, pig.L * 0.018, 6, 16, Math.PI * 1.7]}
+                  />
+                  <meshLambertMaterial color="#F28FA4" />
+                </mesh>
+                {/* the coin slot on top */}
+                <mesh
+                  position={[0, pig.top - 0.02, -pig.rz * 0.05]}
+                  scale={[pig.L * 0.05, 0.2, pig.L * 0.24]}
+                  geometry={geo.unit}
+                >
+                  <meshLambertMaterial color="#5E2A38" />
+                </mesh>
+              </group>
+              {/* gold coins hopping in */}
+              {Array.from({ length: COINS }, (_, i) => (
+                <mesh
+                  key={i}
+                  ref={m => {
+                    coinRefs.current[i] = m;
+                  }}
+                  rotation-z={Math.PI / 2}
+                  visible={false}
+                  castShadow
+                >
+                  <cylinderGeometry
+                    args={[pig.L * 0.075, pig.L * 0.075, pig.L * 0.025, 16]}
+                  />
+                  <meshLambertMaterial
+                    color="#F2C230"
+                    emissive="#F2C230"
+                    emissiveIntensity={0.15}
+                  />
+                </mesh>
+              ))}
+            </group>
+          </group>
+        )}
 
         {/* the notification, set into the stem's street wall */}
         {note.on && (

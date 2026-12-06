@@ -80,7 +80,9 @@ export const SiteNav = ({
 }): React.JSX.Element => (
   <header
     className={cn(
-      "relative flex items-center justify-between gap-4 py-6",
+      // wraps on the narrowest phones (320px), so LinkedIn and the theme toggle drop to a
+      // second row instead of being cut off at the edge
+      "relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-6",
       className
     )}
   >
@@ -104,7 +106,7 @@ export const SiteNav = ({
         ))}
       </ul>
     </nav>
-    <div className="flex items-center gap-1">
+    <div className="ml-auto flex items-center gap-1">
       <LinkedInLink />
       <ThemeToggle />
     </div>

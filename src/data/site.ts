@@ -93,11 +93,12 @@ export const roles: Role[] = [
     span: "2021 – 2025",
     summary:
       "Tech Lead for the bank's design system and front-end standards, after two years as a front-end developer.",
-    bullets: [
-      "Rebuilt a scattered UI library into one documented design system for 20+ teams, owning brand consistency.",
-      "Led a cross-functional team of 15 designers and developers, and mentored junior developers.",
-      "Defined the CSS architecture and standards for 200+ developers, with the final say on all CSS in the bank.",
-      "Led the team that made the bank’s entire web app WCAG-compliant under the European Accessibility Act."
+    bullets: [],
+    story: [
+      "Accessibility was the name of the game at Handelsbanken. Our big goal was to make the bank's whole web app WCAG-compliant under the European Accessibility Act. We did it through the design system. We built accessible components and defined clear patterns, so developers got accessibility right by default instead of fixing it one page at a time.",
+      'When I joined, the Handelsbanken Design System (HDS) was just a folder of components inside the core package, labeled "reusable". Over my four years there, we turned it into a mature, documented package used by 20+ teams across the bank. Before I left, I helped build the token library and theming system that now powers Handelsbanken\'s new rebrand. I was also exploring a move from React to web components, so HDS could work across any framework.',
+      "As Tech Lead, I had the final say on how CSS was written across the bank. I set strict standards for 200+ developers. The tricky part was balance. We wanted to use modern CSS, but we also had to support older browsers. I used Baseline to decide which features were safe to use and when.",
+      "The part I'm proudest of is the people. I led a cross-functional team of 15 talented designers and developers. I also mentored junior developers, and many of them have since become strong senior developers in their own right."
     ]
   },
   {
@@ -112,10 +113,11 @@ export const roles: Role[] = [
     span: "2019 – 2021",
     summary:
       "Front-end developer on Påmind's customer web app, from its React rebuild to its design system.",
-    bullets: [
-      "Rebuilt the customer web app in React.",
-      "Set up its design system with designers, using Storybook to speed up building and testing.",
-      "[Add one to three more bullets]"
+    bullets: [],
+    story: [
+      "Påmind is where I really learned the craft. I built the company's first component library, which later grew into a proper design system. From there, I worked across Påmind's apps, bringing in those shared components so everything felt like one product.",
+      "I also took ownership of the Supplier Platform, the portal suppliers used to work with Påmind. It was full of giant, multi-page forms. My focus was making them easy to get through, so suppliers never felt overwhelmed.",
+      "On the technical side, this is where I mastered Redux Saga and managing global state. I also moved our code from class components to function components with hooks."
     ]
   },
   {
@@ -130,13 +132,12 @@ export const roles: Role[] = [
     span: "2017 – 2019",
     summary:
       "UX designer and front-end developer on marketing pages for 20 white-label brands, and on the promotions platform.",
-    bullets: [
-      "Owned marketing pages for 20 white-label brands, making each campaign feel unique, not templated.",
-      "Led the team that rebuilt and ran the promotions platform.",
-      "[Add one to three more bullets]"
+    bullets: [],
+    story: [
+      "I started at ComeOn as a team of one, taking over messy consultant work. Over time, I built that into a strong team that turned out quality work, and it later became ComeOn's online campaign team. Together, we kept 20 white-label brands aligned and built high-converting marketing pages for each one. We worked closely with designers on campaigns for big moments like Christmas, New Year's and the 2018 World Cup.",
+      "Behind the scenes, I loved prototyping new ideas. One of them changed how ComeOn's site was laid out. Back then, ComeOn had separate mobile and desktop layouts, loaded based on the device. I prototyped a single responsive layout using CSS Grid, which was still new at the time. It looked complex but was simple to maintain, ran fast, and made laying out ComeOn's games much easier."
     ]
   },
-  // The earlier roles aren't on the current CV: the header keeps what the old site said.
   {
     id: "kirigami",
     place: "overview",
@@ -147,8 +148,12 @@ export const roles: Role[] = [
     location: "Manila, Philippines",
     span: "2015 – 2017",
     summary:
-      "[Not on your current CV: add the title, years, a line about the role and a few bullets, or drop this role]",
-    bullets: []
+      "Co-founder and lead designer of a design and development studio in Manila.",
+    bullets: [],
+    story: [
+      "I started Kirigami with my best friend. Our goal was to bring world-class design and product work to the Filipino community. I ran the whole design process, from research and wireframes to prototypes and final designs. I also built parts of the front end, and worked closely with clients in the Philippines and abroad to shape what we built.",
+      "We built many of our client sites on Wagtail, the Django-based CMS. That caught the eye of Torchbox, the company behind Wagtail, and they went on to acquire Kirigami."
+    ]
   },
   {
     id: "pandora",
@@ -159,8 +164,11 @@ export const roles: Role[] = [
     dates: "March 2014 – June 2014",
     location: "Ortigas, Philippines",
     span: "2014",
-    summary: "[Not on your current CV either: add it the same way, or drop it]",
-    bullets: []
+    summary: "Design and development intern.",
+    bullets: [],
+    story: [
+      "This internship was my start in the industry. I designed and built websites in Magento and WordPress, and helped the team with day-to-day tasks."
+    ]
   }
 ];
 

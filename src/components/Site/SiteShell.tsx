@@ -71,6 +71,13 @@ export const SiteShell = (): React.JSX.Element => {
           belong to this box, so its sideways clip holds them too. Without it, in full screen the
           page column pushed off to the right made the whole page scroll sideways. */}
       <div className="relative min-h-screen overflow-x-clip bg-background">
+        {/* the first stop for keyboard users: straight past the map column and the nav */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:border focus:border-border focus:bg-background focus:px-4 focus:py-2 focus:font-sans focus:text-md focus:font-bold focus:text-foreground focus:no-underline"
+        >
+          Skip to content
+        </a>
         {desktop && (
           <MapColumn
             width={width}
@@ -132,7 +139,12 @@ export const SiteShell = (): React.JSX.Element => {
                 wide ? "max-w-none" : "max-w-[680px]"
               )}
             >
-              <main key={pathname} className="animate-fade-in">
+              <main
+                id="main"
+                tabIndex={-1}
+                key={pathname}
+                className="animate-fade-in outline-none"
+              >
                 <Outlet />
               </main>
               {/* on desktop the footer sits at the bottom of the map column */}

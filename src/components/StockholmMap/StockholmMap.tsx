@@ -51,6 +51,18 @@ const treeTrunk = new THREE.CylinderGeometry(
 ).translate(0, 1.6, 0);
 const treeCanopy = new THREE.IcosahedronGeometry(3.4, 1).translate(0, 5.8, 0);
 
+// How close the camera is to a workplace on a trip: 0 at the overview, 1 at a workplace.
+const zoomOf = (v: { from: number; to: number; u: number }) =>
+  v.from === v.to
+    ? v.from
+      ? 1
+      : 0
+    : v.from && v.to
+      ? 1
+      : v.from
+        ? 1 - v.u
+        : v.u;
+
 // Calls onDrawn once the map's first frame is on screen (the second frame starts after it).
 const FirstFrame = ({ onDrawn }: { onDrawn: () => void }) => {
   const n = React.useRef(0);
@@ -204,7 +216,10 @@ export const StockholmMap = (): React.JSX.Element => {
   const labelRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   // each workplace's place on screen, for zooming in on the one under the pointer
   const screenRef = React.useRef<number[]>([]);
+  // The trip for the timeline: React only hears when the places or the nearest one change; the
+  // slider follows every step directly (a re-render per animation frame made trips stutter).
   const [view, setView] = React.useState({ from: 0, to: 0, u: 0 });
+  const sliderRef = React.useRef<HTMLInputElement>(null);
   const [playing, setPlaying] = React.useState(false);
 
   // The data is fetched once (MapPoster starts it early) and built once, in a worker
@@ -612,8 +627,12 @@ export const StockholmMap = (): React.JSX.Element => {
       nav.u = uu;
       nav.dir = from === to ? 0 : dir;
       tRef.current = nav.odo;
-      setView(v =>
-        v.from === from && v.to === to && v.u === uu ? v : { from, to, u: uu }
+      const v = { from, to, u: uu };
+      if (sliderRef.current) sliderRef.current.value = String(zoomOf(v));
+      setView(old =>
+        old.from === from && old.to === to && old.u >= 0.5 === uu >= 0.5
+          ? old
+          : v
       );
     },
     []
@@ -746,17 +765,8 @@ export const StockholmMap = (): React.JSX.Element => {
     // the tour is planned once, when Play is pressed
   }, [playing]);
 
-  // how close the camera is to a workplace: 0 at the overview, 1 at a workplace
-  const zoom =
-    view.from === view.to
-      ? view.from
-        ? 1
-        : 0
-      : view.from && view.to
-        ? 1
-        : view.from
-          ? 1 - view.u
-          : view.u;
+  // how close the camera is now: read live, since the view state only changes at milestones
+  const liveZoom = () => zoomOf(navRef.current);
   const here = view.u >= 0.5 ? view.to : view.from;
   // the workplace the zoom slider and the scroll wheel act on
   const focus = view.to || view.from;
@@ -773,6 +783,7 @@ export const StockholmMap = (): React.JSX.Element => {
           const dz = -e.deltaY * 0.0012;
           let stop = nav.to || nav.from;
           // from the overview, scrolling in picks the workplace under the pointer
+          const zoom = liveZoom();
           if (zoom < 0.02 && dz > 0) {
             const r = e.currentTarget.getBoundingClientRect();
             stop = nearestStop(e.clientX - r.left, e.clientY - r.top);
@@ -880,9 +891,11 @@ export const StockholmMap = (): React.JSX.Element => {
             min={0}
             max={1}
             step={0.001}
-            value={zoom}
+            ref={sliderRef}
+            defaultValue={0}
             disabled={!focus}
             onChange={e => {
+              const zoom = liveZoom();
               stopTrip();
               setPlaying(false);
               const z = parseFloat(e.target.value);

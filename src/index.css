@@ -239,3 +239,18 @@
     }
   }
 }
+
+/*
+ * Light/dark switch: while ThemeProvider holds this class (just over 350ms), every element eases
+ * its colors together, so the whole page fades as one instead of some parts flipping instantly.
+ */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition-property:
+    color, background-color, border-color, outline-color,
+    text-decoration-color, fill, stroke, box-shadow !important;
+  transition-duration: 350ms !important;
+  transition-timing-function: ease !important;
+}

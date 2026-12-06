@@ -5,6 +5,9 @@ import React from "react";
  * It follows the OS setting until someone flips the toggle; their choice is remembered.
  */
 type Theme = "light" | "dark";
+
+// how long every color takes to ease between light and dark (matches index.css)
+const THEME_FADE_MS = 350;
 const KEY = "theme";
 
 const ThemeContext = React.createContext<{
@@ -31,8 +34,26 @@ export const ThemeProvider = ({
 }): React.JSX.Element => {
   const [theme, setTheme] = React.useState<Theme>(initialTheme);
 
+  // On a switch (not the first paint), every color on the page eases over together for a moment
+  // (`.theme-switching` in index.css), so nothing flips instantly while the rest fades.
+  const first = React.useRef(true);
   React.useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
+    const root = document.documentElement;
+    const animate =
+      !first.current &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    first.current = false;
+    if (animate) root.classList.add("theme-switching");
+    root.classList.toggle("dark", theme === "dark");
+    if (!animate) return;
+    const t = window.setTimeout(
+      () => root.classList.remove("theme-switching"),
+      THEME_FADE_MS + 50
+    );
+    return () => {
+      window.clearTimeout(t);
+      root.classList.remove("theme-switching");
+    };
   }, [theme]);
 
   const value = React.useMemo(

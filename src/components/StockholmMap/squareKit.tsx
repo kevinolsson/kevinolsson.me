@@ -1,5 +1,9 @@
 import React from "react";
 import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
+import { hash } from "./cityGeometry";
+import { useLifeClock } from "./lifeClock";
+import { Person } from "./people";
 
 /*
  * Shared pieces for the squares that are dialed in by hand (Brunkebergstorg, Hötorget,
@@ -169,3 +173,72 @@ export const SHIRTS = [
   "#3A3D42"
 ];
 export const SKINS = ["#EDC3A0", "#C98E64", "#8D5A3B", "#F3D2B5"];
+
+/*
+ * People walking back and forth along polylines (map meters), spread along them, half going each
+ * way at any time. Their positions are set on every life tick, so they step with the timelapse
+ * (Crowd reads them on the same ticks).
+ */
+export type Walker = Person & { walk: number; off: number };
+export const useWalkers = (
+  walks: XY[][],
+  count: number,
+  speed: number,
+  salt = 0
+) => {
+  const clock = useLifeClock();
+  const lines = React.useMemo(
+    () =>
+      walks.map(pts => {
+        const cum = [0];
+        for (let i = 1; i < pts.length; i++)
+          cum.push(
+            cum[i - 1] +
+              Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+          );
+        return { pts, cum, len: cum[cum.length - 1] };
+      }),
+    [walks]
+  );
+  const people = React.useMemo(() => {
+    const out: Walker[] = [];
+    for (let i = 0; i < count; i++) {
+      const walk = i % lines.length;
+      out.push({
+        x: 0,
+        z: 0,
+        yaw: 0,
+        pose: "stand",
+        phase: (i * 2.399) % (Math.PI * 2),
+        walk,
+        off: hash(i + salt, 71) * lines[walk].len * 2
+      });
+    }
+    return out;
+  }, [count, lines, salt]);
+  const place = React.useCallback(
+    (t: number) => {
+      for (const w of people) {
+        const { pts, cum, len } = lines[w.walk];
+        // there and back again
+        let s = (w.off + t * speed) % (len * 2);
+        const back = s > len;
+        if (back) s = len * 2 - s;
+        let k = 1;
+        while (k < cum.length - 1 && cum[k] < s) k++;
+        const f = (s - cum[k - 1]) / Math.max(cum[k] - cum[k - 1], 1e-6);
+        const [x0, y0] = pts[k - 1];
+        const [x1, y1] = pts[k];
+        w.x = x0 + (x1 - x0) * f;
+        w.z = -(y0 + (y1 - y0) * f);
+        w.yaw = Math.atan2(y1 - y0, x1 - x0) + (back ? Math.PI : 0);
+      }
+    },
+    [people, lines, speed]
+  );
+  React.useLayoutEffect(() => place(clock.time), [place, clock]);
+  useFrame(() => {
+    if (clock.tick) place(clock.time);
+  });
+  return people;
+};

@@ -1,9 +1,7 @@
 import React from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
 import { useControls } from "leva";
 import { hash } from "./cityGeometry";
-import { useLifeClock } from "./lifeClock";
 import { Crowd, CrowdRig, Person } from "./people";
 import { CENTRALPLAN as CP } from "./centralplan";
 import {
@@ -17,6 +15,7 @@ import {
   SHIRTS,
   SKINS,
   sx,
+  useWalkers,
   XY,
   Y
 } from "./squareKit";
@@ -44,7 +43,6 @@ const onCurb = (s: number, d: number): XY => [
 ];
 
 export const Centralplan = () => {
-  const clock = useLifeClock();
   const c = useControls(
     "Centralplan",
     {
@@ -261,59 +259,7 @@ export const Centralplan = () => {
   }, []);
 
   // ---- people: walkers going back and forth along the walks, and people sitting and waiting
-  const walks = React.useMemo(
-    () =>
-      CP.walks.map(pts => {
-        const cum = [0];
-        for (let i = 1; i < pts.length; i++)
-          cum.push(
-            cum[i - 1] +
-              Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
-          );
-        return { pts, cum, len: cum[cum.length - 1] };
-      }),
-    []
-  );
-  const walkers = React.useMemo(() => {
-    const out: (Person & { walk: number; off: number })[] = [];
-    for (let i = 0; i < c.walkers; i++) {
-      const walk = i % walks.length;
-      out.push({
-        x: 0,
-        z: 0,
-        yaw: 0,
-        pose: "stand",
-        phase: (i * 2.399) % (Math.PI * 2),
-        walk,
-        off: hash(i, 71) * walks[walk].len * 2
-      });
-    }
-    return out;
-  }, [c.walkers, walks]);
-  const place = React.useCallback(
-    (t: number) => {
-      for (const w of walkers) {
-        const { pts, cum, len } = walks[w.walk];
-        // there and back again
-        let s = (w.off + t * WALK) % (len * 2);
-        const back = s > len;
-        if (back) s = len * 2 - s;
-        let k = 1;
-        while (k < cum.length - 1 && cum[k] < s) k++;
-        const f = (s - cum[k - 1]) / Math.max(cum[k] - cum[k - 1], 1e-6);
-        const [x0, y0] = pts[k - 1];
-        const [x1, y1] = pts[k];
-        w.x = x0 + (x1 - x0) * f;
-        w.z = -(y0 + (y1 - y0) * f);
-        w.yaw = Math.atan2(y1 - y0, x1 - x0) + (back ? Math.PI : 0);
-      }
-    },
-    [walkers, walks]
-  );
-  React.useLayoutEffect(() => place(clock.time), [place, clock]);
-  useFrame(() => {
-    if (clock.tick) place(clock.time);
-  });
+  const walkers = useWalkers(CP.walks, c.walkers, WALK);
   const others = React.useMemo(() => {
     const out: Person[] = [...taxis.waiting, ...green.sitters];
     // round the centerpiece, sitting on its rim facing out

@@ -8,11 +8,12 @@ import { Brunkebergstorg } from "./Brunkebergstorg";
 import { Hotorget } from "./Hotorget";
 import { Centralplan } from "./Centralplan";
 import { Sabbatsberg } from "./Sabbatsberg";
+import { Hamngatan } from "./Hamngatan";
 
 /*
  * Hand-picked landmarks (scripts/stockholm/add_landmarks.py). Owns the "Landmarks" Tweak folder.
  * The squares dialed in by hand have their own components and folders (Brunkebergstorg.tsx,
- * Hotorget.tsx, Centralplan.tsx, Sabbatsberg.tsx).
+ * Hotorget.tsx, Centralplan.tsx, Sabbatsberg.tsx), and so do Hamngatan's crowds (Hamngatan.tsx).
  * Sergels torg: Plattan's black and white triangles, the glass obelisk (Kristallvertikalaccent)
  * in Sergelfontänen, and the fountain's jets.
  */
@@ -246,5 +247,6 @@ export const Landmarks = ({ data }: { data: CityData }) => (
     <Hotorget />
     <Centralplan />
     <Sabbatsberg />
+    <Hamngatan />
   </group>
 );

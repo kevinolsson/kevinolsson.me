@@ -192,8 +192,8 @@ AREA = unary_union(boxes)
 # hand-tuned looks per building (OSM way id -> {"c", "rc", "h", "roof"}), checked against Google Maps
 overrides = {}
 for path in sorted(glob.glob(OVERRIDES)):
-    if path.endswith("-green.json"):
-        continue  # lawns, woods and paved areas: add_green.py
+    if path.endswith("-green.json") or path.endswith("-bridge.json"):
+        continue  # lawns, woods and paved areas: add_green.py; bridges: below
     for k, v in json.load(open(path)).items():
         overrides[int(k)] = v
 
@@ -413,6 +413,57 @@ for s in city["stops"]:
     else:
         s.pop("annex", None)
     print(s["name"], "-> building", best, "h", city["buildings"][best]["h"], "area", round(bpolys[best].area), file=sys.stderr)
+
+# Hand-made bridges (overrides/*-bridge.json): a street lifted over another one, ramping down to
+# the ground at both ends, so the two no longer meet. {"name", "near": [x, y] on the street that
+# goes over, "over": [x, y] the middle of the crossing, "flat": m at full height either side of the
+# middle, "ramp": m down to the ground, "width": m, "pillars": [m along the street from the middle]}.
+# The street's lane gets a lift per point (made denser on the bridge), and the bridge its deck and
+# pillars, as add_rail.py does for the bridges over the tracks.
+def ramp_lift(d, flat, ramp):
+    if d <= flat:
+        return 1.0
+    u = min((d - flat) / ramp, 1.0)
+    return 1 - u * u * (3 - 2 * u)
+
+
+for path in sorted(glob.glob("scripts/stockholm/overrides/*-bridge.json")):
+    spec = json.load(open(path))
+
+    def lane_pts(l):
+        return [(l["p"][i] / 10, l["p"][i + 1] / 10) for i in range(0, len(l["p"]), 2)]
+
+    near = Point(spec["near"])
+    li = min(range(len(city["lanes"])), key=lambda i: LineString(lane_pts(city["lanes"][i])).distance(near))
+    lane = city["lanes"][li]
+    pts = lane_pts(lane)
+    line = LineString(pts)
+    s0 = line.project(Point(spec["over"]))
+    flat, ramp = spec["flat"], spec["ramp"]
+    a, b = max(s0 - flat - ramp, 0.0), min(s0 + flat + ramp, line.length)
+    cum = [0.0]
+    for i in range(1, len(pts)):
+        cum.append(cum[-1] + math.dist(pts[i - 1], pts[i]))
+    ss = sorted(set(cum + [a + k * 3.0 for k in range(int((b - a) / 3.0) + 1)] + [b]))
+    new_p, new_e, deck_p, deck_e = [], [], [], []
+    for s in ss:
+        q = line.interpolate(s)
+        e = round(100 * ramp_lift(abs(s - s0), flat, ramp)) if a <= s <= b else 0
+        new_p += [round(q.x * 10), round(q.y * 10)]
+        new_e.append(e)
+        if a <= s <= b:
+            deck_p += [round(q.x * 10), round(q.y * 10)]
+            deck_e.append(e)
+    old_e = lane.get("e")
+    if old_e:
+        print("bridge", spec["name"], ": its lane is already lifted, left as it is", file=sys.stderr)
+        continue
+    lane["p"], lane["e"] = new_p, new_e
+    city.setdefault("bridges", []).append({"n": spec["name"], "w": spec["width"], "l": 1, "p": deck_p, "e": deck_e})
+    for off in spec.get("pillars", []):
+        q = line.interpolate(s0 + off)
+        city.setdefault("pillars", []).extend([round(q.x * 10), round(q.y * 10), 100])
+    print("bridge", spec["name"], "on lane", li, round(b - a), "m long", file=sys.stderr)
 
 with open(CITY, "w") as fh:
     json.dump(city, fh, separators=(",", ":"))

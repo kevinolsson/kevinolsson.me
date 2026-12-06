@@ -13,6 +13,9 @@ import settings from "./settings.json";
 export type MapPlace =
   "overview" | "ubiquiti" | "handelsbanken" | "pamind" | "comeon";
 
+// Kevin's face, round, at the top of the map column (cropped from images/uploads/profile.jpg)
+export const avatar = "/images/uploads/avatar.jpg";
+
 export const intro = {
   heading: "Hi! I'm Kevin Olsson.",
   sub: "A design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces."
@@ -40,6 +43,8 @@ export interface Role {
   // an earlier title at the same place, shown under the first
   before?: string;
   location: string;
+  // the brand color (the same as the hero's on the map): the role's pill when it's active
+  color?: string;
   // the role's pill on the map: a shorter name, if needed, and the short years
   short?: string;
   span: string;
@@ -53,7 +58,8 @@ export const roles: Role[] = [
     id: "ubiquiti",
     place: "ubiquiti",
     company: "Ubiquiti",
-    logo: "/images/ubiquiti.svg",
+    logo: "/images/logos/ubiquiti.svg",
+    color: "#006FFF",
     title: "Design Systems Engineer",
     dates: "July 2025 – present",
     location: "Stockholm, Sweden",
@@ -73,7 +79,8 @@ export const roles: Role[] = [
     place: "handelsbanken",
     company: "Svenska Handelsbanken",
     short: "Handelsbanken",
-    logo: "/images/handelsbanken.jpg",
+    logo: "/images/logos/handelsbanken.png",
+    color: "#005FA5",
     title: "Tech Lead",
     dates: "June 2023 – July 2025",
     before: "Front-end Developer, August 2021 – June 2023",
@@ -93,6 +100,7 @@ export const roles: Role[] = [
     place: "pamind",
     company: "Påmind",
     logo: "/images/pamind.jpg",
+    color: "#FD968F",
     title: "Front-end Developer",
     dates: "May 2019 – August 2021",
     location: "Stockholm, Sweden",
@@ -109,7 +117,8 @@ export const roles: Role[] = [
     id: "comeon",
     place: "comeon",
     company: "ComeOn",
-    logo: "/images/comeon.jpg",
+    logo: "/images/logos/comeon.png",
+    color: "#39F56A",
     title: "UX Designer & Front-end Developer",
     dates: "March 2017 – May 2019",
     location: "Stockholm, Sweden",

@@ -1,0 +1,348 @@
+/*
+ * Everything the new site says, in one place: the resume, the projects and the contact page.
+ *
+ * The words come from Kevin's writing doc ("Resume and projects: writing",
+ * https://claude.ai/artifact/3eQxLxqhXqmzzQ2Ra6FKhV): when the doc changes, this file is
+ * updated from it, so all copy lives here and nowhere else. Text in [square brackets] is a gap
+ * still to be written; the site shows it as a visible placeholder.
+ */
+import legacyProjects from "./legacyProjects.json";
+import settings from "./settings.json";
+
+// The map's places: a workplace's stop id (see components/StockholmMap/chapters.ts), or the overview.
+export type MapPlace =
+  "overview" | "ubiquiti" | "handelsbanken" | "pamind" | "comeon";
+
+export const intro =
+  "Hi! I'm a design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.";
+
+export const experience = {
+  heading: "Experience",
+  // the CV line, with "download my CV" as the link
+  cvBefore: "For a more condensed outline of my experience, please",
+  cvLink: "download my CV",
+  // the PDF the link opens: drop it in public/ under this name
+  cvUrl: "/kevin-olsson-cv.pdf",
+  earlierHeading: "Earlier"
+};
+
+export interface Role {
+  // the section's id on the page (#ubiquiti)
+  id: string;
+  // where the map goes while the role is in view; earlier roles have no building
+  place: MapPlace;
+  company: string;
+  logo: string;
+  title: string;
+  dates: string;
+  // an earlier title at the same place, shown under the first
+  before?: string;
+  location: string;
+  // the role's pill on the map: a shorter name, if needed, and the short years
+  short?: string;
+  span: string;
+  summary: string;
+  bullets: string[];
+}
+
+// Newest first. The four workplaces have a building on the map, so they also get a pill there.
+export const roles: Role[] = [
+  {
+    id: "ubiquiti",
+    place: "ubiquiti",
+    company: "Ubiquiti",
+    logo: "/images/ubiquiti.svg",
+    title: "Design Systems Engineer",
+    dates: "July 2025 – present",
+    location: "Stockholm, Sweden",
+    span: "2025 – now",
+    summary:
+      "Building high performance reusable components and protecting consistency between different UniFi applications to ensure a consistent good UX between all our services.",
+    bullets: [
+      "Own the React component library behind every UniFi app, from Network and Protect to Talk and Drive, shaping the experience for customers running millions of devices worldwide.",
+      "Designed and built the timeline component now in every UniFi app, replacing all legacy versions and powering marquee 2026 features like Time Machine and Protect Playback. The CEO’s favorite component of 2026.",
+      "Rebuilt UniFi’s data tables with virtualization in one weekend after presales hit a wall, making millions of client rows smooth and landing Brazil’s largest school system as an enterprise customer.",
+      "Built internal AI tooling that audits design consistency, generates Figma components and links them to code, cutting UI audits from weeks to hours.",
+      "Set the standard for design and brand consistency across UniFi, driving near-full library adoption across hundreds of engineers, and helped shape a fast, Slack-first workflow without tickets or meetings."
+    ]
+  },
+  {
+    id: "handelsbanken",
+    place: "handelsbanken",
+    company: "Svenska Handelsbanken",
+    short: "Handelsbanken",
+    logo: "/images/handelsbanken.jpg",
+    title: "Tech Lead",
+    dates: "June 2023 – July 2025",
+    before: "Front-end Developer, August 2021 – June 2023",
+    location: "Stockholm, Sweden",
+    span: "2021 – 2025",
+    summary:
+      "Tech Lead for the bank's design system and front-end standards, after two years as a front-end developer.",
+    bullets: [
+      "Rebuilt a scattered UI library into one documented design system for 20+ teams, owning brand consistency.",
+      "Led a cross-functional team of 15 designers and developers, and mentored junior developers.",
+      "Defined the CSS architecture and standards for 200+ developers, with the final say on all CSS in the bank.",
+      "Led the team that made the bank’s entire web app WCAG-compliant under the European Accessibility Act."
+    ]
+  },
+  {
+    id: "pamind",
+    place: "pamind",
+    company: "Påmind",
+    logo: "/images/pamind.jpg",
+    title: "Front-end Developer",
+    dates: "May 2019 – August 2021",
+    location: "Stockholm, Sweden",
+    span: "2019 – 2021",
+    summary:
+      "Front-end developer on Påmind's customer web app, from its React rebuild to its design system.",
+    bullets: [
+      "Rebuilt the customer web app in React.",
+      "Set up its design system with designers, using Storybook to speed up building and testing.",
+      "[Add one to three more bullets]"
+    ]
+  },
+  {
+    id: "comeon",
+    place: "comeon",
+    company: "ComeOn",
+    logo: "/images/comeon.jpg",
+    title: "UX Designer & Front-end Developer",
+    dates: "March 2017 – May 2019",
+    location: "Stockholm, Sweden",
+    span: "2017 – 2019",
+    summary:
+      "UX designer and front-end developer on marketing pages for 20 white-label brands, and on the promotions platform.",
+    bullets: [
+      "Owned marketing pages for 20 white-label brands, making each campaign feel unique, not templated.",
+      "Led the team that rebuilt and ran the promotions platform.",
+      "[Add one to three more bullets]"
+    ]
+  },
+  // The earlier roles aren't on the current CV: the header keeps what the old site said.
+  {
+    id: "kirigami",
+    place: "overview",
+    company: "Kirigami Design Company",
+    logo: "/images/kirigami.jpg",
+    title: "Lead Designer & Co-founder",
+    dates: "August 2015 – March 2017",
+    location: "Manila, Philippines",
+    span: "2015 – 2017",
+    summary:
+      "[Not on your current CV: add the title, years, a line about the role and a few bullets, or drop this role]",
+    bullets: []
+  },
+  {
+    id: "pandora",
+    place: "overview",
+    company: "Pandora Security Labs",
+    logo: "/images/pandora.jpg",
+    title: "Designer & Developer Intern",
+    dates: "March 2014 – June 2014",
+    location: "Ortigas, Philippines",
+    span: "2014",
+    summary: "[Not on your current CV either: add it the same way, or drop it]",
+    bullets: []
+  }
+];
+
+export const skills = {
+  heading: "Skills",
+  groups: [
+    {
+      name: "AI",
+      items:
+        "Claude, Claude Code, AI agents, agentic design and development workflows, AI-assisted Figma"
+    },
+    {
+      name: "Tech",
+      items:
+        "TypeScript, React, Next.js, CSS, Tailwind CSS, Node.js, PostgreSQL, Storybook, React Testing Library, Git"
+    },
+    {
+      name: "Design",
+      items:
+        "Product and UX design, motion (GSAP, Motion, React Spring, Lottie), brand, prototyping, design tokens, accessibility (WCAG), Figma"
+    }
+  ]
+};
+
+export const education = {
+  heading: "Education",
+  entries: [
+    {
+      school: "De La Salle University",
+      rest: ", Manila, Philippines · BS Computer Science, Major in Network Engineering · 2015"
+    }
+  ]
+};
+
+// the two quiet links at the end of the resume
+export const nextSteps = {
+  projects: "See my projects",
+  contact: "Get in touch"
+};
+
+export interface ProjectFacts {
+  role: string;
+  timeframe: string;
+  team: string;
+  platform: string;
+  live?: { label: string; url: string };
+}
+
+export interface ProjectStory {
+  // one line: what it is
+  summary: string;
+  hero?: string;
+  facts: ProjectFacts;
+  // why it existed, and what was hard (a gap until written)
+  context: string;
+  did: string[];
+  decisions: { title: string; body: string }[];
+  result: string;
+}
+
+export interface Project {
+  slug: string;
+  name: string;
+  // at most one line
+  caption: string;
+  thumbnail?: string;
+  // a Behance link; projects without one open their own page here
+  external?: string;
+  story?: ProjectStory;
+}
+
+// the grid's captions, from the doc
+const CAPTIONS: Record<string, string> = {
+  "CLVR Benefits": "Employee benefits platform",
+  "Draft Dota": "[One line]",
+  LiveCard: "A Yelp/Groupon like service",
+  "A Collection of Landing Pages": "A collection of landing pages",
+  Citihub: "Branding & Web Design",
+  Esalin: "Filipino based translation",
+  Maxwax: "Waxing & Brow Design Studio",
+  Nailaholics: "Nail & Pampering Destination",
+  "Prime Cut": "Meat shop",
+  Puerto: "Tapas Vino",
+  "Ragnarok Online": "Once upon a time: I made these.",
+  SC3: "Olympic Lifting Diagnostics and Performance App",
+  TORU: "Cases for iPhone and Android Phones"
+};
+
+// "Citihub - Branding & Web Design" → "Citihub"
+const nameOf = (title: string): string => {
+  const at = title.indexOf(" - ");
+  return at < 0 ? title : title.slice(0, at);
+};
+
+const clvr = legacyProjects.find(p => p.name.endsWith("clvr-benefits"));
+
+// The two projects with their own page here.
+const featured: Project[] = [
+  {
+    slug: "clvr-benefits",
+    name: "CLVR Benefits",
+    caption: CAPTIONS["CLVR Benefits"],
+    thumbnail: clvr?.thumbnail,
+    story: {
+      summary:
+        "An employee benefits platform, designed and built end to end, now used by 1,000+ active users.",
+      hero: clvr?.thumbnail,
+      facts: {
+        role: "Design and full-stack development, end to end",
+        timeframe: "[Years]",
+        team: "One person, with an agentic AI workflow",
+        platform: "Web, iOS and Android",
+        live: { label: "clvrbenefits.com", url: "https://clvrbenefits.com" }
+      },
+      context:
+        "[Write the rest when ready: the years, the context, two or three key decisions, and the result]",
+      did: [
+        "Led design and built all of CLVR’s software end to end, from brand, research and wireframes to full-stack code and CI/CD, now used by 1,000+ active users.",
+        "Built a 130+ component library with 700+ design tokens, with Storybook docs and tests that enforce it in code.",
+        "Designed and shipped a real-time, multiplayer onboarding flow with live presence for a holding company with 60 subsidiaries, working closely with the customer to turn a painful process into a simple one.",
+        "Shipped iOS and Android apps from one React codebase with Capacitor, with native-like transitions.",
+        "Run design and code with a fully agentic AI workflow, so a one-person team ships like a full product team."
+      ],
+      decisions: [],
+      result: ""
+    }
+  },
+  {
+    slug: "draft-dota",
+    name: "Draft Dota",
+    caption: CAPTIONS["Draft Dota"],
+    story: {
+      summary: "[Write this when ready]",
+      facts: {
+        role: "[Your role]",
+        timeframe: "[Years]",
+        team: "[Team or solo]",
+        platform: "[Platform]"
+      },
+      context: "",
+      did: [],
+      decisions: [],
+      result: ""
+    }
+  }
+];
+
+// Every other project opens on Behance, newest first.
+const behance: Project[] = legacyProjects
+  .filter(p => p !== clvr)
+  .sort((a, b) => +new Date(b.date) - +new Date(a.date))
+  .map(p => {
+    const name = nameOf(p.title);
+    return {
+      slug: p.name,
+      name,
+      caption: CAPTIONS[name] ?? "",
+      thumbnail: p.thumbnail,
+      external: p.value
+    };
+  });
+
+export const projects: Project[] = [...featured, ...behance];
+export const projectsCopy = {
+  heading: "Projects",
+  missingThumbnail: "Thumbnail to come",
+  // read out after a Behance project's name
+  external: "on Behance, opens in a new tab",
+  back: "Back to Projects",
+  next: "Next project",
+  facts: {
+    role: "Role",
+    timeframe: "Timeframe",
+    team: "Team",
+    platform: "Platform",
+    live: "Live"
+  },
+  sections: {
+    context: "Context",
+    did: "What I did",
+    decisions: "Key decisions",
+    result: "Result"
+  }
+};
+
+export const projectBySlug = (slug?: string): Project | undefined =>
+  projects.find(p => p.slug === slug && p.story);
+
+// Contact: links only. (The phone number in the doc stays off the site until Kevin says so.)
+export const contact = {
+  title: "Contact",
+  heading: "Say hej, kamusta!",
+  emailLabel: "Email",
+  copy: "Copy",
+  copied: "Copied",
+  linkedInLabel: "LinkedIn",
+  linkedInText: "Kevin Olsson on LinkedIn",
+  email: "hi@kevinolsson.com",
+  linkedIn: settings.socialMedia.linkedIn,
+  location: "Stockholm, Sweden"
+};

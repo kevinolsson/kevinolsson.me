@@ -67,6 +67,17 @@
   --color-menu-active: #30815a;
   --color-icon: #3b3442;
 
+  /* a page swapping in on the new site */
+  --animate-fade-in: fade-in 250ms ease-out;
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
   --animate-skeleton: skeleton 1.5s ease-in-out 0.5s infinite;
   @keyframes skeleton {
     0% {

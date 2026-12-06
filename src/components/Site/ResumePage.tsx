@@ -1,0 +1,169 @@
+import React from "react";
+import { Link } from "react-router";
+import { Meta } from "../Meta/Meta";
+import { Avatar } from "../Avatar/Avatar";
+import {
+  education,
+  experience,
+  intro,
+  nextSteps,
+  roles,
+  skills,
+  type MapPlace,
+  type Role
+} from "data/site";
+import { useSetMapScene } from "./siteMap";
+import { cn } from "util/cn";
+
+// a [gap] still to be written: shown, but quietly
+export const isTodo = (text: string): boolean => text.startsWith("[");
+export const todo = (text: string): string | undefined =>
+  isTodo(text) ? "text-foreground/50 italic" : undefined;
+
+export const linkClass =
+  "text-primary underline decoration-primary/40 hover:decoration-inherit";
+
+const RoleSection = ({ role }: { role: Role }): React.JSX.Element => (
+  <section
+    id={role.id}
+    data-place={role.place}
+    aria-labelledby={`${role.id}-name`}
+    className={cn(
+      "scroll-mt-24 py-12",
+      role.place !== "overview" && "min-h-[55vh]"
+    )}
+  >
+    <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr_auto]">
+      <Avatar src={role.logo} alt={role.company} className="size-12" />
+      <div>
+        <h3
+          id={`${role.id}-name`}
+          className="m-0 font-sans text-lg font-bold text-foreground"
+        >
+          {role.company}
+        </h3>
+        <div className="type-body1 text-foreground">{role.title}</div>
+        {role.before && (
+          <div className="type-body2 text-foreground/70">{role.before}</div>
+        )}
+      </div>
+      <div className="col-start-2 type-body2 text-foreground/70 sm:col-start-3 sm:text-right">
+        <div>{role.dates}</div>
+        <div>{role.location}</div>
+      </div>
+    </div>
+    <p
+      className={cn("mt-6 mb-4 type-body1 text-foreground", todo(role.summary))}
+    >
+      {role.summary}
+    </p>
+    {!!role.bullets.length && (
+      <ul className="m-0 pl-5 type-body1 text-foreground [&_li]:mb-2">
+        {role.bullets.map((b, i) => (
+          <li key={i} className={todo(b)}>
+            {b}
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+);
+
+/*
+ * The home page: the resume. As it scrolls, the section crossing the middle of the window sets
+ * where the map is: the intro and everything after the roles show the overview, each workplace
+ * flies the map to its building, and the earlier roles (no building) go back to the overview.
+ */
+export const ResumePage = (): React.JSX.Element => {
+  const setScene = useSetMapScene();
+  const ref = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const sections = Array.from(
+      root.querySelectorAll<HTMLElement>("[data-place]")
+    );
+    const crossing = new Set<Element>();
+    const io = new IntersectionObserver(
+      entries => {
+        for (const e of entries)
+          if (e.isIntersecting) crossing.add(e.target);
+          else crossing.delete(e.target);
+        const hit = sections.find(s => crossing.has(s));
+        if (hit)
+          setScene({ place: hit.dataset.place as MapPlace, tour: false });
+      },
+      // a line across the middle of the window
+      { rootMargin: "-45% 0px -54% 0px" }
+    );
+    sections.forEach(s => io.observe(s));
+    return () => io.disconnect();
+  }, [setScene]);
+
+  const earlier = roles.findIndex(r => r.place === "overview");
+
+  return (
+    <div ref={ref}>
+      <Meta title="Kevin Olsson" />
+      <div data-place="overview">
+        <p className="m-0 max-w-[600px] pt-24 pb-20 font-sans text-2xl font-bold tracking-[-0.5px] text-foreground md:text-[30px] md:leading-[44px]">
+          {intro}
+        </p>
+        <div className="border-t border-border pt-8">
+          <h2 className="mt-0 mb-2 type-h4 text-foreground">
+            {experience.heading}
+          </h2>
+          <p className="m-0 type-body1 text-foreground">
+            {experience.cvBefore}{" "}
+            <a href={experience.cvUrl} className={linkClass}>
+              {experience.cvLink}
+            </a>
+          </p>
+        </div>
+      </div>
+
+      {roles.map((r, i) => (
+        <React.Fragment key={r.id}>
+          {i === earlier && (
+            <h2
+              data-place="overview"
+              className="mt-12 mb-0 border-t border-border pt-8 type-h4 text-foreground"
+            >
+              {experience.earlierHeading}
+            </h2>
+          )}
+          <RoleSection role={r} />
+        </React.Fragment>
+      ))}
+
+      <div data-place="overview" className="border-t border-border pt-16">
+        <h2 className="mt-0 mb-6 type-h4 text-foreground">{skills.heading}</h2>
+        <ul className="m-0 mb-16 pl-5 type-body1 text-foreground [&_li]:mb-2">
+          {skills.groups.map(g => (
+            <li key={g.name}>
+              <b>{g.name}:</b> {g.items}
+            </li>
+          ))}
+        </ul>
+        <h2 className="mt-0 mb-6 type-h4 text-foreground">
+          {education.heading}
+        </h2>
+        {education.entries.map(e => (
+          <p key={e.school} className="mt-0 mb-16 type-body1 text-foreground">
+            <b>{e.school}</b>
+            {e.rest}
+          </p>
+        ))}
+        <p className="m-0 flex gap-6 type-body1">
+          <Link to="/projects" className={linkClass}>
+            {nextSteps.projects}
+          </Link>
+          <Link to="/contact" className={linkClass}>
+            {nextSteps.contact}
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+};

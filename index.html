@@ -23,8 +23,13 @@
     <link rel="manifest" href="/manifest.json" />
     <title>Kevin Olsson</title>
     <script>
-      // The Stockholm map: start its data and its loading picture before the app's code arrives.
-      if (location.pathname.replace(/\/$/, "") === "/lab/stockholm")
+      // The Stockholm map: start its data and its loading picture before the app's code arrives,
+      // on its own page and on the site's pages wide enough to show it (not the old blog).
+      if (
+        location.pathname.replace(/\/$/, "") === "/lab/stockholm" ||
+        (!/^\/blog(\/|$)/.test(location.pathname) &&
+          window.matchMedia("(min-width: 1024px)").matches)
+      )
         [
           ["/stockholm/city.json", "fetch"],
           ["/stockholm/overview-preview.webp", "image"]

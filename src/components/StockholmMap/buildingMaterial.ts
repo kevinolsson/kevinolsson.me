@@ -1,6 +1,7 @@
 import React from "react";
 import * as THREE from "three";
 import { WALL_SLOTS, ROOF_SLOTS, ROOF_CODE } from "./cityGeometry";
+import { popTexture, POPS_H, POPS_W } from "./routePops";
 
 export const PALETTE_SIZE = WALL_SLOTS + ROOF_SLOTS;
 
@@ -51,7 +52,10 @@ export const useBuildingMaterial = (
       uRoofRed: { value: 0.14 },
       uRoofGreen: { value: 0.05 },
       uTagColors: { value: 1 },
-      uMullion: { value: 0.32 }
+      uMullion: { value: 0.32 },
+      // route pops (RoutePops): per building, its stretch and its base height
+      uPops: { value: popTexture },
+      uPopsSize: { value: new THREE.Vector2(POPS_W, POPS_H) }
     };
     const m = new THREE.MeshLambertMaterial({ color: "#ffffff" });
     m.onBeforeCompile = shader => {
@@ -67,6 +71,9 @@ uniform float uRoofRed;
 uniform float uRoofGreen;
 uniform float uTagColors;
 attribute vec4 col;
+attribute float bid;
+uniform sampler2D uPops;
+uniform vec2 uPopsSize;
 varying vec3 vPal;
 varying vec3 vWorld;
 varying vec3 vFaceNormal;
@@ -75,6 +82,17 @@ varying float vTop;`
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
+// a pop along a flight's route (RoutePops): the building stretches up from its base and back
+vec3 popped = position;
+float popTop = top;
+if (bid > 0.5) {
+  float n = bid - 1.0;
+  vec2 cell = (vec2(mod(n, uPopsSize.x), floor(n / uPopsSize.x)) + 0.5) / uPopsSize;
+  vec4 pp = texture2D(uPops, cell);
+  popped.y = pp.g + (position.y - pp.g) * pp.r;
+  if (top > 0.0) popTop = pp.g + (top - pp.g) * pp.r;
+  transformed = popped;
+}
 if (pal > ${(ROOF_CODE - 0.5).toFixed(1)}) {
   // roofs: slots 1 and 2 are greys, 3 is red, 4 is green
   float r = pal - ${ROOF_CODE.toFixed(1)};
@@ -85,10 +103,10 @@ if (pal > ${(ROOF_CODE - 0.5).toFixed(1)}) {
 } else vPal = uPalette[int(pal + 0.5)];
 // detailed buildings carry their real colors
 vPal = mix(vPal, col.rgb, col.a * uTagColors);
-vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+vWorld = (modelMatrix * vec4(popped, 1.0)).xyz;
 vFaceNormal = normal;
 // roof height in world space, so a scaled or moved mesh keeps its windows below the roof
-vTop = top > 0.0 ? (modelMatrix * vec4(position.x, top, position.z, 1.0)).y : 0.0;`
+vTop = top > 0.0 ? (modelMatrix * vec4(position.x, popTop, position.z, 1.0)).y : 0.0;`
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(

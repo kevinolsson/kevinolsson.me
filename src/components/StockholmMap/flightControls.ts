@@ -101,6 +101,35 @@ export const useFlightControls = () =>
         max: 1,
         step: 0.005,
         label: "full blur at (screens per frame)"
+      },
+      pops: { value: true, label: "long hop: buildings pop on the way" },
+      popShare: {
+        value: 0.35,
+        min: 0,
+        max: 1,
+        step: 0.05,
+        label: "pops: share of buildings"
+      },
+      popWidth: {
+        value: 150,
+        min: 20,
+        max: 600,
+        step: 10,
+        label: "pops: within (m) of the route"
+      },
+      popLead: {
+        value: 60,
+        min: -200,
+        max: 400,
+        step: 10,
+        label: "pops: ahead of the camera (m)"
+      },
+      popAmp: {
+        value: 0.5,
+        min: 0,
+        max: 2,
+        step: 0.05,
+        label: "pops: stretch"
       }
     },
     { collapsed: true }

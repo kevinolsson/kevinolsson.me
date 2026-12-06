@@ -42,6 +42,14 @@ export interface FlightSettings {
   blurFrom: number;
   blurFull: number;
   blurMax: number;
+  // long hops: buildings near the route pop as the camera comes by (RoutePops)
+  pops: boolean;
+  // the share of them that pop, how far from the route (m), how far ahead of the camera (m),
+  // and how much they stretch at most (share of their height, before the bounce damps it)
+  popShare: number;
+  popWidth: number;
+  popLead: number;
+  popAmp: number;
 }
 
 export const hopLength = (a: Keyframe, b: Keyframe) =>
@@ -158,6 +166,8 @@ export const flightCtx: {
   smoothNow: boolean;
   // the whip's blur: its direction and length on screen (uv) and its strength (set every frame)
   blur: { x: number; y: number; strength: number };
+  // where the camera looks on the ground (set every frame)
+  cam: { x: number; z: number };
 } = {
   keys: [],
   settings: {
@@ -176,11 +186,17 @@ export const flightCtx: {
     follow: 30,
     blurFrom: 0.04,
     blurFull: 0.15,
-    blurMax: 0.06
+    blurMax: 0.06,
+    pops: false,
+    popShare: 0.35,
+    popWidth: 150,
+    popLead: 60,
+    popAmp: 0.5
   },
   flyTime: 2.6,
   smoothNow: false,
-  blur: { x: 0, y: 0, strength: 0 }
+  blur: { x: 0, y: 0, strength: 0 },
+  cam: { x: 0, z: 0 }
 };
 
 export interface Trip {

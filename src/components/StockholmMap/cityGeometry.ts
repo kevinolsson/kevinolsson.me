@@ -226,6 +226,10 @@ export class Builder {
   pal = new Floats();
   top = new Floats();
   col = new Floats();
+  bid = new Floats();
+  // the building the next faces belong to, plus 1 (0: not a building); see RoutePops
+  id = 0;
+  hasIds = false;
   slot = 0;
   // a set color for the next faces (linear rgb + 1), or [0, 0, 0, 0] to use the palette
   color: number[] = [0, 0, 0, 0];
@@ -266,6 +270,9 @@ export class Builder {
     this.pal.a.fill(this.slot, s, s + 3);
     const t = this.top.take(3);
     this.top.a.fill(this.roofTop, t, t + 3);
+    const bi = this.bid.take(3);
+    this.bid.a.fill(this.id, bi, bi + 3);
+    if (this.id > 0) this.hasIds = true;
     const o = this.col.take(12);
     const C = this.col.a;
     const col = this.color;
@@ -284,6 +291,8 @@ export class Builder {
     g.setAttribute("pal", new THREE.BufferAttribute(this.pal.done(), 1));
     g.setAttribute("top", new THREE.BufferAttribute(this.top.done(), 1));
     g.setAttribute("col", new THREE.BufferAttribute(this.col.done(), 4));
+    if (this.hasIds)
+      g.setAttribute("bid", new THREE.BufferAttribute(this.bid.done(), 1));
     g.computeBoundingSphere();
     return g;
   }
@@ -412,6 +421,7 @@ export const addBuilding = (builder: Builder, b: CityBuilding, i: number) => {
   const eave = pitched ? Math.max(roof - (b.rh ?? 0), b.mh + 0.5) : roof;
   const hasParapet = !pitched && !!b.ri?.length;
   const wallTop = hasParapet ? roof + PARAPET : eave;
+  builder.id = i + 1;
   builder.roofTop = 0;
   // roof surface
   builder.slot = ROOF_CODE + hash(i, 2) * 0.999;
@@ -433,6 +443,7 @@ export const addBuilding = (builder: Builder, b: CityBuilding, i: number) => {
       inset.holes.forEach(h => addWalls(builder, h, roof, wallTop, true));
     });
   }
+  builder.id = 0;
 };
 
 // Small boxes on roofs: rooftop units on most roofs, solar panel rows on some big ones.

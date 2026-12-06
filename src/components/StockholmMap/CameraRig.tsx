@@ -104,6 +104,8 @@ export const CameraRig = React.memo(function CameraRig({
     cur.current.az += (target.az - cur.current.az) * k;
     cur.current.el += (target.el - cur.current.el) * k;
     const { x, z, h } = cur.current;
+    flightCtx.cam.x = x;
+    flightCtx.cam.z = z;
     // how far the ground moved on screen this frame: the whip's blur (WhipBlur) when it's fast
     {
       const A = THREE.MathUtils.degToRad(cur.current.az);

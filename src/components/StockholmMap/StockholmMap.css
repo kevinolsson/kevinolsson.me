@@ -4,8 +4,17 @@
   inset: 0;
   display: grid;
   color: #1d1d1b;
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+/* embedded in the site: fills its column instead of the window */
+.sm-layout.sm-embedded {
+  position: absolute;
 }
 .sm-layout * {
   box-sizing: border-box;
@@ -38,6 +47,9 @@
   white-space: nowrap;
 }
 
+.sm-timeline[hidden] {
+  display: none;
+}
 .sm-timeline {
   position: absolute;
   z-index: 2;

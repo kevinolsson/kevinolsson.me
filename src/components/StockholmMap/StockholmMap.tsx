@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift2 } from "@react-three/postprocessing";
 import { WhipBlur } from "./WhipBlur";
+import { RoutePops } from "./RoutePops";
 import { flightCtx, tripSeconds } from "./flight";
 import { useControls, folder, button, Leva } from "leva";
 import {
@@ -200,7 +201,26 @@ const City = React.memo(function City({
   );
 });
 
-export const StockholmMap = (): React.JSX.Element => {
+/*
+ * On its own page (/lab/stockholm) the map has its own controls: Play, the zoom slider, the
+ * chips, the arrow keys, the scroll wheel and the Tweak panel. Embedded in the site it's just the
+ * picture: the page tells it where to be (`place`: a workplace's id from chapters.ts, or
+ * "overview") or to tour all of them slowly on its own (`tour`), and the page scrolls normally
+ * over it. Tweak still opens there with ?tweak in the address.
+ */
+export interface StockholmMapProps {
+  embedded?: boolean;
+  place?: string;
+  tour?: boolean;
+}
+// seconds the embedded tour rests at each place
+const TOUR_PAUSE = 6;
+
+export const StockholmMap = ({
+  embedded = false,
+  place = "overview",
+  tour = false
+}: StockholmMapProps = {}): React.JSX.Element => {
   const [city, setCity] = React.useState<CityScene | null>(null);
   const [data, setData] = React.useState<CityData | null>(null);
   const clock = React.useMemo(createLifeClock, []);
@@ -746,6 +766,8 @@ export const StockholmMap = (): React.JSX.Element => {
   );
 
   React.useEffect(() => {
+    // embedded, the arrow keys belong to the page
+    if (embedded) return;
     const onKey = (e: KeyboardEvent) => {
       // leave arrows alone in Tweak panel fields and other text inputs
       const el = e.target as HTMLElement;
@@ -766,7 +788,28 @@ export const StockholmMap = (): React.JSX.Element => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo, stops]);
+  }, [goTo, stops, embedded]);
+
+  // Embedded: fly to the place the page asks for, or tour every place slowly, round and round.
+  React.useEffect(() => {
+    if (!embedded || !city) return;
+    if (tour) {
+      let alive = true;
+      const loop = () => {
+        if (alive)
+          runLegs([...tourLegs(stops, TOUR_PAUSE), { wait: TOUR_PAUSE }], loop);
+      };
+      loop();
+      return () => {
+        alive = false;
+        stopTrip();
+      };
+    }
+    const i = CHAPTERS.findIndex(c => c.id === place);
+    runLegs([{ to: Math.max(i, 0) }]);
+  }, [embedded, city, tour, place, stops, runLegs, stopTrip]);
+  const tweak =
+    !embedded || new URLSearchParams(window.location.search).has("tweak");
 
   React.useEffect(() => {
     if (!playing) return;
@@ -782,11 +825,16 @@ export const StockholmMap = (): React.JSX.Element => {
   const focus = view.to || view.from;
 
   return (
-    <div className="sm-layout" style={{ background: look.background }}>
-      <Leva collapsed={false} titleBar={{ title: "Tweak" }} />
+    <div
+      className={embedded ? "sm-layout sm-embedded" : "sm-layout"}
+      style={{ background: look.background }}
+    >
+      <Leva hidden={!tweak} collapsed={false} titleBar={{ title: "Tweak" }} />
       <section
         className="sm-stage"
         onWheel={e => {
+          // embedded, the wheel scrolls the page
+          if (embedded) return;
           setPlaying(false);
           stopTrip();
           const nav = navRef.current;
@@ -830,6 +878,7 @@ export const StockholmMap = (): React.JSX.Element => {
                 castShadows={drawn}
               />
               <City city={city} data={data} look={look} navRef={navRef} />
+              <RoutePops data={data} heroes={city.heroes} navRef={navRef} />
             </LifeClockContext.Provider>
             <LabelProjector
               heroes={city.heroes}
@@ -871,7 +920,7 @@ export const StockholmMap = (): React.JSX.Element => {
             onGone={() => setPosterDone(true)}
           />
         )}
-        {city && look.pins && look.labels && (
+        {city && !embedded && look.pins && look.labels && (
           <div className="sm-labels">
             {city.heroes.map((h, i) => (
               <div
@@ -886,7 +935,7 @@ export const StockholmMap = (): React.JSX.Element => {
             ))}
           </div>
         )}
-        <div className="sm-timeline">
+        <div className="sm-timeline" hidden={embedded}>
           <button
             className="sm-play"
             onClick={() => {

@@ -36,8 +36,8 @@ import { createNav, Leg, Nav, placeOf, tourLegs } from "./nav";
 import { resetControls } from "./levaDefaults";
 import { loadCityText, MapPoster, posterReady } from "./MapPoster";
 import { loadCity } from "./cityLoader";
-import { NightDriver, NightSky } from "./Night";
-import { nightLook, nightUniforms } from "./night";
+import { DuskDriver, DuskSky } from "./Dusk";
+import { duskLook, duskUniforms } from "./dusk";
 import "./StockholmMap.css";
 
 const paletteOf = (look: Look): string[] => [
@@ -118,8 +118,8 @@ const City = React.memo(function City({
   const buildingMat = useBuildingMaterial(palette, windowLook(look));
   return (
     <group>
-      {/* the sky light: the Light folder's by day, navy and dimmer at night (Night.tsx) */}
-      <NightSky
+      {/* the sky light: the Light folder's by day, lavender over warm ground at dusk (Dusk.tsx) */}
+      <DuskSky
         sky={look.skyLight}
         ground={look.groundLight}
         ambient={look.ambient}
@@ -222,8 +222,8 @@ export interface StockholmMapProps {
   embedded?: boolean;
   place?: string;
   tour?: boolean;
-  // the night look (the site's dark mode); left out, the Night folder's mode decides
-  night?: boolean;
+  // the dusk look (the site's dark mode); left out, the Dusk folder's mode decides
+  dusk?: boolean;
 }
 
 // Is the page in dark mode (ThemeProvider's .dark on <html>)? Follows it live.
@@ -249,7 +249,7 @@ export const StockholmMap = ({
   embedded = false,
   place = "overview",
   tour = false,
-  night: nightProp
+  dusk: duskProp
 }: StockholmMapProps = {}): React.JSX.Element => {
   const [city, setCity] = React.useState<CityScene | null>(null);
   const [data, setData] = React.useState<CityData | null>(null);
@@ -625,36 +625,56 @@ export const StockholmMap = ({
       labels: false,
       glaze: { value: true, label: "brand color" }
     }),
-    // the night look (night.ts): the site's dark mode, or set here; lamps and car lights have
-    // theirs in the same folder (Streets, Life)
-    Night: folder(
+    // the dusk look (dusk.ts): golden hour for the site's dark mode, or set here; lamps and car
+    // lights have theirs in the same folder (Streets, Life)
+    Dusk: folder(
       {
-        nightMode: {
+        duskMode: {
           value: "theme",
-          options: ["theme", "day", "night"],
+          options: ["theme", "day", "dusk"],
           label: "mode"
         },
-        nightFade: {
+        duskFade: {
           value: 1,
           min: 0,
           max: 4,
           step: 0.1,
-          label: "day to night (s)"
+          label: "day to dusk (s)"
         },
-        nightBackground: { value: "#0E1630", label: "sky" },
-        nightSky: { value: "#2A3A6E", label: "sky light" },
-        nightGround: { value: "#0C0F1A", label: "ground light" },
-        nightAmbient: {
-          value: 0.55,
+        duskSun: { value: "#FF9A5C", label: "sun color" },
+        duskSunStrength: {
+          value: 2.7,
+          min: 0,
+          max: 6,
+          step: 0.05,
+          label: "sun"
+        },
+        duskElevation: {
+          value: 13,
+          min: 3,
+          max: 45,
+          step: 1,
+          label: "sun height (°)"
+        },
+        duskSky: { value: "#9C9EE0", label: "sky light" },
+        duskGround: { value: "#D99A7E", label: "ground light" },
+        duskAmbient: {
+          value: 0.95,
           min: 0,
           max: 3,
           step: 0.05,
           label: "sky light strength"
         },
-        moonColor: { value: "#7F98E0", label: "moon color" },
-        moon: { value: 0.32, min: 0, max: 4, step: 0.05, label: "moon" },
+        duskBackground: { value: "#D8A7B2", label: "background" },
+        duskWash: {
+          value: 1,
+          min: 0,
+          max: 1.5,
+          step: 0.05,
+          label: "sky wash"
+        },
         litShare: {
-          value: 0.42,
+          value: 0.16,
           min: 0,
           max: 1,
           step: 0.01,
@@ -662,14 +682,14 @@ export const StockholmMap = ({
         },
         litColor: { value: "#FFC56E", label: "window light" },
         windowGlow: {
-          value: 1.1,
+          value: 0.75,
           min: 0,
           max: 3,
           step: 0.05,
           label: "window glow"
         },
         signGlow: {
-          value: 0.9,
+          value: 0.45,
           min: 0,
           max: 3,
           step: 0.05,
@@ -680,31 +700,33 @@ export const StockholmMap = ({
     )
   });
 
-  // night: the page's dark mode (the site passes it), or the Night folder's mode on its own page
+  // dusk: the page's dark mode (the site passes it), or the Dusk folder's mode on its own page
   const darkPage = useDarkPage();
-  const isNight =
-    nightProp ??
-    (look.nightMode === "night" || (look.nightMode === "theme" && darkPage));
+  const isDusk =
+    duskProp ??
+    (look.duskMode === "dusk" || (look.duskMode === "theme" && darkPage));
   React.useEffect(() => {
-    nightLook.fade = look.nightFade;
-    nightLook.background.set(look.nightBackground);
-    nightLook.sky.set(look.nightSky);
-    nightLook.ground.set(look.nightGround);
-    nightLook.ambient = look.nightAmbient;
-    nightLook.moonColor.set(look.moonColor);
-    nightLook.moon = look.moon;
-    nightLook.signGlow = look.signGlow;
-    nightUniforms.uLitShare.value = look.litShare;
-    nightUniforms.uLitColor.value.set(look.litColor);
-    nightUniforms.uWinGlow.value = look.windowGlow;
+    duskLook.fade = look.duskFade;
+    duskLook.sunColor.set(look.duskSun);
+    duskLook.sun = look.duskSunStrength;
+    duskLook.elevation = look.duskElevation;
+    duskLook.sky.set(look.duskSky);
+    duskLook.ground.set(look.duskGround);
+    duskLook.ambient = look.duskAmbient;
+    duskLook.background.set(look.duskBackground);
+    duskLook.signGlow = look.signGlow;
+    duskUniforms.uLitShare.value = look.litShare;
+    duskUniforms.uLitColor.value.set(look.litColor);
+    duskUniforms.uWinGlow.value = look.windowGlow;
   }, [
-    look.nightFade,
-    look.nightBackground,
-    look.nightSky,
-    look.nightGround,
-    look.nightAmbient,
-    look.moonColor,
-    look.moon,
+    look.duskFade,
+    look.duskSun,
+    look.duskSunStrength,
+    look.duskElevation,
+    look.duskSky,
+    look.duskGround,
+    look.duskAmbient,
+    look.duskBackground,
     look.signGlow,
     look.litShare,
     look.litColor,
@@ -987,7 +1009,7 @@ export const StockholmMap = ({
   return (
     <div
       className={embedded ? "sm-layout sm-embedded" : "sm-layout"}
-      style={{ background: isNight ? look.nightBackground : look.background }}
+      style={{ background: isDusk ? look.duskBackground : look.background }}
     >
       <Leva hidden={!tweak} collapsed={false} titleBar={{ title: "Tweak" }} />
       <section
@@ -1023,7 +1045,7 @@ export const StockholmMap = ({
             frameloop={warm ? "always" : "never"}
           >
             <color attach="background" args={[look.background]} />
-            <NightDriver on={isNight} />
+            <DuskDriver on={isDusk} />
             <FirstFrame onDrawn={() => setDrawn(true)} />
             <LifeClockDriver
               clock={clock}
@@ -1081,6 +1103,12 @@ export const StockholmMap = ({
             <Warmup onWarm={() => setWarm(true)} />
           </Canvas>
         )}
+        {/* dusk's sky: a soft peach-to-lavender wash over the picture, easing in with the light */}
+        <div
+          className="sm-dusk-wash"
+          data-on={isDusk || undefined}
+          style={{ "--dusk-wash": look.duskWash } as React.CSSProperties}
+        />
         {!posterDone && (
           <MapPoster
             message={loadMsg}

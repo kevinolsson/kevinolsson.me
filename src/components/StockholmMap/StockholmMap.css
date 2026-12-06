@@ -101,3 +101,28 @@
   color: #ffffff;
   border-color: #1d1d1b;
 }
+
+/* Dusk (dusk.ts): a soft sky gradient over the map, lavender at the top to peach at the bottom,
+   easing in with the light. --dusk-wash scales it (Tweak > Dusk > sky wash). */
+.sm-dusk-wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(150 140 230 / 0.42) 0%,
+    rgb(255 160 170 / 0.22) 55%,
+    rgb(255 185 130 / 0.3) 100%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+.sm-dusk-wash[data-on] {
+  opacity: var(--dusk-wash, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-dusk-wash {
+    transition: none;
+  }
+}

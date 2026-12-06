@@ -1074,7 +1074,7 @@ export const STREET_DEFAULTS = {
   // street trees only within this far of a workplace, unless everywhere
   treeRadius: 300,
   treesEverywhere: false,
-  // street lamps at night (Night.tsx): one every this many meters, both sides of the street
+  // street lamps at dusk (Dusk.tsx): one every this many meters, both sides of the street
   lampSpacing: 34
 };
 export interface StreetBake {
@@ -1082,7 +1082,7 @@ export interface StreetBake {
   curbs: THREE.BufferGeometry;
   crosswalks: THREE.BufferGeometry;
   trees: Placements;
-  // the street lamps' spots (shown at night only)
+  // the street lamps' spots (shown at dusk only)
   lamps: Placements;
 }
 // Is (x, y) within r of one of the centers (map meters)?

@@ -4,7 +4,7 @@ import { useControls } from "leva";
 import { CityData, Hero } from "./cityGeometry";
 import { Instances } from "./Instances";
 import { liftShader } from "./bridgeLift";
-import { NightLamps } from "./Night";
+import { DuskLamps } from "./Dusk";
 import {
   buildBand,
   buildCrosswalks,
@@ -95,8 +95,8 @@ export const Streets = ({
     streetTree3: { value: "#5DB244", label: "tree 3" },
     streetTrunk: { value: "#7A5A43", label: "trunk" }
   });
-  // street lamps, lit at night (Night.tsx); in the Night folder with the rest of the night look
-  const n = useControls("Night", {
+  // street lamps, just switching on at dusk (Dusk.tsx); in the Dusk folder with the rest of dusk
+  const n = useControls("Dusk", {
     lamps: { value: true, label: "street lamps" },
     lampSpacing: {
       value: D.lampSpacing,
@@ -122,7 +122,7 @@ export const Streets = ({
       label: "light pool (m)"
     },
     lampGlow: {
-      value: 0.55,
+      value: 0.28,
       min: 0,
       max: 1.5,
       step: 0.05,
@@ -235,7 +235,7 @@ export const Streets = ({
         </mesh>
       )}
       {n.lamps && (
-        <NightLamps
+        <DuskLamps
           spots={lamps}
           color={n.lampColor}
           size={n.lampSize}

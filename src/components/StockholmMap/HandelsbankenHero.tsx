@@ -1,5 +1,5 @@
 import React from "react";
-import { glowRef } from "./night";
+import { glowRef } from "./dusk";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { motion } from "./lifeClock";

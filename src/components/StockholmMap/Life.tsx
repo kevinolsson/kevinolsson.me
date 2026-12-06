@@ -6,7 +6,7 @@ import { CityData } from "./cityGeometry";
 import { useLifeClock } from "./lifeClock";
 import { laneNetFor, peopleNetFor, Movers, MoveLook, PathNet } from "./life";
 import { bridgeHeight } from "./bridgeLift";
-import { night } from "./night";
+import { dusk } from "./dusk";
 
 // Slider tops, three times the defaults. Room for that many is made once, so moving the
 // amount sliders only changes how many are drawn and never rebuilds anything.
@@ -168,9 +168,9 @@ const Traffic = ({ net }: { net: PathNet }) => {
     [car]
   );
 
-  // head and tail lights (night only): small glowing bars at the car's nose and tail, drawn with
+  // head and tail lights (dusk only): small glowing bars at the car's nose and tail, drawn with
   // the cars' own instance matrices, so they move with them for free
-  const { headlights: lightsOn } = useControls("Night", {
+  const { headlights: lightsOn } = useControls("Dusk", {
     headlights: { value: true, label: "car lights" }
   });
   const carLights = React.useMemo(() => {
@@ -261,13 +261,13 @@ const Traffic = ({ net }: { net: PathNet }) => {
     );
     car.mesh.count = n;
     flush(car.mesh, n);
-    // at night: head and tail lights, riding the cars' own matrices
-    const e = night.e;
+    // at dusk: subtle head and tail lights, riding the cars' own matrices
+    const e = dusk.e;
     const on = lightsOn && e > 0.01;
     carLights.mesh.visible = on;
     if (on) {
       carLights.mesh.count = n;
-      carLights.material.color.setScalar(e);
+      carLights.material.color.setScalar(0.55 * e);
     }
   });
 

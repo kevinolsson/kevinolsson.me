@@ -39,7 +39,7 @@ export const MapColumn = ({
   // animate width changes (only while sliding between pages, not on window resizes)
   slide: boolean;
 }): React.JSX.Element => {
-  // dark mode is night on the map
+  // dark mode is dusk on the map
   const { theme } = useTheme();
   const [inner, setInner] = React.useState(width);
   React.useEffect(() => {
@@ -79,7 +79,7 @@ export const MapColumn = ({
             embedded
             place={scene.place}
             tour={scene.tour}
-            night={theme === "dark"}
+            dusk={theme === "dark"}
           />
         </React.Suspense>
       </div>

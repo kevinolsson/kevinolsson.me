@@ -5,7 +5,7 @@ import { cameraAt, Nav } from "./nav";
 import { useFlightControls } from "./flightControls";
 import { flightCtx, isLongHop } from "./flight";
 import { motion, useLifeClock } from "./lifeClock";
-import { night, nightLook } from "./night";
+import { dusk, duskLook } from "./dusk";
 
 export type Look = Record<string, any>;
 export interface Keyframe {
@@ -79,7 +79,7 @@ export const CameraRig = React.memo(function CameraRig({
   const clock = useLifeClock();
   const sunNow = React.useRef(sunAt(1, look, look.azimuth));
   const day = React.useMemo(() => new THREE.Color(), []);
-  const dusk = React.useMemo(() => new THREE.Color(), []);
+  const sunset = React.useMemo(() => new THREE.Color(), []);
   const fc = useFlightControls();
   // the heroes read the trip from these (flight.ts tripNow)
   React.useLayoutEffect(() => {
@@ -206,17 +206,19 @@ export const CameraRig = React.memo(function CameraRig({
           cur.current.az
         );
       const s = sunNow.current;
+      // at dusk the sun sinks low behind us and turns orange-peach: warm walls, long shadows
+      const de = dusk.e;
       const saz = THREE.MathUtils.degToRad(s.az);
-      const sel = THREE.MathUtils.degToRad(s.el);
+      const sel = THREE.MathUtils.degToRad(
+        s.el + (duskLook.elevation - s.el) * de
+      );
       day.set(look.sunColor);
-      dusk.set(look.sunsetColor);
-      light.color.copy(day).lerp(dusk, s.warm);
+      sunset.set(look.sunsetColor);
+      light.color.copy(day).lerp(sunset, s.warm);
       light.intensity = look.sun * (1 + look.sunPunch * s.on);
-      // at night the sun gives way to a dim, cool moon (same place behind us, so shadows still read)
-      const ne = night.e;
-      if (ne > 0) {
-        light.color.lerp(nightLook.moonColor, ne);
-        light.intensity += (nightLook.moon - light.intensity) * ne;
+      if (de > 0) {
+        light.color.lerp(duskLook.sunColor, de);
+        light.intensity += (duskLook.sun - light.intensity) * de;
       }
       light.position.set(
         x + Math.sin(saz) * Math.cos(sel) * 3000,

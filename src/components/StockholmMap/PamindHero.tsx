@@ -1,5 +1,5 @@
 import React from "react";
-import { nightGlow, nightWindows } from "./night";
+import { duskGlow, duskWindows } from "./dusk";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { folder, useControls } from "leva";
@@ -535,8 +535,8 @@ export const PamindHero = ({
       deck: new THREE.MeshLambertMaterial({ color: "#A3A7AC" }),
       ledge: new THREE.MeshLambertMaterial({ flatShading: true }),
       roof: new THREE.MeshLambertMaterial(),
-      // lit windows glow at night (night.ts)
-      windows: nightWindows(new THREE.MeshLambertMaterial())
+      // lit windows glow a little at dusk (dusk.ts)
+      windows: duskWindows(new THREE.MeshLambertMaterial())
     }),
     []
   );
@@ -678,8 +678,8 @@ export const PamindHero = ({
     () => () => Object.values(noteMats).forEach(m => m.dispose()),
     [noteMats]
   );
-  // at night the notification sign is lit like a billboard (night.ts)
-  React.useEffect(() => nightGlow(noteMats.card, "#FFF1DC", 0.32), [noteMats]);
+  // at dusk the notification sign glows gently, like a lit billboard (dusk.ts)
+  React.useEffect(() => duskGlow(noteMats.card, "#FFF1DC", 0.32), [noteMats]);
   const noteRef = React.useRef<THREE.Group>(null);
 
   /*

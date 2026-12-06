@@ -1,5 +1,5 @@
 import React from "react";
-import { nightWindows } from "./night";
+import { duskWindows } from "./dusk";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { folder, useControls } from "leva";
@@ -903,8 +903,8 @@ export const UbiquitiHero = ({
       wood: new THREE.MeshLambertMaterial({ color: "#B98A5E" }),
       rope: new THREE.MeshLambertMaterial({ color: "#3A3D42" }),
       gondola: new THREE.MeshLambertMaterial({ flatShading: true }),
-      // lit windows glow at night (night.ts)
-      windows: nightWindows(new THREE.MeshLambertMaterial()),
+      // lit windows glow a little at dusk (dusk.ts)
+      windows: duskWindows(new THREE.MeshLambertMaterial()),
       screen: new THREE.MeshLambertMaterial({ emissiveIntensity: 0 }),
       mark: new THREE.MeshLambertMaterial({
         color: "#FFFFFF",

@@ -2,29 +2,29 @@ import React from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Placements } from "./cityGeometry";
-import { night, nightLook, stepNight, updateGlows } from "./night";
+import { dusk, duskLook, stepDusk, updateGlows } from "./dusk";
 import { motion } from "./lifeClock";
 import { SIDEWALK_Y } from "./streetGeometry";
 
 /*
- * Eases the night toward `on` (night.ts) and updates the glowing signs. Mounted once in the map.
+ * Eases dusk toward `on` (dusk.ts) and updates the glowing signs. Mounted once in the map.
  */
-export const NightDriver = ({ on }: { on: boolean }) => {
+export const DuskDriver = ({ on }: { on: boolean }) => {
   React.useEffect(() => {
-    night.target = on ? 1 : 0;
+    dusk.target = on ? 1 : 0;
   }, [on]);
   useFrame((_, dt) => {
-    stepNight(dt, motion.reduced);
+    stepDusk(dt, motion.reduced);
     updateGlows();
   });
   return null;
 };
 
 /*
- * The sky light and the background: by day the Light folder's sky and ground light, at night a
- * navy sky over a dark ground, dimmer; the background turns deep navy.
+ * The sky light and the background: by day the Light folder's sky and ground light; at dusk a
+ * lavender sky over warm ground, so the shadow sides go cool; the background turns dusky rose.
  */
-export const NightSky = ({
+export const DuskSky = ({
   sky,
   ground,
   ambient,
@@ -51,15 +51,15 @@ export const NightSky = ({
     day.background.set(background);
   }, [day, sky, ground, background]);
   useFrame(() => {
-    const e = night.e;
+    const e = dusk.e;
     const h = ref.current;
     if (h) {
-      h.color.copy(day.sky).lerp(nightLook.sky, e);
-      h.groundColor.copy(day.ground).lerp(nightLook.ground, e);
-      h.intensity = ambient + (nightLook.ambient - ambient) * e;
+      h.color.copy(day.sky).lerp(duskLook.sky, e);
+      h.groundColor.copy(day.ground).lerp(duskLook.ground, e);
+      h.intensity = ambient + (duskLook.ambient - ambient) * e;
     }
     if (scene.background instanceof THREE.Color)
-      scene.background.copy(day.background).lerp(nightLook.background, e);
+      scene.background.copy(day.background).lerp(duskLook.background, e);
   });
   return <hemisphereLight ref={ref} args={[sky, ground, ambient]} />;
 };
@@ -86,11 +86,12 @@ const head = new THREE.OctahedronGeometry(0.5, 0);
 const pool = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
 /*
- * Street lamps, at night only: a small glowing head up on a post's height and a soft pool of
- * light on the sidewalk under it. No real lights, just two instanced meshes that fade in with the
- * night. Spots come from the street bake (streetGeometry, buildStreetTrees at the lamp spacing).
+ * Street lamps, just switching on at dusk: a small glowing head up on a post's height and a soft
+ * pool of light on the sidewalk under it. No real lights, just two instanced meshes that fade in
+ * with the dusk. Spots come from the street bake (streetGeometry, buildStreetTrees at the lamp
+ * spacing).
  */
-export const NightLamps = ({
+export const DuskLamps = ({
   spots,
   color,
   size,
@@ -151,13 +152,14 @@ export const NightLamps = ({
   }, [spots, size, poolSize, height]);
   let shown = -1;
   useFrame(() => {
-    const e = night.e;
+    const e = dusk.e;
     if (e === shown) return;
     shown = e;
     const on = e > 0.01;
     if (heads.current) heads.current.visible = on;
     if (pools.current) pools.current.visible = on;
-    mats.head.color.copy(base).multiplyScalar(0.4 + 0.6 * e);
+    // just switching on: soft, not full night
+    mats.head.color.copy(base).multiplyScalar(0.25 + 0.45 * e);
     mats.pool.color.copy(base);
     mats.pool.opacity = poolGlow * e;
   });

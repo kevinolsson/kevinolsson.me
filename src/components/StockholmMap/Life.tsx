@@ -114,7 +114,15 @@ const shade = (darkness: number) =>
 const Traffic = ({ net }: { net: PathNet }) => {
   const clock = useLifeClock();
   const c = useControls("Traffic", {
-    cars: { value: 7000, min: 0, max: MAX_CARS, step: 100, label: "amount" },
+    // cars per km of road (busier roads count more, life.ts CAR_WEIGHT): a density, so trimming or
+    // growing the map keeps the streets as busy as they were
+    carDensity: {
+      value: 11,
+      min: 0,
+      max: 40,
+      step: 0.5,
+      label: "amount (per km)"
+    },
     carSize: { value: 1.25, min: 0.5, max: 3, step: 0.05, label: "size" },
     carJunctions: { value: true, label: "continue at junctions" },
     streak: { value: 1, min: 0, max: 3, step: 0.05, label: "streak" },
@@ -139,6 +147,8 @@ const Traffic = ({ net }: { net: PathNet }) => {
   });
 
   const movers = React.useMemo(() => new Movers(net, MAX_CARS, true, 7), [net]);
+  // the roads' length, weighted by how busy each class is (km)
+  const roadKm = net.n ? net.pick[net.n - 1] / 1000 : 0;
   const car = React.useMemo(() => {
     const { geometry, part } = boxes([
       [-2.2, 0, -0.92, 2.2, 0.95, 0.92, BODY, BODY],
@@ -202,7 +212,7 @@ const Traffic = ({ net }: { net: PathNet }) => {
     []
   );
   useFrame(() => {
-    const n = Math.min(c.cars, MAX_CARS);
+    const n = Math.min(Math.round(c.carDensity * roadKm), MAX_CARS);
     movers.junctions = c.carJunctions;
     look.size = c.carSize;
     look.streak = c.streak;

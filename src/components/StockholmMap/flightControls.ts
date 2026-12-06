@@ -43,7 +43,8 @@ export const useFlightControls = () =>
         max: 1500,
         step: 10,
         label: "long hop: next one rises within (m)"
-      }
+      },
+      smoothLong: { value: true, label: "long hop: smooth sun and traffic" }
     },
     { collapsed: true }
   );

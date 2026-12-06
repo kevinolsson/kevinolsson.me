@@ -1,6 +1,7 @@
 import React from "react";
 import { useFrame } from "@react-three/fiber";
 import { useControls } from "leva";
+import { flightCtx } from "./flight";
 
 /*
  * One clock for everything that lives in the city (cars, people, boats).
@@ -56,7 +57,8 @@ export const LifeClockDriver = ({
 }: {
   clock: LifeClock;
   tRef: React.RefObject<number>;
-  // true while a trip plays: life then moves in steps of 1 / fps seconds (the camera stays smooth)
+  // true while a trip plays: life then moves in steps of 1 / fps seconds (the camera stays smooth),
+  // except on a long hop with smooth sun and traffic on
   stepping: () => boolean;
   fps: number;
 }) => {
@@ -93,7 +95,8 @@ export const LifeClockDriver = ({
     clock.boost = 1 + (c.travelBoost - 1) * clock.travel;
     let step = dt;
     clock.tick = true;
-    if (stepping()) {
+    // on a long hop the sun and the traffic stay smooth (Flight settings); the heroes still step
+    if (stepping() && !flightCtx.smoothNow) {
       held.current += dt;
       if (held.current < 1 / fps - 0.002) {
         step = 0;

@@ -23,6 +23,8 @@ export interface FlightSettings {
   goneBy: number;
   // long hops: the hero ahead starts rising once the camera is this close (m)
   riseWithin: number;
+  // long hops: the sun and the traffic move smoothly (else in timelapse steps like short hops)
+  smoothLong: boolean;
 }
 
 export const hopLength = (a: Keyframe, b: Keyframe) =>
@@ -65,6 +67,8 @@ export const flightCtx: {
   settings: FlightSettings;
   // workplace to workplace (s), the Camera folder's
   flyTime: number;
+  // a long hop is under way and the life clock should not step (set every frame)
+  smoothNow: boolean;
 } = {
   keys: [],
   settings: {
@@ -73,9 +77,11 @@ export const flightCtx: {
     ramp: 0,
     timed: false,
     goneBy: 150,
-    riseWithin: 350
+    riseWithin: 350,
+    smoothLong: false
   },
-  flyTime: 2.6
+  flyTime: 2.6,
+  smoothNow: false
 };
 
 export interface Trip {

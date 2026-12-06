@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { cameraAt, Nav } from "./nav";
 import { useFlightControls } from "./flightControls";
-import { flightCtx } from "./flight";
+import { flightCtx, isLongHop } from "./flight";
 import { useLifeClock } from "./lifeClock";
 
 export type Look = Record<string, any>;
@@ -80,6 +80,17 @@ export const CameraRig = React.memo(function CameraRig({
   useFrame((_, dt) => {
     const nav = navRef.current;
     const target = cameraAt(nav, keys, look.flightArc, fc);
+    // a long hop under way: the life clock and the sun stay smooth (read next frame)
+    const a = keys[nav.from];
+    const b = keys[nav.to];
+    flightCtx.smoothNow =
+      fc.smoothLong &&
+      nav.from > 0 &&
+      nav.to > 0 &&
+      nav.from !== nav.to &&
+      !!a &&
+      !!b &&
+      isLongHop(a, b, fc);
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
     const k = 1 - Math.exp(-dt * 10);

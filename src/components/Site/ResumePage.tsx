@@ -1,6 +1,7 @@
 import React from "react";
 import { Meta } from "../Meta/Meta";
 import { Avatar } from "../Avatar/Avatar";
+import { Flag } from "./Flag";
 import { ChipArray } from "../ChipArray/ChipArray";
 import { FavoriteBorderIcon } from "../Icons/MaterialIcons";
 import {
@@ -63,6 +64,7 @@ const RoleSection = ({ role }: { role: Role }): React.JSX.Element => {
           <div className="type-body1 text-foreground/80">{role.title}</div>
           <div className="type-body2 text-foreground/70">
             {role.dates} · {role.location}
+            <Flag place={role.location} />
           </div>
           {role.before && (
             <div className="type-body2 text-foreground/70">{role.before}</div>
@@ -114,7 +116,10 @@ const EducationEntry = ({
         </div>
         <div ref={textRef}>
           <h3 className="m-0 site-h3 text-foreground">{e.school}</h3>
-          <div className="type-body2 text-foreground/70">{e.place}</div>
+          <div className="type-body2 text-foreground/70">
+            {e.place}
+            <Flag place={e.place} />
+          </div>
         </div>
       </div>
       <p className="mt-6 mb-2 type-body1 text-foreground">{e.degree}</p>

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { folder, useControls } from "leva";
 import logoSvg from "./assets/ubiquiti-logomark.svg?raw";
+import wordSvg from "./assets/ubiquiti-wordmark.svg?raw";
 import { CityBuilding, Hero, hash, normalizePolygon } from "./cityGeometry";
 import { useBuildingMaterial } from "./buildingMaterial";
 import { Look } from "./CameraRig";
@@ -33,22 +34,22 @@ import {
   XZ
 } from "./construction";
 import { svgLetters } from "./heroLetters";
+import { Crowd, CrowdRig, Person } from "./people";
 
 /*
- * Ubiquiti, exaggerated (from Kevin's sketch and his home mini rack): the Epicenter block 30%
- * taller, in white, with a niche at its front-right corner holding a giant mini rack (black steel
- * posts, rails with bolt holes, beams, and the rack's two handles up on the roof) full of white
- * gear: the gateway, the switch with blinking ports and white patch cables, a shelf of small boxes
- * with a Pi board, and the NAS with its blue display. A band of top floors spans the whole front over
- * it. On the roof, a round pavilion: a glass drum under a giant UniFi access point turned dome up,
- * its blue light ring round the top and the U logomark big in the middle.
+ * Ubiquiti, exaggerated (from Kevin's sketches and his home mini rack): the Epicenter block 30%
+ * taller, in Ubiquiti blue, with the full logo raised in white across its top band, and a niche at its
+ * front-right corner, framed by a black steel bar, holding a giant toy mini rack: a black frame
+ * with square rail holes and chunky white gear (patch panel with colorful patch cables, switch
+ * with blinking ports, gateway with its screen, a shelf with a Pi tower, a mini PC and a cloud key,
+ * the NAS with its drive bays, a power strip) and two tiny technicians, one up a ladder. On the
+ * roof a round pavilion: a drum under a giant UniFi access point turned dome up, its light ring
+ * and a small grey U on top, inside a wood deck where people lounge.
  *
- * Arriving plays the construction: trucks roll in and two cranes go up, the old block comes down
- * floor by floor, the building rises on one floor clock inside one scaffold while the rack's frame
- * rises beside it (the rack is its own frame, its opening stays clear), the gear slides into the
- * rack from the front, bottom unit first, the pavilion's drum rises on the roof and the access point
- * drops on as its roof, the cables grow in, the lights come on (the ring too), the scaffold comes
- * off and the logo pops. Leaving plays it backwards. Owns the "Ubiquiti" Tweak folder.
+ * Arriving plays the construction: trucks and cranes, the old block down floor by floor, the
+ * building and the rack frame up on one floor clock inside one scaffold, the pavilion on the roof,
+ * the gear sliding into the rack from the front, cables growing in, lights on, the scaffold off with
+ * the logo popping out behind it, then the deck and people walking out. Owns the "Ubiquiti" folder.
  */
 
 const UI_BLUE = "#006FFF";
@@ -59,18 +60,22 @@ const DEMO_FROM = 0.02;
 const DEMO_TO = 0.1;
 const GROW_FROM = 0.1;
 const GROW_TO = 0.42;
-const DRUM_FROM = 0.42; // the pavilion's drum stacks its floors on the roof
+const DRUM_FROM = 0.42;
 const DRUM_TO = 0.5;
-const DOME_AT = 0.51; // the access point drops on as its roof
+const DOME_AT = 0.51;
 const GEAR_FROM = 0.4; // the units slide in one after another...
-const GEAR_STEP = 0.05; // ...this far apart, each taking this long
+const GEAR_STEP = 0.035; // ...this far apart, each taking this long
 const CABLES_FROM = 0.6;
 const CABLES_TO = 0.68;
 const LIGHTS_AT = 0.66;
 const SCAFFOLD_DOWN_FROM = 0.64;
 const SCAFFOLD_DOWN_TO = 0.76;
-const LOGO_FROM = 0.76;
-const LOGO_TO = 0.84;
+const LOGO_FROM = 0.7;
+const LOGO_TO = 0.8;
+const DECK_AT = 0.78;
+const FURNITURE_AT = 0.81;
+const CROWD_FROM = 0.84;
+const CROWD_TO = 0.96;
 const CRANE_DOWN_FROM = 0.78;
 const CRANE_DOWN_TO = 0.86;
 const TRUCKS_OUT = 0.8;
@@ -78,7 +83,9 @@ const ROAD_Y = 1.0;
 // spring slots
 const PIN = 0;
 const DOME = 1;
-const LOGO = 2;
+const DECK = 2;
+const FURNITURE = 3;
+const LOGO = 4;
 
 /*
  * The site, in map meters (x east, y north): trucks park on the street along the front, on the
@@ -112,7 +119,20 @@ const CRANES: XZ[] = [
   [448, 172]
 ];
 
-const LOGO_SHAPES = svgLetters(logoSvg);
+const MARK = svgLetters(logoSvg);
+const WORD = svgLetters(wordSvg);
+
+// patch cable colors, a toy box of them
+const PATCH = [
+  "#2E6BFF",
+  "#F2C230",
+  "#3CC46A",
+  "#E8412F",
+  "#FFFFFF",
+  "#2E6BFF",
+  "#F2C230",
+  "#3CC46A"
+];
 
 const useUbiquitiControls = () =>
   useControls("Ubiquiti", {
@@ -147,9 +167,9 @@ const useUbiquitiControls = () =>
           step: 0.1,
           label: "window bay (m)"
         },
-        walls: { value: "#F1F1EE", label: "walls" },
-        trim: { value: "#C9CCD1", label: "roof edge" },
-        glass: { value: "#9DB4C4", label: "windows" },
+        walls: { value: UI_BLUE, label: "walls" },
+        trim: { value: "#E9EEF6", label: "roof edge" },
+        glass: { value: "#BFD8FF", label: "windows" },
         lit: { value: "#FFE3A3", label: "lit windows" },
         litShare: {
           value: 0.15,
@@ -157,6 +177,27 @@ const useUbiquitiControls = () =>
           max: 1,
           step: 0.01,
           label: "lit share"
+        }
+      },
+      { collapsed: true }
+    ),
+    Logo: folder(
+      {
+        logo: true,
+        logoColor: { value: "#FFFFFF", label: "color" },
+        logoHeight: {
+          value: 5.4,
+          min: 1,
+          max: 20,
+          step: 0.1,
+          label: "height (m)"
+        },
+        logoDepth: {
+          value: 1,
+          min: 0.2,
+          max: 4,
+          step: 0.1,
+          label: "raised (m)"
         }
       },
       { collapsed: true }
@@ -178,22 +219,23 @@ const useUbiquitiControls = () =>
           label: "width (m)"
         },
         rackDepth: {
-          value: 20,
+          value: 18,
           min: 8,
           max: 60,
           step: 0.5,
           label: "depth (m)"
         },
         sideWall: {
-          value: 3,
+          value: 6,
           min: 0,
           max: 15,
           step: 0.5,
           label: "wall right of it (m)"
         },
-        steel: { value: "#1B1C1F", label: "steel" },
+        steel: { value: "#1C1D20", label: "steel" },
         gear: { value: "#F4F4F2", label: "gear" },
-        display: { value: "#2E6BFF", label: "NAS display" }
+        screen: { value: "#2E6BFF", label: "screens" },
+        techs: { value: true, label: "technicians" }
       },
       { collapsed: true }
     ),
@@ -216,15 +258,23 @@ const useUbiquitiControls = () =>
         },
         apColor: { value: "#F7F7F5", label: "dome" },
         ring: { value: "#3B8BFF", label: "light ring" },
-        apGlass: { value: "#9CC7E6", label: "glass" },
-        mark: { value: UI_BLUE, label: "U" },
-        logoSize: {
-          value: 0.8,
-          min: 0.2,
+        drumColor: { value: "#9CC7E6", label: "drum" },
+        mark: { value: "#BFC2C6", label: "U" },
+        markSize: {
+          value: 0.3,
+          min: 0.1,
           max: 1,
           step: 0.01,
           label: "U size (of the dome)"
         }
+      },
+      { collapsed: true }
+    ),
+    Deck: folder(
+      {
+        deck: { value: true, label: "roof deck" },
+        deckWood: { value: "#B98A5E", label: "decking" },
+        people: { value: 30, min: 0, max: 80, step: 1 }
       },
       { collapsed: true }
     ),
@@ -485,14 +535,23 @@ export const UbiquitiHero = ({
       trim: new THREE.MeshLambertMaterial({ flatShading: true }),
       steel: new THREE.MeshLambertMaterial({ flatShading: true }),
       gear: new THREE.MeshLambertMaterial({ flatShading: true }),
-      port: new THREE.MeshLambertMaterial({ color: "#2B2D31" }),
-      bolt: new THREE.MeshLambertMaterial({ color: "#4A4D52" }),
-      whiteCable: new THREE.MeshLambertMaterial({ color: "#F7F7F5" }),
-      blackCable: new THREE.MeshLambertMaterial({ color: "#141517" }),
+      unit: new THREE.MeshLambertMaterial({ color: "#26282C" }),
+      port: new THREE.MeshLambertMaterial({ color: "#3A3D42" }),
+      hole: new THREE.MeshLambertMaterial({ color: "#8E9399" }),
+      silver: new THREE.MeshLambertMaterial({ color: "#C9CDD2" }),
+      board: new THREE.MeshLambertMaterial({ color: "#2F8F46" }),
+      brass: new THREE.MeshLambertMaterial({ color: "#C9A14A" }),
+      fan: new THREE.MeshLambertMaterial({ color: "#1E1F22" }),
+      wood: new THREE.MeshLambertMaterial({ color: "#B98A5E" }),
       windows: new THREE.MeshLambertMaterial(),
+      screen: new THREE.MeshLambertMaterial(),
       leds: new THREE.MeshBasicMaterial({ toneMapped: false }),
-      display: new THREE.MeshLambertMaterial(),
-      bars: new THREE.MeshBasicMaterial({ toneMapped: false })
+      bars: new THREE.MeshBasicMaterial({
+        color: "#D6E6FF",
+        toneMapped: false
+      }),
+      blackCable: new THREE.MeshLambertMaterial({ color: "#16171A" }),
+      ring: new THREE.MeshLambertMaterial({ emissiveIntensity: 0 })
     }),
     []
   );
@@ -501,15 +560,21 @@ export const UbiquitiHero = ({
     mats.trim.color.set(c.trim);
     mats.steel.color.set(c.steel);
     mats.gear.color.set(c.gear);
-    mats.display.color.set(c.display);
-    mats.display.emissive.set(c.display);
-    mats.display.emissiveIntensity = 0.6;
-    mats.bars.color.set("#CFE0FF");
-  }, [mats, c.walls, c.trim, c.steel, c.gear, c.display]);
+    mats.screen.color.set(c.screen);
+    mats.screen.emissive.set(c.screen);
+    mats.screen.emissiveIntensity = 0.55;
+    mats.ring.color.set(c.ring);
+    mats.ring.emissive.set(c.ring);
+  }, [mats, c.walls, c.trim, c.steel, c.gear, c.screen, c.ring]);
   React.useEffect(
     () => () => Object.values(mats).forEach(m => m.dispose()),
     [mats]
   );
+  const patchMats = React.useMemo(
+    () => PATCH.map(col => new THREE.MeshLambertMaterial({ color: col })),
+    []
+  );
+  React.useEffect(() => () => patchMats.forEach(m => m.dispose()), [patchMats]);
 
   const az = THREE.MathUtils.degToRad(look.azimuth);
   const fh = look.floorHeight;
@@ -517,10 +582,11 @@ export const UbiquitiHero = ({
   const band = Math.min(c.bandFloors, floors - 2);
   const H = floors * fh;
   const Hr = (floors - band) * fh;
-  // the rack stands on a base of plain floors (hidden behind the block in front anyway)
+  const bandH = band * fh;
   const podium = Math.max(0, Math.min(c.podiumFloors, floors - band - 3)) * fh;
   const rackH = Hr - podium;
   const drumH = c.drumFloors * fh;
+  const roofY = H + 0.6; // on top of the roof slab
   const oldTop = Math.max(building.h, 3);
 
   const pl = React.useMemo(
@@ -540,6 +606,17 @@ export const UbiquitiHero = ({
           [pl.uS, pl.vF]
         ] as UV[]
       ).map(([u, v]) => placeUV(pl, u, v)),
+    [pl]
+  );
+  const toUV = React.useCallback(
+    (x: number, z: number): UV => {
+      const dx = x - pl.ox;
+      const dz = z - pl.oz;
+      return [
+        dx * Math.cos(pl.yaw) - dz * Math.sin(pl.yaw),
+        dx * Math.sin(pl.yaw) + dz * Math.cos(pl.yaw)
+      ];
+    },
     [pl]
   );
 
@@ -563,7 +640,7 @@ export const UbiquitiHero = ({
       );
       room = Math.min(room, Math.hypot(ax + dx * t - cx, az0 + dz * t - cz));
     }
-    const R = Math.min(c.apRadius, room - 1);
+    const R = Math.min(c.apRadius, room - 6);
     return R > 4 ? { x: cx, z: cz, R } : null;
   }, [pl, building, c.apRadius]);
   const drumR = ap ? ap.R * 0.82 : 0;
@@ -608,8 +685,104 @@ export const UbiquitiHero = ({
       ),
     [pl, nicheRing, H, Hr, podium, lift, ap, c.pavilion, drumR, drumH]
   );
-  const geo = React.useMemo(
-    () => ({
+
+  // ---- the roof deck round the pavilion, in the building's frame around the pavilion's center
+  const deck = React.useMemo(() => {
+    if (!ap || !c.deck) return null;
+    const [au, av] = toUV(ap.x, ap.z);
+    const R = ap.R;
+    let poly: UV[] = [
+      [au - R - 9, av - R - 6],
+      [au + R + 9, av - R - 6],
+      [au + R + 9, av + R + 9],
+      [au - R - 9, av + R + 9]
+    ];
+    // inside the roof (1.5 m in from its edges) and clear of the band over the niche
+    const roof = normalizePolygon(building.r).outer.map(q => toUV(q.x, -q.y));
+    const sign = Math.sign(ringArea(roof as XZ[])) || 1;
+    for (let i = 0; i < roof.length; i++) {
+      const a = roof[i];
+      const b = roof[(i + 1) % roof.length];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      // inward normal
+      const nu = (-sign * (b[1] - a[1])) / len;
+      const nv = (sign * (b[0] - a[0])) / len;
+      poly = clip(poly, q => (q[0] - a[0]) * nu + (q[1] - a[1]) * nv - 1.5);
+    }
+    poly = clip(poly, q => pl.uS - 2 - q[0]);
+    if (poly.length < 3) return null;
+    const local = poly.map(([u, v]): UV => [u - au, v - av]);
+    // furniture: a row of loungers along the front, two lounge corners, planters
+    const us = local.map(q => q[0]);
+    const vs = local.map(q => q[1]);
+    const u0 = Math.min(...us);
+    const u1 = Math.max(...us);
+    const v0 = Math.min(...vs);
+    const v1 = Math.max(...vs);
+    const inside = (u: number, v: number, m: number) =>
+      [
+        [u - m, v - m],
+        [u + m, v - m],
+        [u + m, v + m],
+        [u - m, v + m]
+      ].every(([x, y]) => inRing(x, y, local as XZ[]));
+    const clearOfDrum = (u: number, v: number, m: number) =>
+      Math.hypot(u, v) > drumR + m;
+    const loungers: UV[] = [];
+    for (let u = u0 + 3; u <= u1 - 3; u += 3.2) {
+      const v = v1 - 3;
+      if (inside(u, v, 1.6) && clearOfDrum(u, v, 2.5)) loungers.push([u, v]);
+    }
+    const corners: UV[] = (
+      [
+        [u0 + 5.5, (v0 + v1) / 2 - 2],
+        [u1 - 5.5, (v0 + v1) / 2 - 2]
+      ] as UV[]
+    ).filter(([u, v]) => inside(u, v, 3) && clearOfDrum(u, v, 4));
+    const planters: UV[] = (
+      [
+        [u0 + 1.4, v0 + 1.4],
+        [u1 - 1.4, v0 + 1.4],
+        [u0 + 1.4, v1 - 1.4],
+        [u1 - 1.4, v1 - 1.4]
+      ] as UV[]
+    ).filter(([u, v]) => inside(u, v, 0.9));
+    // standing pairs, spread out over what's left
+    const pairs: UV[] = [];
+    for (let k = 0; k < 7; k++) {
+      let best: UV | null = null;
+      let bestD = 4.5;
+      for (let u = u0 + 2; u <= u1 - 2; u += 1.5)
+        for (let v = v0 + 2; v <= v1 - 2; v += 1.5) {
+          if (!inside(u, v, 1) || !clearOfDrum(u, v, 2)) continue;
+          let d = Infinity;
+          for (const q of [...loungers, ...corners, ...pairs])
+            d = Math.min(d, Math.hypot(q[0] - u, q[1] - v));
+          if (d > bestD) {
+            bestD = d;
+            best = [u, v];
+          }
+        }
+      if (!best) break;
+      pairs.push(best);
+    }
+    const [dx, dz] = placeUV(pl, au, av);
+    return { poly: local, x: dx, z: dz, loungers, corners, planters, pairs };
+  }, [ap, c.deck, toUV, building, pl, drumR]);
+
+  const geo = React.useMemo(() => {
+    const prismUV = (poly: UV[], h: number) => {
+      const shape = new THREE.Shape(
+        poly.map(([u, v]) => new THREE.Vector2(u, -v))
+      );
+      const g = new THREE.ExtrudeGeometry(shape, {
+        depth: h,
+        bevelEnabled: false
+      });
+      g.rotateX(-Math.PI / 2);
+      return g;
+    };
+    return {
       parts: pl.parts.map(r => prismOf(r)),
       unit: new THREE.BoxGeometry(1, 1, 1),
       // the access point, dome up: a flat saucer of radius 1 standing on y = 0
@@ -625,123 +798,190 @@ export const UbiquitiHero = ({
           [0, 0.24]
         ].map(([r, y]) => new THREE.Vector2(r, y)),
         64
-      )
-    }),
-    [pl]
-  );
+      ),
+      deck: deck ? prismUV(deck.poly, 0.35) : null
+    };
+  }, [pl, deck]);
   React.useEffect(
     () => () => {
       geo.parts.forEach(g => g.dispose());
       geo.unit.dispose();
       geo.dome.dispose();
+      geo.deck?.dispose();
     },
     [geo]
   );
 
-  // the rack's inside: units stacked from the top down (rack-local: x across, z out the front)
-  const P = 1.2; // post size
-  const rail = 1.1;
+  // ---- the rack, rack-local: x across, z out of the front, y up from its base
+  const P = 1.6; // post
+  const rail = 1.0;
+  const zFront = Dr / 2;
   const Wi = Wr - 2 * P - 2 * rail - 0.4;
-  const Dd = Dr * 0.78;
-  const zf = Dr / 2 - 0.8; // the units' fronts
+  const zf = zFront - 0.7; // the units' fronts
+  const Dd = Dr * 0.7;
   const zc = zf - Dd / 2;
-  const gH = rackH * 0.095;
-  const sH = rackH * 0.11;
-  const gY = rackH - P - 0.6 - gH;
-  const sY = gY - 0.7 - sH;
-  const shelfY = rackH * 0.45;
-  const boxA = { w: Wi * 0.34, h: rackH * 0.12, x: -Wi * 0.24 };
-  const boxB = { w: Wi * 0.3, h: rackH * 0.09, x: Wi * 0.2 };
-  const nasY = P + 0.4;
-  const nasH = shelfY - 0.8 - nasY;
-  const ports = 8;
-  const portX = (i: number) => -Wi / 2 + Wi * 0.08 + i * ((Wi * 0.62) / ports);
-  const gPortX = (i: number) => -Wi / 2 + Wi * 0.08 + i * (Wi * 0.075);
+  const yB = 1.4;
+  const yT = rackH - 2.2;
+  const hIn = yT - yB;
+  const lay = React.useMemo(() => {
+    let y = yT;
+    const take = (share: number) => {
+      const h = hIn * share;
+      y -= h;
+      return { y0: y, h };
+    };
+    const gap = () => {
+      y -= hIn * 0.015;
+    };
+    gap();
+    const patch = take(0.075);
+    gap();
+    const sw = take(0.12);
+    gap();
+    const gw = take(0.12);
+    gap();
+    const shelf = take(0.3);
+    const nas = take(0.24);
+    gap();
+    const pdu = take(0.05);
+    return { patch, sw, gw, shelf, nas, pdu };
+  }, [yT, hIn]);
+  const shelfTop = lay.shelf.y0 + 0.45;
+  const portX = (i: number) => -Wi / 2 + Wi * 0.1 + i * ((Wi * 0.55) / 7);
 
   const cables = React.useMemo(() => {
-    const white = Array.from({ length: ports }, (_, i) => {
-      const x = portX(i);
-      const toA = i < 4;
-      const tx = toA ? boxA.x + (i - 1.5) * 1.1 : boxB.x + (i - 5.5) * 1.1;
-      const ty = shelfY + 0.4 + (toA ? boxA.h : boxB.h);
-      return cable(
+    const mid = (u: { y0: number; h: number }) => u.y0 + u.h * 0.48;
+    const patch = Array.from({ length: 8 }, (_, i) =>
+      cable(
         [
-          [x, sY + sH * 0.45, zf + 0.75],
-          [x + (tx - x) * 0.2, sY - 1.6, zf + 1.7],
-          [tx, ty + 2, zf + 1.4],
-          [tx, ty + 0.3, zf - 1.2]
+          [portX(i), mid(lay.patch), zf + 0.9],
+          [portX(i) + 0.4, lay.patch.y0 - 0.5, zf + 1.6],
+          [portX(i), mid(lay.sw) + 0.2, zf + 0.9]
         ],
-        0.17
-      );
-    });
-    const gx = gPortX(5);
-    const black = cable(
-      [
-        [gx, gY + gH * 0.45, zf + 0.75],
-        [gx - 1.5, gY - 5, zf + 2.4],
-        [-Wi * 0.18, nasY + 2.2, zf + 2.8],
-        [Wi * 0.22, nasY + 1.6, zf + 2.2],
-        [Wi / 2 - 1.6, nasY + nasH * 0.55, zf + 0.6]
-      ],
-      0.2
+        0.22
+      )
     );
-    return { white, black };
-    // the positions follow from these sizes
-  }, [Wi, rackH, Dr, zf, gY, gH, sY, sH, shelfY, nasY, nasH]);
+    const right = [0, 1].map(k =>
+      cable(
+        [
+          [Wi / 2 - 3.2 + k * 1.1, mid(lay.sw), zf + 0.9],
+          [Wi / 2 - 0.6 + k * 0.4, lay.gw.y0, zf + 1.4 + k * 0.4],
+          [
+            Wi / 2 - 0.6 + k * 0.4,
+            lay.nas.y0 + lay.nas.h + 0.6,
+            zf + 1.4 + k * 0.4
+          ],
+          [Wi / 2 - 3.6 - k * 1.2, lay.nas.y0 + lay.nas.h * 0.72, zf + 0.5]
+        ],
+        0.24
+      )
+    );
+    const piX = -Wi / 2 + Wi * 0.18;
+    const toPi = cable(
+      [
+        [-Wi / 2 + Wi * 0.42, mid(lay.gw), zf + 0.9],
+        [-Wi / 2 + Wi * 0.36, lay.gw.y0 - 1.2, zf + 1.6],
+        [piX + 1.2, shelfTop + 4.4, zf - 0.2],
+        [piX + 1.2, shelfTop + 3.6, zf - 1.4]
+      ],
+      0.22
+    );
+    const power = [lay.nas, lay.shelf, lay.gw].map((t, k) =>
+      cable(
+        [
+          [-Wi / 2 + 2 + k * 1.3, mid(lay.pdu), zf + 0.9],
+          [-Wi / 2 + 0.5 + k * 0.35, lay.pdu.y0 + lay.pdu.h + 1.2, zf + 1.3],
+          [-Wi / 2 + 0.5 + k * 0.35, t.y0 + 0.8, zf + 1.3],
+          [-Wi / 2 + 1.6, t.y0 + t.h * (k === 1 ? 0.25 : 0.5), zf + 0.4]
+        ],
+        0.25
+      )
+    );
+    return { patch, right, toPi, power };
+    // the points follow from these sizes
+  }, [Wi, zf, lay, shelfTop]);
   React.useEffect(
     () => () => {
-      cables.white.forEach(g => g.dispose());
-      cables.black.dispose();
+      [...cables.patch, ...cables.right, cables.toPi, ...cables.power].forEach(
+        g => g.dispose()
+      );
     },
     [cables]
   );
 
-  // LEDs: two per switch port, one on the gateway
+  // LEDs: switch ports, NAS bays, the Pis, the mini PC, the cloud key, the gateway
   const leds = React.useMemo(() => {
-    const out: [number, number, number][] = [];
-    for (let i = 0; i < ports; i++)
-      for (const s of [-0.3, 0.3])
-        out.push([portX(i) + s, sY + sH * 0.78, zf + 0.05]);
-    out.push([Wi / 2 - 2.2, gY + gH * 0.7, zf + 0.05]);
+    const out: { x: number; y: number; z: number; kind: number }[] = [];
+    for (let i = 0; i < 8; i++)
+      out.push({
+        x: portX(i),
+        y: lay.sw.y0 + lay.sw.h * 0.82,
+        z: zf + 0.06,
+        kind: 0
+      });
+    for (let i = 0; i < 4; i++)
+      out.push({
+        x: -Wi / 2 + Wi * 0.42 + i * (Wi * 0.13) + 1.2,
+        y: lay.nas.y0 + lay.nas.h * 0.86,
+        z: zf + 0.1,
+        kind: 1
+      });
+    for (let i = 0; i < 3; i++)
+      out.push({
+        x: -Wi / 2 + Wi * 0.18 + 1.6,
+        y: shelfTop + 0.9 + i * 1.5,
+        z: zf - 1.2,
+        kind: 2
+      });
+    out.push({ x: 0.9, y: shelfTop + 0.9, z: zf - 0.3, kind: 3 });
+    out.push({ x: Wi / 2 - 3.4, y: shelfTop + 0.75, z: zf - 0.6, kind: 4 });
+    out.push({
+      x: Wi / 2 - 1.6,
+      y: lay.gw.y0 + lay.gw.h * 0.7,
+      z: zf + 0.06,
+      kind: 4
+    });
     return out;
-  }, [Wi, sY, sH, gY, gH, zf]);
+  }, [Wi, zf, lay, shelfTop]);
   const ledRef = React.useRef<THREE.InstancedMesh>(null);
   React.useLayoutEffect(() => {
     const m = ledRef.current;
     if (!m) return;
     const o = new THREE.Object3D();
-    leds.forEach(([x, y, z], i) => {
+    leds.forEach(({ x, y, z }, i) => {
       o.position.set(x, y, z);
-      o.scale.set(0.35, 0.22, 0.1);
+      o.scale.set(0.45, 0.45, 0.15);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
-      m.setColorAt(i, new THREE.Color("#333"));
+      m.setColorAt(i, new THREE.Color("#333333"));
     });
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }, [leds]);
-  const BARS = 9;
+  // screen bars: 4 on the gateway's screen, 7 on the NAS display
+  const BARS = 11;
   const barsRef = React.useRef<THREE.InstancedMesh>(null);
-  const bolts = React.useMemo(() => {
+  // rail holes, two columns of them
+  const holes = React.useMemo(() => {
     const out: [number, number][] = [];
     for (const s of [-1, 1])
-      for (let y = P + 0.8; y < rackH - P; y += 1.15)
+      for (let y = yB + 0.5; y < yT - 0.3; y += 1.2)
         out.push([s * (Wr / 2 - P - rail / 2), y]);
     return out;
-  }, [Wr, rackH]);
-  const boltRef = React.useRef<THREE.InstancedMesh>(null);
+  }, [Wr, yB, yT]);
+  const holeRef = React.useRef<THREE.InstancedMesh>(null);
   React.useLayoutEffect(() => {
-    const m = boltRef.current;
+    const m = holeRef.current;
     if (!m) return;
     const o = new THREE.Object3D();
-    bolts.forEach(([x, y], i) => {
-      o.position.set(x, y, Dr / 2 - 0.25);
-      o.scale.set(0.38, 0.38, 0.12);
+    holes.forEach(([x, y], i) => {
+      o.position.set(x, y, zFront + 0.42);
+      o.scale.set(0.5, 0.5, 0.1);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
     });
     m.instanceMatrix.needsUpdate = true;
-  }, [bolts, Dr]);
+  }, [holes, zFront]);
 
   const winRef = React.useRef<THREE.InstancedMesh>(null);
   const scafRef = React.useRef<THREE.InstancedMesh>(null);
@@ -762,14 +1002,112 @@ export const UbiquitiHero = ({
     [scaffold, c.scaffoldSteel, c.boards]
   );
 
-  // the U lies on the dome's top, inside the light ring, reading toward the camera
-  const logoScale = ap
-    ? (ap.R * c.logoSize) / Math.max(LOGO_SHAPES.width, LOGO_SHAPES.height, 1)
-    : 1;
+  // ---- the logo across the band, left of the niche: the U, then the wordmark
+  const logo = React.useMemo(() => {
+    const markH = c.logoHeight;
+    const wordH = markH * 0.36;
+    const gap = markH * 0.32;
+    const mw = MARK.width * markH;
+    const ww = WORD.width * wordH;
+    const room = pl.uS - 3 - (pl.fu0 + 3);
+    const s = Math.min(1, room / (mw + gap + ww));
+    const total = (mw + gap + ww) * s;
+    const cu = (pl.fu0 + 3 + pl.uS - 3) / 2;
+    const pieces = [
+      ...MARK.letters.map(l => ({
+        l,
+        x: -total / 2 + (mw * s) / 2 + l.x * markH * s,
+        y: l.y * markH * s,
+        k: markH * s
+      })),
+      ...WORD.letters.map(l => ({
+        l,
+        x: -total / 2 + (mw + gap) * s + (ww * s) / 2 + l.x * wordH * s,
+        y: l.y * wordH * s,
+        k: wordH * s
+      }))
+    ];
+    const [lx, lz] = placeUV(pl, cu, pl.vF + 0.05);
+    return { pieces, x: lx, z: lz };
+  }, [c.logoHeight, pl]);
   React.useEffect(
-    () => () => LOGO_SHAPES.letters.forEach(l => l.geometry.dispose()),
+    () => () =>
+      [...MARK.letters, ...WORD.letters].forEach(l => l.geometry.dispose()),
     []
   );
+  const markScale = ap
+    ? (ap.R * c.markSize) / Math.max(MARK.width, MARK.height, 1)
+    : 1;
+
+  // ---- people: on the deck (out of the drum's doors), and the two in the rack
+  const doorAngles = [-0.4, 0.4];
+  const deckPeople = React.useMemo(() => {
+    const out: Person[] = [];
+    if (!deck || !ap) return out;
+    const yaw = pl.yaw;
+    const [du, dv] = toUV(deck.x, deck.z);
+    const at = (u: number, v: number): XZ => placeUV(pl, du + u, dv + v);
+    const doors = doorAngles.map(
+      a => [Math.sin(a) * (drumR + 1.2), Math.cos(a) * (drumR + 1.2)] as UV
+    );
+    let k = 0;
+    const add = (u: number, v: number, face: number, pose: Person["pose"]) => {
+      const [x, z] = at(u, v);
+      const d = doors.reduce((a, b) =>
+        Math.hypot(b[0] - u, b[1] - v) < Math.hypot(a[0] - u, a[1] - v) ? b : a
+      );
+      out.push({
+        x,
+        z,
+        yaw: face + yaw,
+        pose,
+        phase: (k++ * 2.399) % (Math.PI * 2),
+        from: at(d[0], d[1])
+      });
+    };
+    // facing toward the camera is local -pi/2 (their +x along v)
+    const out_ = -Math.PI / 2;
+    deck.loungers.forEach(([u, v], i) => {
+      if (i % 3 !== 2) add(u, v - 0.4, out_, "sit");
+    });
+    deck.corners.forEach(([u, v]) => {
+      add(u - 1.6, v, 0, "sit");
+      add(u, v - 1.6, out_ + Math.PI, "sit");
+      add(u + 1.4, v + 1.2, Math.PI, "stand");
+    });
+    deck.pairs.forEach(([u, v], i) => {
+      add(u - 0.5, v, 0, "stand");
+      add(u + 0.5, v, Math.PI, "stand");
+      if (i % 3 === 0) add(u, v + 0.7, out_ + Math.PI, "stand");
+    });
+    return out.slice(0, c.people);
+  }, [deck, ap, pl, toUV, drumR, c.people]);
+  const rackPeople = React.useMemo(() => {
+    if (!c.techs) return { shelf: [] as Person[], ladder: [] as Person[] };
+    const shelf: Person[] = [
+      {
+        x: -Wi / 2 + Wi * 0.36,
+        z: zf - 0.6,
+        yaw: -Math.PI / 2,
+        pose: "stand",
+        phase: 0,
+        arms: true
+      }
+    ];
+    const ladder: Person[] = [
+      {
+        x: -Wi / 2 + Wi * 0.66,
+        z: zf + 2.3,
+        yaw: Math.PI / 2,
+        pose: "stand",
+        phase: 1.3
+      }
+    ];
+    return { shelf, ladder };
+  }, [c.techs, Wi, zf]);
+  const ladderY = lay.nas.y0 + lay.nas.h * 0.55;
+  const crowdRig = React.useMemo<CrowdRig>(() => ({ shown: 0 }), []);
+  const techRig = React.useMemo<CrowdRig>(() => ({ shown: 0 }), []);
 
   const paths = React.useMemo(
     () =>
@@ -784,32 +1122,26 @@ export const UbiquitiHero = ({
   const oldRef = React.useRef<THREE.Mesh>(null);
   const partsRef = React.useRef<THREE.Group>(null);
   const bandRef = React.useRef<THREE.Mesh>(null);
-  const handlesRef = React.useRef<THREE.Group>(null);
-  const frameRef = React.useRef<THREE.Group>(null);
+  const bandCapRef = React.useRef<THREE.Mesh>(null);
   const podiumRef = React.useRef<THREE.Mesh>(null);
-  const topBeamRef = React.useRef<THREE.Group>(null);
+  const frameRef = React.useRef<THREE.Group>(null);
+  const topBarRef = React.useRef<THREE.Group>(null);
   const unitRefs = React.useRef<(THREE.Group | null)[]>([]);
   const cableRefs = React.useRef<(THREE.Mesh | null)[]>([]);
+  const fanRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const drumRef = React.useRef<THREE.Group>(null);
   const domeRef = React.useRef<THREE.Group>(null);
-  const ringMat = React.useMemo(
-    () => new THREE.MeshLambertMaterial({ emissiveIntensity: 0 }),
-    []
-  );
-  React.useEffect(() => () => ringMat.dispose(), [ringMat]);
-  React.useEffect(() => {
-    ringMat.color.set(c.ring);
-    ringMat.emissive.set(c.ring);
-  }, [ringMat, c.ring]);
+  const deckRef = React.useRef<THREE.Group>(null);
+  const furnRef = React.useRef<THREE.Group>(null);
   const pieceRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const pinRef = React.useRef<THREE.Group>(null);
   const truckRefs = React.useRef<(THREE.Group | null)[]>([]);
   const mixerRefs = React.useRef<(THREE.Group | null)[]>([]);
 
   const anim = React.useMemo<HeroAnim>(() => {
-    const x = new Float32Array(LOGO + 40);
+    const x = new Float32Array(LOGO + 64);
     x[PIN] = 1;
-    return { p: 0, x, v: new Float32Array(LOGO + 40), top: oldTop, pin: 1 };
+    return { p: 0, x, v: new Float32Array(LOGO + 64), top: oldTop, pin: 1 };
   }, [oldTop]);
   React.useEffect(() => {
     anims.set(hero, anim);
@@ -829,6 +1161,12 @@ export const UbiquitiHero = ({
     }),
     []
   );
+  const allCables = [
+    ...cables.patch,
+    ...cables.right,
+    cables.toPi,
+    ...cables.power
+  ];
 
   const build = (p: number, dt: number) => {
     const x = anim.x;
@@ -847,7 +1185,7 @@ export const UbiquitiHero = ({
       oldRef.current.scale.y = Math.max(keep, 0.001);
     }
 
-    // one floor clock: the building, the rack's frame beside it, the band on top
+    // one floor clock: the building, the base and the rack's frame in the niche, the band on top
     const F =
       p < GROW_FROM ? 0 : Math.ceil(frac(GROW_FROM, GROW_TO, p) * floors);
     const top = F * fh;
@@ -860,28 +1198,28 @@ export const UbiquitiHero = ({
       });
     }
     if (winRef.current) winRef.current.count = windows.cum[Math.min(F, floors)];
-    const rackNow = THREE.MathUtils.clamp(top - podium, 0, rackH);
     const baseNow = Math.min(top, podium);
     if (podiumRef.current) {
       podiumRef.current.visible = baseNow > 0;
       podiumRef.current.scale.set(Wr, Math.max(baseNow, 0.001), Dr);
       podiumRef.current.position.y = baseNow / 2;
     }
+    const rackNow = THREE.MathUtils.clamp(top - podium, 0, rackH);
     if (frameRef.current) {
       frameRef.current.visible = rackNow > 0;
       frameRef.current.scale.y = Math.max(rackNow / rackH, 0.001);
     }
-    if (topBeamRef.current) topBeamRef.current.visible = top >= Hr;
+    if (topBarRef.current) topBarRef.current.visible = top >= Hr;
     const bandNow = Math.max(0, top - Hr);
     if (bandRef.current) {
       bandRef.current.visible = bandNow > 0;
       bandRef.current.scale.set(Wr, Math.max(bandNow, 0.001), Dr);
       bandRef.current.position.y = Hr + bandNow / 2;
     }
-    if (handlesRef.current) handlesRef.current.visible = F >= floors;
+    // the roof slab carries on over the band, so the roof stays one piece
+    if (bandCapRef.current) bandCapRef.current.visible = F >= floors;
 
-    // one scaffold round the building and the band; the rack's opening stays clear
-    let levels = 0;
+    // one scaffold round the building, the band and the pavilion; the rack's opening stays clear
     const drumOn =
       ap && c.pavilion
         ? Math.min(
@@ -889,6 +1227,7 @@ export const UbiquitiHero = ({
             Math.ceil(frac(DRUM_FROM, DRUM_TO, p) * c.drumFloors)
           )
         : 0;
+    let levels = 0;
     if (c.scaffold && p >= GROW_FROM) {
       if (p < SCAFFOLD_DOWN_FROM)
         levels = Math.ceil((top + drumOn * fh + 1) / lift) + 1;
@@ -906,7 +1245,7 @@ export const UbiquitiHero = ({
       const t0 = GEAR_FROM + GEAR_STEP * i;
       const s = THREE.MathUtils.smoothstep(p, t0, t0 + GEAR_STEP);
       g.visible = p > t0;
-      g.position.z = (1 - s) * (Dr + 16);
+      g.position.z = (1 - s) * (Dr + 14);
     });
     // the cables grow out of the ports
     const grow = frac(CABLES_FROM, CABLES_TO, p);
@@ -914,11 +1253,24 @@ export const UbiquitiHero = ({
       if (!m) return;
       const g = m.geometry as THREE.BufferGeometry;
       const total = g.index ? g.index.count : 0;
-      const k = THREE.MathUtils.clamp(grow * 1.3 - i * 0.03, 0, 1);
+      const k = THREE.MathUtils.clamp(grow * 1.4 - i * 0.025, 0, 1);
       m.visible = k > 0;
       g.setDrawRange(0, Math.floor((total * k) / 6) * 6);
     });
     st.lights = p >= LIGHTS_AT;
+    mats.ring.emissiveIntensity = st.lights ? 0.9 : 0;
+    techRig.shown = st.lights ? 1 : 0;
+
+    // the pavilion's drum, then the access point drops on
+    if (drumRef.current) {
+      drumRef.current.visible = drumOn > 0;
+      drumRef.current.scale.y = Math.max(drumOn / c.drumFloors, 0.001);
+    }
+    const dk = pop(DOME, !!ap && c.pavilion && p >= DOME_AT);
+    if (domeRef.current) {
+      domeRef.current.visible = dk > 0.001;
+      domeRef.current.position.y = roofY + drumH + (1 - Math.min(dk, 1)) * 20;
+    }
 
     // cranes up first, swinging over the floors, down at the end
     let up = 0;
@@ -928,7 +1280,7 @@ export const UbiquitiHero = ({
           ? frac(0, CRANE_UP, p)
           : 1 - frac(CRANE_DOWN_FROM, CRANE_DOWN_TO, p);
     CRANES.forEach(([mx, my], i) => {
-      const toB = Math.atan2(-(pl.oz - -my), pl.ox - mx);
+      const toB = Math.atan2(-(pl.oz + my), pl.ox - mx);
       setCrane(
         cranes[i],
         up,
@@ -959,26 +1311,30 @@ export const UbiquitiHero = ({
       g.rotation.y = o[2];
     }
 
-    // the pavilion: its drum stacks its floors, the access point drops on, its U pops out
-    if (drumRef.current) {
-      drumRef.current.visible = drumOn > 0;
-      drumRef.current.scale.y = Math.max(drumOn / c.drumFloors, 0.001);
-    }
-    const dk = pop(DOME, !!ap && c.pavilion && p >= DOME_AT);
-    if (domeRef.current) {
-      domeRef.current.visible = dk > 0.001;
-      domeRef.current.position.y = H + drumH + (1 - Math.min(dk, 1)) * 20;
-    }
-    ringMat.emissiveIntensity = st.lights ? 0.9 : 0;
-    const n = LOGO_SHAPES.letters.length;
+    // the logo pops out piece by piece as the scaffold comes off the band
+    const n = logo.pieces.length;
     for (let i = 0; i < n; i++) {
       const at = LOGO_FROM + ((LOGO_TO - LOGO_FROM) * i) / Math.max(n - 1, 1);
-      const k = pop(LOGO + i, c.pavilion && p >= at);
+      const k = pop(LOGO + i, c.logo && p >= at);
       const m = pieceRefs.current[i];
       if (!m) continue;
+      const s = logo.pieces[i].k;
       m.visible = k > 0.001;
-      m.scale.set(logoScale * k, logoScale * k, 0.5 * Math.max(k, 0.001));
+      m.scale.set(s * k, s * k, c.logoDepth * Math.max(k, 0.001));
     }
+
+    // the deck, its furniture, then people out of the drum's doors
+    const deckK = pop(DECK, !!deck && p >= DECK_AT);
+    if (deckRef.current) {
+      deckRef.current.visible = deckK > 0.001;
+      deckRef.current.scale.set(1, Math.max(deckK, 0.001), 1);
+    }
+    const furnK = pop(FURNITURE, !!deck && p >= FURNITURE_AT);
+    if (furnRef.current) {
+      furnRef.current.visible = furnK > 0.001;
+      furnRef.current.scale.set(1, Math.max(furnK, 0.001), 1);
+    }
+    crowdRig.shown = frac(CROWD_FROM, CROWD_TO, p);
 
     const pin = pop(PIN, p < 0.02);
     anim.pin = pin;
@@ -990,26 +1346,34 @@ export const UbiquitiHero = ({
     }
   };
 
-  // the switch ports blink, the NAS display's bars bounce
+  // the ports blink, the screens' bars bounce, the Pi fans spin
   const live = (dt: number) => {
     st.life += dt;
     const m = ledRef.current;
     if (m) {
       const tick = Math.floor(st.life * 6);
-      leds.forEach((_, i) => {
-        const on = st.lights && hash(i * 7 + tick, 13) > 0.25;
-        const amber = i % 2 === 1 && i < ports * 2;
-        st.col.set(
-          !st.lights
-            ? "#333333"
-            : i === leds.length - 1
-              ? "#4AA3FF"
-              : on
-                ? amber
-                  ? "#FFC23A"
-                  : "#53E36B"
-                : "#2E3A2E"
-        );
+      leds.forEach((led, i) => {
+        const on = st.lights && hash(i * 7 + tick, 13) > 0.3;
+        const col = !st.lights
+          ? "#333333"
+          : led.kind === 0
+            ? on
+              ? i % 3 === 0
+                ? "#FFC23A"
+                : "#53E36B"
+              : "#2E3A2E"
+            : led.kind === 1
+              ? on
+                ? "#4AA3FF"
+                : "#1E3354"
+              : led.kind === 2
+                ? on
+                  ? "#FF4A3A"
+                  : "#5A1E1A"
+                : led.kind === 3
+                  ? "#FFFFFF"
+                  : "#4AA3FF";
+        st.col.set(col);
         m.setColorAt(i, st.col);
       });
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -1021,13 +1385,22 @@ export const UbiquitiHero = ({
         const h = st.lights
           ? 0.25 + 0.75 * Math.abs(Math.sin(st.life * (2.1 + i * 0.37) + i))
           : 0.05;
-        o.position.set(-2.4 + i * 0.6, 0, 0.12);
-        o.scale.set(0.3, 1.2 * h, 0.06);
+        const onGw = i < 4;
+        o.position.set(
+          onGw
+            ? -Wi / 2 + 2.2 + i * 0.7
+            : -Wi / 2 + Wi * 0.08 + 0.5 + (i - 4) * 0.62,
+          onGw ? lay.gw.y0 + lay.gw.h * 0.35 : lay.nas.y0 + lay.nas.h * 0.45,
+          zf + 0.14
+        );
+        o.scale.set(0.38, (onGw ? 1.1 : 1.6) * h, 0.06);
         o.updateMatrix();
         b.setMatrixAt(i, o.matrix);
       }
       b.instanceMatrix.needsUpdate = true;
     }
+    if (st.lights)
+      for (const f of fanRefs.current) if (f) f.rotation.y += dt * 9;
     for (const d of mixerRefs.current) if (d) d.rotation.x += dt * 2.5;
   };
 
@@ -1069,6 +1442,9 @@ export const UbiquitiHero = ({
       receiveShadow={shadow}
     />
   );
+  const front = (u: { y0: number; h: number }, share = 0.5) =>
+    u.y0 + u.h * share;
+  const piX = -Wi / 2 + Wi * 0.18;
 
   return (
     <group>
@@ -1096,30 +1472,47 @@ export const UbiquitiHero = ({
         frustumCulled={false}
       />
 
-      {/* the niche: the rack, its gear, and the band over it */}
+      {/* the logo across the band */}
+      <group position={[logo.x, Hr + bandH / 2, logo.z]} rotation-y={pl.yaw}>
+        {logo.pieces.map((q, i) => (
+          <mesh
+            key={i}
+            ref={m => {
+              pieceRefs.current[i] = m;
+            }}
+            geometry={q.l.geometry}
+            position={[q.x, q.y, 0]}
+            visible={false}
+            castShadow
+          >
+            <meshLambertMaterial
+              color={c.logoColor}
+              emissive={c.logoColor}
+              emissiveIntensity={0.15}
+            />
+          </mesh>
+        ))}
+      </group>
+
+      {/* the niche: the base, the band over it, and the rack */}
       <group position={[rx, 0, rz]} rotation-y={pl.yaw}>
         <mesh
           ref={bandRef}
           geometry={unit}
           material={mats.walls}
-          position={[0, Hr, 0]}
           visible={false}
           castShadow
           receiveShadow
-        >
-          {/* scaled from the bottom: a unit box standing on y = 0 */}
-        </mesh>
-        <group ref={handlesRef} position={[0, H, 0]} visible={false}>
-          {[-1, 1].map(s => (
-            <group key={s} position={[s * (Wr / 2 - 4), 0, 0]}>
-              {box("a", [0, 1.6, Dr * 0.3], [1.4, 3.2, 1.4], mats.steel)}
-              {box("b", [0, 1.6, -Dr * 0.3], [1.4, 3.2, 1.4], mats.steel)}
-              {box("c", [0, 3.6, 0], [1.4, 1.4, Dr * 0.6 + 1.4], mats.steel)}
-            </group>
-          ))}
-        </group>
-
-        {/* the plain floors the rack stands on */}
+        />
+        <mesh
+          ref={bandCapRef}
+          geometry={unit}
+          material={mats.trim}
+          position={[0, H + 0.3, 0]}
+          scale={[Wr + 0.4, 0.6, Dr + 0.4]}
+          visible={false}
+          receiveShadow
+        />
         <mesh
           ref={podiumRef}
           geometry={unit}
@@ -1128,79 +1521,85 @@ export const UbiquitiHero = ({
           castShadow
           receiveShadow
         />
+        {/* the black steel bar framing the opening's top, and a sill */}
+        <group ref={topBarRef} visible={false}>
+          {box(
+            "bar",
+            [0, Hr - 1.1, zFront + 0.4],
+            [Wr + 2.4, 2.2, 1.6],
+            mats.steel
+          )}
+        </group>
         <group position-y={podium}>
-          {/* the steel frame: posts, front rails with bolts, beams, feet */}
+          {box(
+            "sill",
+            [0, 0.7, zFront + 0.3],
+            [Wr + 1.6, 1.4, 1.4],
+            mats.steel
+          )}
+          {/* the frame: chunky posts, rails with square holes, back posts */}
           <group ref={frameRef} visible={false}>
-            {[
-              [-1, -1],
-              [1, -1],
-              [-1, 1],
-              [1, 1]
-            ].map(([sx, sz], i) =>
+            {[-1, 1].map(s =>
               box(
-                i,
-                [sx * (Wr / 2 - P / 2), Hr / 2, sz * (Dr / 2 - P / 2)],
-                [P, Hr, P],
+                `fp${s}`,
+                [s * (Wr / 2 - P / 2), rackH / 2, zFront - P / 2 + 0.2],
+                [P, rackH, P],
+                mats.steel
+              )
+            )}
+            {[-1, 1].map(s =>
+              box(
+                `bp${s}`,
+                [s * (Wr / 2 - P / 2), rackH / 2, -Dr / 2 + P / 2],
+                [P, rackH, P],
                 mats.steel
               )
             )}
             {[-1, 1].map(s =>
               box(
                 `r${s}`,
-                [s * (Wr / 2 - P - rail / 2), Hr / 2, Dr / 2 - 0.45],
-                [rail, Hr, 0.3],
+                [s * (Wr / 2 - P - rail / 2), rackH / 2, zFront + 0.1],
+                [rail, rackH, 0.6],
                 mats.steel
               )
             )}
             <instancedMesh
-              key={`b${bolts.length}`}
-              ref={boltRef}
-              args={[unit, mats.bolt, Math.max(bolts.length, 1)]}
+              key={`h${holes.length}`}
+              ref={holeRef}
+              args={[unit, mats.hole, Math.max(holes.length, 1)]}
               frustumCulled={false}
             />
-            {[-1, 1].map(s =>
-              box(
-                `s${s}`,
-                [s * (Wr / 2 - P / 2), shelfY, 0],
-                [P * 0.8, 0.6, Dr],
-                mats.steel
-              )
-            )}
           </group>
-          <group ref={topBeamRef} visible={false}>
-            {box("tf", [0, Hr - P / 2, Dr / 2 - P / 2], [Wr, P, P], mats.steel)}
-            {box(
-              "tb",
-              [0, Hr - P / 2, -Dr / 2 + P / 2],
-              [Wr, P, P],
-              mats.steel
-            )}
-          </group>
-          {box("bf", [0, P / 2, Dr / 2 - P / 2], [Wr, P, P], mats.steel)}
-          {box("bb", [0, P / 2, -Dr / 2 + P / 2], [Wr, P, P], mats.steel)}
 
-          {/* the gear, bottom unit first: NAS, shelf, switch, gateway */}
+          {/* the gear, bottom unit first: power strip, NAS, shelf, gateway, switch, patch panel */}
           <group
             ref={g => {
               unitRefs.current[0] = g;
             }}
             visible={false}
           >
-            {box("nas", [0, nasY + nasH / 2, zc], [Wi, nasH, Dd], mats.gear)}
-            <group position={[-Wi * 0.08, nasY + nasH * 0.55, zf + 0.06]}>
-              {box("pill", [0, 0, 0], [6, 1.9, 0.12], mats.display, false)}
-              <instancedMesh
-                ref={barsRef}
-                args={[unit, mats.bars, BARS]}
-                frustumCulled={false}
-              />
-            </group>
             {box(
-              "strip",
-              [Wi / 2 - 1.4, nasY + nasH * 0.55, zf + 0.06],
-              [0.3, 2.6, 0.1],
-              mats.display,
-              false
+              "pdu",
+              [0, front(lay.pdu), zc],
+              [Wi, lay.pdu.h, Dd],
+              mats.unit
+            )}
+            {Array.from({ length: 6 }, (_, i) =>
+              box(
+                `o${i}`,
+                [-Wi / 2 + 2 + i * 1.3, front(lay.pdu), zf + 0.05],
+                [0.9, lay.pdu.h * 0.6, 0.1],
+                mats.port,
+                false
+              )
+            )}
+            {[0, 1, 2].map(i =>
+              box(
+                `op${i}`,
+                [-Wi / 2 + 2 + i * 1.3, front(lay.pdu), zf + 0.45],
+                [0.8, lay.pdu.h * 0.5, 0.8],
+                mats.blackCable
+              )
             )}
           </group>
           <group
@@ -1210,42 +1609,45 @@ export const UbiquitiHero = ({
             visible={false}
           >
             {box(
-              "shelf",
-              [0, shelfY + 0.2, zc],
-              [Wi + rail * 2, 0.4, Dd],
-              mats.steel
-            )}
-            {box(
-              "A",
-              [boxA.x, shelfY + 0.4 + boxA.h / 2, zc + Dd * 0.1],
-              [boxA.w, boxA.h, Dd * 0.7],
+              "nas",
+              [0, front(lay.nas), zc],
+              [Wi, lay.nas.h, Dd],
               mats.gear
             )}
+            {/* the display */}
             {box(
-              "B",
-              [boxB.x, shelfY + 0.4 + boxB.h / 2, zc + Dd * 0.15],
-              [boxB.w, boxB.h, Dd * 0.6],
-              mats.gear
+              "disp",
+              [-Wi / 2 + Wi * 0.08 + 2.4, front(lay.nas, 0.5), zf + 0.06],
+              [5.6, lay.nas.h * 0.42, 0.1],
+              mats.screen,
+              false
             )}
-            {/* a Pi on top of box A: green board, chips, a fan */}
-            <group
-              position={[boxA.x + boxA.w * 0.15, shelfY + 0.4 + boxA.h, zf - 3]}
-            >
-              <mesh
-                position={[0, 0.15, 0]}
-                scale={[4.2, 0.3, 3]}
-                geometry={unit}
-                castShadow
+            {/* four drive bays */}
+            {Array.from({ length: 4 }, (_, i) => (
+              <group
+                key={i}
+                position={[
+                  -Wi / 2 + Wi * 0.42 + i * (Wi * 0.13),
+                  front(lay.nas),
+                  zf
+                ]}
               >
-                <meshLambertMaterial color="#2F8F46" />
-              </mesh>
-              {box("chip1", [-0.9, 0.45, -0.4], [1.1, 0.3, 1.1], mats.port)}
-              {box("chip2", [0.9, 0.45, 0.6], [0.8, 0.3, 0.6], mats.port)}
-              <mesh position={[0.8, 0.5, -0.7]}>
-                <cylinderGeometry args={[0.55, 0.55, 0.4, 12]} />
-                <meshLambertMaterial color="#1E1F22" />
-              </mesh>
-            </group>
+                {box(
+                  "bay",
+                  [0, 0, 0.08],
+                  [Wi * 0.115, lay.nas.h * 0.78, 0.16],
+                  mats.port,
+                  false
+                )}
+                {box(
+                  "handle",
+                  [0, -lay.nas.h * 0.28, 0.22],
+                  [Wi * 0.08, 0.35, 0.18],
+                  mats.silver,
+                  false
+                )}
+              </group>
+            ))}
           </group>
           <group
             ref={g => {
@@ -1253,37 +1655,62 @@ export const UbiquitiHero = ({
             }}
             visible={false}
           >
-            {box("switch", [0, sY + sH / 2, zc], [Wi, sH, Dd], mats.gear)}
-            {Array.from({ length: ports }, (_, i) => (
-              <group key={i}>
-                {box(
-                  `p${i}`,
-                  [portX(i), sY + sH * 0.45, zf + 0.04],
-                  [0.95, 0.75, 0.1],
-                  mats.port,
-                  false
-                )}
-                {box(
-                  `q${i}`,
-                  [portX(i), sY + sH * 0.45, zf + 0.4],
-                  [0.8, 0.6, 0.7],
-                  mats.whiteCable
-                )}
-              </group>
-            ))}
             {box(
-              "sfp",
-              [Wi / 2 - Wi * 0.2, sY + sH * 0.45, zf + 0.04],
-              [1.3, 0.8, 0.1],
-              mats.port,
-              false
+              "shelf",
+              [0, lay.shelf.y0 + 0.22, zc],
+              [Wi + rail * 2, 0.45, Dd],
+              mats.steel
             )}
+            {/* a Pi tower: three boards on brass standoffs, a fan on each */}
+            <group position={[piX, shelfTop, zf - 1.6]}>
+              {[0, 1, 2].map(k => (
+                <group key={k} position={[0, 0.6 + k * 1.5, 0]}>
+                  {box("pb", [0, 0, 0], [3.4, 0.25, 2.6], mats.board)}
+                  {box(
+                    "chip",
+                    [-0.8, 0.25, 0.4],
+                    [1, 0.3, 1],
+                    mats.unit,
+                    false
+                  )}
+                  <mesh
+                    ref={m => {
+                      fanRefs.current[k] = m;
+                    }}
+                    position={[0.7, 0.3, -0.3]}
+                    material={mats.fan}
+                  >
+                    <cylinderGeometry args={[0.7, 0.7, 0.2, 6]} />
+                  </mesh>
+                </group>
+              ))}
+              {[
+                [-1.5, -1.1],
+                [1.5, -1.1],
+                [-1.5, 1.1],
+                [1.5, 1.1]
+              ].map(([x, z], k) => (
+                <mesh key={k} position={[x, 2.1, z]} material={mats.brass}>
+                  <cylinderGeometry args={[0.1, 0.1, 3.8, 6]} />
+                </mesh>
+              ))}
+            </group>
+            {/* a mini PC */}
             {box(
-              "pwr",
-              [Wi / 2 - 2, sY + sH * 0.45, zf + 0.3],
-              [0.7, 0.7, 0.6],
-              mats.whiteCable
+              "mini",
+              [0.9, shelfTop + 0.8, zf - 2.2],
+              [4.8, 1.6, 4.2],
+              mats.silver
             )}
+            {/* a cloud key, a little white wedge */}
+            <mesh
+              position={[Wi / 2 - 3.4, shelfTop + 0.65, zf - 1.4]}
+              rotation-x={-0.25}
+              scale={[2.6, 1.2, 1.8]}
+              geometry={unit}
+              material={mats.gear}
+              castShadow
+            />
           </group>
           <group
             ref={g => {
@@ -1291,50 +1718,121 @@ export const UbiquitiHero = ({
             }}
             visible={false}
           >
-            {box("gw", [0, gY + gH / 2, zc], [Wi, gH, Dd], mats.gear)}
-            {Array.from({ length: 6 }, (_, i) =>
+            {box("gw", [0, front(lay.gw), zc], [Wi, lay.gw.h, Dd], mats.gear)}
+            {box(
+              "bezel",
+              [-Wi / 2 + 3.25, front(lay.gw, 0.45), zf + 0.05],
+              [3.8, lay.gw.h * 0.62, 0.1],
+              mats.unit,
+              false
+            )}
+            {box(
+              "scr",
+              [-Wi / 2 + 3.25, front(lay.gw, 0.45), zf + 0.11],
+              [3.4, lay.gw.h * 0.5, 0.05],
+              mats.screen,
+              false
+            )}
+            {[0, 1, 2, 3].map(i =>
               box(
-                `g${i}`,
-                [gPortX(i), gY + gH * 0.45, zf + 0.04],
-                [0.95, 0.75, 0.1],
+                `gp${i}`,
+                [-Wi / 2 + Wi * 0.36 + i * 1.6, front(lay.gw, 0.48), zf + 0.05],
+                [1.2, 0.95, 0.1],
                 mats.port,
                 false
               )
             )}
             {box(
-              "gq4",
-              [gPortX(4), gY + gH * 0.45, zf + 0.4],
-              [0.8, 0.6, 0.7],
-              mats.whiteCable
+              "gpl",
+              [-Wi / 2 + Wi * 0.42, front(lay.gw, 0.48), zf + 0.45],
+              [1, 0.8, 0.8],
+              mats.gear
             )}
+            <mesh
+              position={[Wi / 2 - 2.6, front(lay.gw, 0.48), zf + 0.4]}
+              rotation-x={Math.PI / 2}
+              material={mats.gear}
+            >
+              <cylinderGeometry args={[0.6, 0.6, 0.8, 16]} />
+            </mesh>
+          </group>
+          <group
+            ref={g => {
+              unitRefs.current[4] = g;
+            }}
+            visible={false}
+          >
+            {box("sw", [0, front(lay.sw), zc], [Wi, lay.sw.h, Dd], mats.gear)}
+            {Array.from({ length: 8 }, (_, i) => (
+              <group key={i}>
+                {box(
+                  `sp${i}`,
+                  [portX(i), front(lay.sw, 0.48), zf + 0.05],
+                  [1.25, 1, 0.1],
+                  mats.port,
+                  false
+                )}
+                <mesh
+                  position={[portX(i), front(lay.sw, 0.48), zf + 0.45]}
+                  scale={[1.05, 0.85, 0.8]}
+                  geometry={unit}
+                  material={patchMats[i]}
+                  castShadow
+                />
+              </group>
+            ))}
             {box(
-              "gq5",
-              [gPortX(5), gY + gH * 0.45, zf + 0.4],
-              [0.8, 0.6, 0.7],
-              mats.blackCable
-            )}
-            {box(
-              "gsfp",
-              [gPortX(7), gY + gH * 0.45, zf + 0.04],
-              [1.3, 0.85, 0.1],
+              "sfp",
+              [Wi / 2 - 2.6, front(lay.sw, 0.48), zf + 0.05],
+              [2.8, 1, 0.1],
               mats.port,
               false
             )}
-            <mesh
-              position={[Wi / 2 - 3.2, gY + gH * 0.45, zf + 0.35]}
-              rotation-x={Math.PI / 2}
-            >
-              <cylinderGeometry args={[0.55, 0.55, 0.7, 16]} />
-              <primitive object={mats.whiteCable} attach="material" />
-            </mesh>
           </group>
+          <group
+            ref={g => {
+              unitRefs.current[5] = g;
+            }}
+            visible={false}
+          >
+            {box(
+              "patch",
+              [0, front(lay.patch), zc],
+              [Wi, lay.patch.h, Dd],
+              mats.unit
+            )}
+            {Array.from({ length: 8 }, (_, i) => (
+              <group key={i}>
+                {box(
+                  `k${i}`,
+                  [portX(i), front(lay.patch, 0.48), zf + 0.05],
+                  [1.05, 0.95, 0.1],
+                  mats.gear,
+                  false
+                )}
+                <mesh
+                  position={[portX(i), front(lay.patch, 0.48), zf + 0.45]}
+                  scale={[0.95, 0.8, 0.8]}
+                  geometry={unit}
+                  material={patchMats[i]}
+                  castShadow
+                />
+              </group>
+            ))}
+          </group>
+
           <instancedMesh
             ref={ledRef}
             args={[unit, mats.leds, leds.length]}
             frustumCulled={false}
           />
+          <instancedMesh
+            ref={barsRef}
+            args={[unit, mats.bars, BARS]}
+            frustumCulled={false}
+          />
           {/* the cables */}
-          {[...cables.white, cables.black].map((g, i) => (
+          {allCables.map((g, i) => (
             <mesh
               key={i}
               ref={m => {
@@ -1342,39 +1840,88 @@ export const UbiquitiHero = ({
               }}
               geometry={g}
               material={
-                i < cables.white.length ? mats.whiteCable : mats.blackCable
+                i < cables.patch.length
+                  ? patchMats[i]
+                  : i < allCables.length - cables.power.length
+                    ? mats.gear
+                    : mats.blackCable
               }
               visible={false}
               castShadow
             />
           ))}
+          {/* the technicians: one on the shelf, one up a ladder */}
+          {c.techs && (
+            <group>
+              <group position={[-Wi / 2 + Wi * 0.66, 0, zf + 2.6]}>
+                {[-0.7, 0.7].map(x =>
+                  box(
+                    `lr${x}`,
+                    [x, (ladderY + 1) / 2, 0],
+                    [0.22, ladderY + 1, 0.22],
+                    mats.silver
+                  )
+                )}
+                {Array.from({ length: Math.floor(ladderY / 1.1) }, (_, k) =>
+                  box(
+                    `rung${k}`,
+                    [0, 0.8 + k * 1.1, 0],
+                    [1.4, 0.16, 0.16],
+                    mats.silver,
+                    false
+                  )
+                )}
+              </group>
+              <Crowd
+                people={rackPeople.ladder}
+                colors={{
+                  shirts: ["#F2C230"],
+                  skins: ["#EDC3A0"],
+                  pants: "#2F3540"
+                }}
+                bpm={90}
+                rig={techRig}
+                y={ladderY}
+              />
+              <Crowd
+                people={rackPeople.shelf}
+                colors={{
+                  shirts: [UI_BLUE],
+                  skins: ["#C98E64"],
+                  pants: "#2F3540"
+                }}
+                bpm={90}
+                rig={techRig}
+                y={shelfTop}
+              />
+            </group>
+          )}
         </group>
       </group>
 
-      {/* the round pavilion on the roof: a glass drum under the access point */}
+      {/* the round pavilion on the roof: a drum under the access point */}
       {ap && c.pavilion && (
         <group position={[ap.x, 0, ap.z]}>
-          <group ref={drumRef} position={[0, H, 0]} visible={false}>
+          <group ref={drumRef} position={[0, roofY, 0]} visible={false}>
             <mesh position={[0, drumH / 2, 0]} castShadow receiveShadow>
               <cylinderGeometry args={[drumR, drumR, drumH, 48]} />
-              <meshLambertMaterial color={c.apGlass} />
+              <meshLambertMaterial color={c.drumColor} />
             </mesh>
-            {Array.from({ length: 24 }, (_, j) => {
-              const t = (j / 24) * Math.PI * 2;
-              return box(
-                `post${j}`,
-                [
-                  Math.sin(t) * (drumR + 0.1),
-                  drumH / 2,
-                  Math.cos(t) * (drumR + 0.1)
-                ],
-                [0.35, drumH, 0.35],
-                mats.gear,
-                false
-              );
-            })}
+            {/* doors toward the camera */}
+            {doorAngles.map(a => (
+              <group key={a} rotation-y={a + pl.yaw}>
+                <mesh position={[0, 1.6, drumR + 0.05]}>
+                  <boxGeometry args={[3, 3.2, 0.12]} />
+                  <meshLambertMaterial
+                    color="#FFF4D6"
+                    emissive="#FFE7A8"
+                    emissiveIntensity={0.35}
+                  />
+                </mesh>
+              </group>
+            ))}
           </group>
-          <group ref={domeRef} position={[0, H + drumH, 0]} visible={false}>
+          <group ref={domeRef} position={[0, roofY + drumH, 0]} visible={false}>
             <mesh
               geometry={geo.dome}
               scale={[ap.R, ap.R, ap.R]}
@@ -1386,29 +1933,21 @@ export const UbiquitiHero = ({
             <mesh
               position={[0, 0.226 * ap.R, 0]}
               rotation-x={Math.PI / 2}
-              material={ringMat}
+              material={mats.ring}
             >
-              <torusGeometry args={[0.48 * ap.R, 0.022 * ap.R, 8, 96]} />
+              <torusGeometry args={[0.36 * ap.R, 0.022 * ap.R, 8, 96]} />
             </mesh>
-            {/* the U, lying on top and reading toward the camera */}
+            {/* the U, small and grey on top, like on the real one */}
             <group position={[0, 0.242 * ap.R, 0]} rotation-y={az}>
               <group rotation-x={-Math.PI / 2}>
-                {LOGO_SHAPES.letters.map((l, i) => (
+                {MARK.letters.map((l, i) => (
                   <mesh
                     key={i}
-                    ref={m => {
-                      pieceRefs.current[i] = m;
-                    }}
                     geometry={l.geometry}
-                    position={[l.x * logoScale, l.y * logoScale, 0]}
-                    visible={false}
-                    castShadow
+                    position={[l.x * markScale, l.y * markScale, 0]}
+                    scale={[markScale, markScale, 0.25]}
                   >
-                    <meshLambertMaterial
-                      color={c.mark}
-                      emissive={c.mark}
-                      emissiveIntensity={0.2}
-                    />
+                    <meshLambertMaterial color={c.mark} />
                   </mesh>
                 ))}
               </group>
@@ -1416,6 +1955,101 @@ export const UbiquitiHero = ({
           </group>
         </group>
       )}
+
+      {/* the roof deck round it */}
+      {deck && (
+        <group position={[deck.x, roofY, deck.z]} rotation-y={pl.yaw}>
+          <group ref={deckRef} visible={false}>
+            {geo.deck && (
+              <mesh geometry={geo.deck} receiveShadow>
+                <meshLambertMaterial color={c.deckWood} />
+              </mesh>
+            )}
+          </group>
+          <group ref={furnRef} visible={false} position-y={0.35}>
+            {deck.loungers.map(([u, v], i) => (
+              <group key={`l${i}`} position={[u, 0, v]}>
+                {box("lb", [0, 0.25, 0], [1.1, 0.5, 2.6], mats.gear)}
+                <mesh
+                  position={[0, 0.56, 0.1]}
+                  scale={[0.95, 0.14, 2.2]}
+                  geometry={unit}
+                >
+                  <meshLambertMaterial color={i % 2 ? UI_BLUE : "#FFFFFF"} />
+                </mesh>
+                <mesh
+                  position={[0, 0.85, -1.05]}
+                  rotation-x={-0.5}
+                  scale={[0.95, 0.7, 0.14]}
+                  geometry={unit}
+                >
+                  <meshLambertMaterial color={i % 2 ? UI_BLUE : "#FFFFFF"} />
+                </mesh>
+              </group>
+            ))}
+            {deck.corners.map(([u, v], i) => (
+              <group key={`c${i}`} position={[u, 0, v]}>
+                <mesh
+                  position={[-1.9, 0.45, 0]}
+                  scale={[0.9, 0.9, 3.6]}
+                  geometry={unit}
+                  castShadow
+                >
+                  <meshLambertMaterial color="#9AA0A8" />
+                </mesh>
+                <mesh
+                  position={[0, 0.45, -1.9]}
+                  scale={[3.6, 0.9, 0.9]}
+                  geometry={unit}
+                  castShadow
+                >
+                  <meshLambertMaterial color="#9AA0A8" />
+                </mesh>
+                {box("tbl", [0, 0.3, 0], [1.6, 0.6, 1.6], mats.wood)}
+                <mesh position={[0.6, 1.8, 0.6]}>
+                  <cylinderGeometry args={[0.06, 0.06, 3.2, 6]} />
+                  <meshLambertMaterial color="#D8DBDE" />
+                </mesh>
+                <mesh position={[0.6, 3.4, 0.6]} castShadow>
+                  <coneGeometry args={[2.4, 0.8, 8]} />
+                  <meshLambertMaterial
+                    color={i % 2 ? "#FFFFFF" : UI_BLUE}
+                    flatShading
+                  />
+                </mesh>
+              </group>
+            ))}
+            {deck.planters.map(([u, v], i) => (
+              <group key={`p${i}`} position={[u, 0, v]}>
+                {box("pl", [0, 0.5, 0], [1.8, 1, 1.8], mats.unit)}
+                <mesh position={[0, 1.9, 0]} castShadow>
+                  <icosahedronGeometry args={[1.3, 0]} />
+                  <meshLambertMaterial color="#4FA83A" flatShading />
+                </mesh>
+              </group>
+            ))}
+          </group>
+        </group>
+      )}
+      <Crowd
+        people={deckPeople}
+        colors={{
+          shirts: [
+            "#FFFFFF",
+            "#BFD7EA",
+            "#1D3557",
+            UI_BLUE,
+            "#E9C46A",
+            "#E76F51",
+            "#2A9D8F"
+          ],
+          skins: ["#EDC3A0", "#C98E64", "#8D5A3B", "#F3D2B5"],
+          pants: "#2F3540"
+        }}
+        bpm={96}
+        rig={crowdRig}
+        y={roofY + 0.35}
+      />
 
       {/* construction */}
       <instancedMesh

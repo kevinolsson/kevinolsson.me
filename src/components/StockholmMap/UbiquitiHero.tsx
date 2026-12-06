@@ -71,8 +71,7 @@ const GROW_TO = 0.42;
 const DRUM_FROM = 0.42;
 const DRUM_TO = 0.5;
 const DOME_AT = 0.51;
-const GEAR_FROM = 0.4; // the units slide in one after another...
-const GEAR_STEP = 0.026; // ...this far apart, each taking this long
+const GEAR_STEP = 0.026; // a unit slides in this long, once the frame has grown past it
 const CABLES_FROM = 0.6;
 const CABLES_TO = 0.7;
 const LIGHTS_AT = 0.7;
@@ -489,7 +488,7 @@ const useUbiquitiControls = () =>
           label: "walls either side (m)"
         },
         frame: { value: "#D9DDE2", label: "frame (aluminium)" },
-        steel: { value: "#1C1D20", label: "back" },
+        steel: { value: "#B4BAC1", label: "back panel" },
         gear: { value: "#BEC4CB", label: "gear (metal)" },
         screen: { value: "#1F6BFF", label: "LCM screens" },
         cable: { value: "#2E6BFF", label: "cables" },
@@ -826,6 +825,7 @@ export const UbiquitiHero = ({
       dark: new THREE.MeshLambertMaterial({ color: "#25272B" }),
       unit: new THREE.MeshLambertMaterial({ color: "#26282C" }),
       hole: new THREE.MeshLambertMaterial({ color: "#5A5F66" }),
+      vent: new THREE.MeshLambertMaterial({ color: "#868D95" }),
       frame: new THREE.MeshLambertMaterial({ flatShading: true }),
       tire: new THREE.MeshLambertMaterial({ color: "#2B2E33" }),
       panel: new THREE.MeshLambertMaterial({ emissiveIntensity: 0 }),
@@ -1440,6 +1440,42 @@ export const UbiquitiHero = ({
     m.instanceMatrix.needsUpdate = true;
   }, [holes, zf]);
 
+  // the back panel: light aluminium with a grid of vent holes, bottom row first (they show as
+  // the frame grows), so the empty rack looks like an empty toolless rack
+  const vents = React.useMemo(() => {
+    const out: [number, number][] = [];
+    for (let y = yB + 1; y < H - 2.2; y += 1.3)
+      for (
+        let x = -Wr / 2 + P + rail + 0.8;
+        x < Wr / 2 - P - rail - 0.6;
+        x += 1.3
+      )
+        out.push([x, y]);
+    return out;
+  }, [Wr, H]);
+  const ventRef = React.useRef<THREE.InstancedMesh>(null);
+  React.useLayoutEffect(() => {
+    const m = ventRef.current;
+    if (!m) return;
+    const o = new THREE.Object3D();
+    vents.forEach(([x, y], i) => {
+      o.position.set(x, y, -Dr / 2 + 0.42);
+      o.scale.set(0.5, 0.5, 0.06);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  }, [vents, Dr]);
+  // when each unit slides in: as soon as the floor clock has built the frame past its top
+  const unitAt = React.useMemo(
+    () =>
+      rack.units.map(u => {
+        const need = Math.ceil((u.y0 + u.h) / fh - 1e-6);
+        return GROW_FROM + ((GROW_TO - GROW_FROM) * (need - 1 + 0.05)) / floors;
+      }),
+    [rack, fh, floors]
+  );
+
   // the window cleaners' gondolas, hung off the rim: one high on the left in front of the upper
   // patch panel (lower down, the building in front hides it)...
   // and a second, lower on the right in front of the second switch, clear of the side cables
@@ -1681,10 +1717,15 @@ export const UbiquitiHero = ({
     levels = Math.min(levels, scaffold.levels);
     if (scafRef.current) scafRef.current.count = scaffold.cum[levels];
 
-    // the gear slides into the rack from the front, bottom unit first
+    // the back panel's vents show as the frame grows past them
+    if (ventRef.current) {
+      const n = vents.findIndex(q => q[1] > top);
+      ventRef.current.count = n < 0 ? vents.length : n;
+    }
+    // each unit slides in from the front once the frame is past it, so the bottom fills first
     unitRefs.current.forEach((g, i) => {
       if (!g) return;
-      const t0 = GEAR_FROM + GEAR_STEP * (rack.units.length - 1 - i);
+      const t0 = unitAt[i] ?? GROW_TO;
       const s = THREE.MathUtils.smoothstep(p, t0, t0 + GEAR_STEP);
       g.visible = p > t0;
       g.position.z = (1 - s) * (Dr + 14);
@@ -1944,7 +1985,7 @@ export const UbiquitiHero = ({
         <group ref={topBarRef} visible={false}>
           {box("bar", [0, H - 0.9, zFront - 0.6], [Wr, 1.8, 2], mats.frame)}
         </group>
-        {/* the frame: slim posts at the corners, rails with small holes, the base, a dark back */}
+        {/* the frame: slim posts at the corners, rails with small holes, the base, the back panel */}
         <group ref={frameRef} visible={false}>
           {[-1, 1].map(sd =>
             box(
@@ -1977,6 +2018,13 @@ export const UbiquitiHero = ({
             frustumCulled={false}
           />
         </group>
+
+        <instancedMesh
+          key={`v${vents.length}`}
+          ref={ventRef}
+          args={[unit, mats.vent, Math.max(vents.length, 1)]}
+          frustumCulled={false}
+        />
 
         {/* the gear, top to bottom: patch panel, switch, patch panel, switch, gateway, NAS, UPS, power strip */}
         {rack.units.map((u, i) => (

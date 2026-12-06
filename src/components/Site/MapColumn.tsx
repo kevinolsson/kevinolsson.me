@@ -89,13 +89,21 @@ export const MapColumn = ({
         </React.Suspense>
       </div>
 
-      {/* just his face: the name is the page's heading */}
+      {/* a soft dark fade along the top, like the footer's at the bottom, so the name reads */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-linear-to-b from-[rgb(0_0_0/0.55)] to-transparent" />
+
+      {/* his face and name, straight on the map: white text with a soft shadow, no background */}
       <Link
         to="/"
         aria-label="Kevin Olsson, home"
-        className="absolute top-6 left-6 block rounded-full border-[3px] border-white shadow-[0_2px_12px_rgb(0_0_0/0.18)]"
+        className="absolute top-6 left-6 flex items-center gap-3 text-white no-underline"
       >
-        <Avatar src={avatar} alt="" className="size-[120px]" />
+        <span className="block rounded-full border-[3px] border-white shadow-[0_2px_12px_rgb(0_0_0/0.18)]">
+          <Avatar src={avatar} alt="" className="size-[60px]" />
+        </span>
+        <span className="font-sans text-xl font-bold tracking-[-0.5px] [text-shadow:0_1px_2px_rgb(0_0_0/0.55),0_2px_12px_rgb(0_0_0/0.45)]">
+          Kevin Olsson
+        </span>
       </Link>
 
       <button

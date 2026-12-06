@@ -70,6 +70,13 @@ export interface CityData {
   // [x, y, e, ...] posts under lifted bridges
   pillars?: number[];
   trains?: CityTrain[];
+  // hand-picked landmarks (scripts/stockholm/add_landmarks.py)
+  landmarks?: {
+    // Sergels torg's sunken plaza
+    plattan?: PolygonRings;
+    // Sergelfontänen: [x, y, radius]
+    fountain?: number[];
+  };
   // footway and pedestrian street centerlines, flat [x, y, x, y, ...] in decimeters
   walks?: number[][];
 }

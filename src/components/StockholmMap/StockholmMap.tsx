@@ -17,6 +17,7 @@ import { Heroes, LabelProjector, windowLook } from "./Heroes";
 import { Life } from "./Life";
 import { Boats } from "./Boats";
 import { Railway } from "./Railway";
+import { Landmarks } from "./Landmarks";
 import { Bridges } from "./Bridges";
 import { liftShader } from "./bridgeLift";
 import { Streets } from "./Streets";
@@ -133,6 +134,7 @@ const City = React.memo(function City({
       <Life data={data} />
       <Boats data={data} />
       <Railway data={data} />
+      <Landmarks data={data} />
       <Bridges data={data} />
       <Heroes
         data={data}
@@ -170,7 +172,7 @@ export const StockholmMap = (): React.JSX.Element => {
 
   const look: Look = useControls({
     Camera: folder({
-      azimuth: { value: 20, min: -180, max: 180, step: 1, label: "turn (°)" },
+      azimuth: { value: 7, min: -180, max: 180, step: 1, label: "turn (°)" },
       elevation: { value: 40, min: 15, max: 75, step: 0.5, label: "tilt (°)" },
       overviewHeight: {
         value: 3000,

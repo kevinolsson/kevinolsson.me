@@ -63,6 +63,9 @@ NAMED = {
     "sienna": 0x9C6A4E, "tan": 0xD8BE98, "green": 0x5E9E7E, "darkgreen": 0x4C7D63,
     "mediumaquamarine": 0x6FB59C, "aquamarine": 0x7FC7B0, "teal": 0x4E8F8C, "seagreen": 0x5A9C7A,
     "blue": 0x4E78B0, "lightblue": 0xA9CBE0, "steelblue": 0x5B83A8, "navy": 0x34476B,
+    "lightgreen": 0x8CC6B2, "palegreen": 0x9ED2B8, "mediumseagreen": 0x5FAE8A, "olive": 0x8A8A55,
+    "cream": 0xF3EBD6, "wheat": 0xEED9B0, "peru": 0xC98A5A, "chocolate": 0xA9643F, "coral": 0xE88C6E,
+    "rosybrown": 0xC29A90, "slategray": 0x6F7A86, "slategrey": 0x6F7A86, "lightslategray": 0x8A96A3,
 }
 
 

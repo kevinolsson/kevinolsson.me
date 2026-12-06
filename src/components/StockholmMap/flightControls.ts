@@ -44,7 +44,64 @@ export const useFlightControls = () =>
         step: 10,
         label: "long hop: next one rises within (m)"
       },
-      smoothLong: { value: true, label: "long hop: smooth sun and traffic" }
+      smoothLong: { value: true, label: "long hop: smooth sun and traffic" },
+      whip: { value: true, label: "long hop: glide, whip, glide" },
+      glideSpeed: {
+        value: 90,
+        min: 20,
+        max: 600,
+        step: 5,
+        label: "glide speed (m/s)"
+      },
+      glideOut: {
+        value: 0.9,
+        min: 0.2,
+        max: 3,
+        step: 0.05,
+        label: "glide out (s)"
+      },
+      whipTime: {
+        value: 0.45,
+        min: 0.1,
+        max: 2,
+        step: 0.05,
+        label: "whip (s)"
+      },
+      glideIn: {
+        value: 1.2,
+        min: 0.2,
+        max: 3,
+        step: 0.05,
+        label: "glide in (s)"
+      },
+      follow: {
+        value: 30,
+        min: 5,
+        max: 80,
+        step: 1,
+        label: "follow on a whip hop (per s)"
+      },
+      blurMax: {
+        value: 0.06,
+        min: 0,
+        max: 0.3,
+        step: 0.005,
+        label: "whip blur (screen)"
+      },
+      blurFrom: {
+        value: 0.04,
+        min: 0,
+        max: 0.5,
+        step: 0.005,
+        label: "blur from (screens per frame)"
+      },
+      blurFull: {
+        value: 0.15,
+        min: 0.01,
+        max: 1,
+        step: 0.005,
+        label: "full blur at (screens per frame)"
+      }
     },
     { collapsed: true }
   );

@@ -2,6 +2,8 @@ import React from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift2 } from "@react-three/postprocessing";
+import { WhipBlur } from "./WhipBlur";
+import { flightCtx, tripSeconds } from "./flight";
 import { useControls, folder, button, Leva } from "leva";
 import {
   CityData,
@@ -690,7 +692,15 @@ export const StockholmMap = (): React.JSX.Element => {
         } else if (from === to) {
           done_ = true;
         } else {
-          const secs = from && to ? look.flyTime : look.zoomTime;
+          const secs =
+            from && to
+              ? tripSeconds(
+                  keys[from],
+                  keys[to],
+                  look.flyTime,
+                  flightCtx.settings
+                )
+              : look.zoomTime;
           const ms = Math.max((1 - u0) * secs, 0.05) * 1000;
           const k = Math.min((now - start) / ms, 1);
           const e = k * k * (3 - 2 * k);
@@ -705,7 +715,7 @@ export const StockholmMap = (): React.JSX.Element => {
       };
       tripRaf.current = requestAnimationFrame(step);
     },
-    [stopTrip, setNav, look.zoomTime, look.flyTime]
+    [stopTrip, setNav, look.zoomTime, look.flyTime, keys]
   );
   const goTo = React.useCallback(
     (place: number) => {
@@ -848,6 +858,7 @@ export const StockholmMap = (): React.JSX.Element => {
                     samples={10}
                   />
                 )}
+                <WhipBlur />
               </EffectComposer>
             )}
             <Warmup onWarm={() => setWarm(true)} />

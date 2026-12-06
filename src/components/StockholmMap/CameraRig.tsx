@@ -80,26 +80,49 @@ export const CameraRig = React.memo(function CameraRig({
   useFrame((_, dt) => {
     const nav = navRef.current;
     const target = cameraAt(nav, keys, look.flightArc, fc);
-    // a long hop under way: the life clock and the sun stay smooth (read next frame)
+    // a long hop under way (workplace to workplace)
     const a = keys[nav.from];
     const b = keys[nav.to];
-    flightCtx.smoothNow =
-      fc.smoothLong &&
+    const long =
       nav.from > 0 &&
       nav.to > 0 &&
       nav.from !== nav.to &&
       !!a &&
       !!b &&
       isLongHop(a, b, fc);
+    // a long hop under way: the life clock and the sun stay smooth (read next frame)
+    flightCtx.smoothNow = fc.smoothLong && long;
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
-    const k = 1 - Math.exp(-dt * 10);
+    // on a glide, whip, glide hop it follows tighter, so it's still on the path after the whip
+    const k = 1 - Math.exp(-dt * (long && fc.whip ? fc.follow : 10));
+    const px = cur.current.x;
+    const pz = cur.current.z;
     cur.current.x += (target.x - cur.current.x) * k;
     cur.current.z += (target.z - cur.current.z) * k;
     cur.current.h += (target.h - cur.current.h) * k;
     cur.current.az += (target.az - cur.current.az) * k;
     cur.current.el += (target.el - cur.current.el) * k;
     const { x, z, h } = cur.current;
+    // how far the ground moved on screen this frame: the whip's blur (WhipBlur) when it's fast
+    {
+      const A = THREE.MathUtils.degToRad(cur.current.az);
+      const E = THREE.MathUtils.degToRad(cur.current.el);
+      const dx = x - px;
+      const dz = z - pz;
+      const mx = (dx * Math.cos(A) - dz * Math.sin(A)) / h;
+      const my = ((-dx * Math.sin(A) - dz * Math.cos(A)) * Math.sin(E)) / h;
+      const m = Math.hypot(mx, my);
+      const blur = flightCtx.blur;
+      blur.strength =
+        fc.whip && m > 0
+          ? THREE.MathUtils.smoothstep(m, fc.blurFrom, fc.blurFull)
+          : 0;
+      const len = Math.min(m, fc.blurMax);
+      const aspect = size.width / size.height;
+      blur.x = m > 0 ? ((mx / m) * len) / aspect : 0;
+      blur.y = m > 0 ? (my / m) * len : 0;
+    }
     const az = THREE.MathUtils.degToRad(cur.current.az);
     const el = THREE.MathUtils.degToRad(cur.current.el);
     const cam = camera as THREE.OrthographicCamera;

@@ -1,9 +1,9 @@
 import type { Keyframe } from "./CameraRig";
 import {
-  cruise,
   FlightSettings,
   hopLength,
   isLongHop,
+  longProgress,
   unsmooth
 } from "./flight";
 
@@ -57,7 +57,7 @@ export const zoomPath = (o: Keyframe, s: Keyframe, z: number): Keyframe => {
  * Camera target for the trip. keys[0] is the overview, keys[i] workplace i. Between two
  * workplaces it flies straight over, pulling back by `arc` times the distance half way, but never
  * higher than `fl.cap` times the higher stop's zoom: low enough that the buildings stay big. A long
- * hop cruises at a steady speed instead of the smoothstep (see flight.ts).
+ * hop cruises at a steady speed, or flies glide, whip, glide, instead of the smoothstep (flight.ts).
  */
 export const cameraAt = (
   nav: Nav,
@@ -72,7 +72,11 @@ export const cameraAt = (
   if (nav.from === 0) return zoomPath(o, b, nav.u);
   if (nav.to === 0) return zoomPath(o, a, 1 - nav.u);
   const d = hopLength(a, b);
-  const u = isLongHop(a, b, fl) ? cruise(unsmooth(nav.u), fl.ramp ?? 0) : nav.u;
+  const long = isLongHop(a, b, fl);
+  const k = long ? unsmooth(nav.u) : 0;
+  const u = long ? longProgress(k, d, fl as FlightSettings) : nav.u;
+  // glide, whip, glide turns and tilts with time, so the swing carries through the glides
+  const turn = long && fl.whip ? k * k * (3 - 2 * k) : u;
   const pull = Math.min(
     d * arc,
     ((fl.cap ?? Infinity) - 1) * Math.max(a.h, b.h)
@@ -81,8 +85,8 @@ export const cameraAt = (
     x: a.x + (b.x - a.x) * u,
     z: a.z + (b.z - a.z) * u,
     h: a.h + (b.h - a.h) * u + Math.sin(Math.PI * u) ** 2 * Math.max(pull, 0),
-    az: a.az + (b.az - a.az) * u,
-    el: a.el + (b.el - a.el) * u
+    az: a.az + (b.az - a.az) * turn,
+    el: a.el + (b.el - a.el) * turn
   };
 };
 

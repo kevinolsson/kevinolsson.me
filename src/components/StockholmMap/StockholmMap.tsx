@@ -293,6 +293,23 @@ export const StockholmMap = ({
         step: 10,
         label: "overview z"
       },
+      // resting on the overview, the camera drifts slowly round a loop: toward ComeOn, toward
+      // Handelsbanken, back to the middle, and again (CameraRig)
+      drift: { value: true, label: "overview drift" },
+      driftLoop: {
+        value: 180,
+        min: 30,
+        max: 600,
+        step: 5,
+        label: "drift loop (s)"
+      },
+      driftReach: {
+        value: 0.65,
+        min: 0,
+        max: 1,
+        step: 0.05,
+        label: "drift reach (share of the way)"
+      },
       stopHeight: {
         value: 300,
         min: 120,
@@ -633,6 +650,28 @@ export const StockholmMap = ({
   ]);
   const stops = Math.max(keys.length - 1, 0);
 
+  // The overview's slow drift: from the middle toward ComeOn, toward Handelsbanken and back,
+  // driftReach of the way to each. Not on a tour (Play, or the site's Projects page): that one
+  // moves on its own.
+  // (from the Tweak values: the overview keyframe itself moves with the drift)
+  const drift = React.useMemo(() => {
+    const ox = look.overviewX;
+    const oz = look.overviewZ;
+    const at = (id: string) => city?.heroes.find(h => h.id === id)?.center;
+    const a = at("comeon");
+    const b = at("handelsbanken");
+    if (!a || !b) return null;
+    const r = look.driftReach;
+    const toward = (c: [number, number]): [number, number] => [
+      ox + (c[0] - ox) * r,
+      oz + (c[1] - oz) * r
+    ];
+    return {
+      pts: [[ox, oz], toward(a), toward(b)] as [number, number][],
+      loop: look.driftLoop
+    };
+  }, [city, look.overviewX, look.overviewZ, look.driftReach, look.driftLoop]);
+
   // Moves the camera along a trip; every change also feeds the timelapse clock.
   const setNav = React.useCallback(
     (from: number, to: number, u: number, dir: number) => {
@@ -876,6 +915,13 @@ export const StockholmMap = ({
                 navRef={navRef}
                 look={look}
                 castShadows={drawn}
+                drift={
+                  drift && {
+                    ...drift,
+                    on: look.drift,
+                    hold: tour || playing
+                  }
+                }
               />
               <City city={city} data={data} look={look} navRef={navRef} />
               <RoutePops data={data} heroes={city.heroes} navRef={navRef} />

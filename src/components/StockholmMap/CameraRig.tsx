@@ -55,13 +55,22 @@ export const CameraRig = React.memo(function CameraRig({
   keys,
   navRef,
   look,
-  castShadows = true
+  castShadows = true,
+  drift = null
 }: {
   keys: Keyframe[];
   navRef: React.RefObject<Nav>;
   look: Look;
   // off for the very first frame, so the map shows sooner (shadows follow a frame later)
   castShadows?: boolean;
+  // the overview's slow drift: a closed loop through these points (scene x, z), once per loop s,
+  // the first point the overview itself. hold: a tour is on, the drift waits where it is.
+  drift?: {
+    pts: [number, number][];
+    loop: number;
+    on: boolean;
+    hold: boolean;
+  } | null;
 }) {
   const { camera, size } = useThree();
   const cur = React.useRef<Keyframe | null>(null);
@@ -77,8 +86,51 @@ export const CameraRig = React.memo(function CameraRig({
     flightCtx.settings = fc;
     flightCtx.flyTime = look.flyTime;
   }, [keys, fc, look.flyTime]);
+  /*
+   * The overview drifts: resting there, its keyframe moves along a smooth closed curve at a steady
+   * pace, easing in over a few seconds. A trip freezes it where it is, so a flight starts from
+   * wherever the drift had got to and the way back lands there; resting again, it carries on from
+   * that spot. With reduced motion asked for, it stays put.
+   */
+  const curve = React.useMemo(
+    () =>
+      drift && drift.pts.length > 2
+        ? new THREE.CatmullRomCurve3(
+            drift.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+            true,
+            "centripetal"
+          )
+        : null,
+    // the points, not the object (it's new every render)
+    [drift?.pts]
+  );
+  const still = React.useMemo(
+    () =>
+      typeof window !== "undefined" &&
+      !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    []
+  );
+  const ds = React.useMemo(
+    () => ({ t: 0, ease: 0, p: new THREE.Vector3() }),
+    []
+  );
   useFrame((_, dt) => {
     const nav = navRef.current;
+    const o = keys[0];
+    if (o && curve && drift && (!drift.on || still)) {
+      // off: the overview is the middle again
+      ds.t = 0;
+      o.x = drift.pts[0][0];
+      o.z = drift.pts[0][1];
+    } else if (o && curve && drift) {
+      const resting = nav.from === 0 && nav.to === 0 && !drift.hold;
+      ds.ease = resting ? Math.min(ds.ease + dt / 4, 1) : 0;
+      const e = ds.ease * ds.ease * (3 - 2 * ds.ease);
+      if (resting) ds.t = (ds.t + (Math.min(dt, 0.1) / drift.loop) * e) % 1;
+      curve.getPointAt(ds.t, ds.p);
+      o.x = ds.p.x;
+      o.z = ds.p.z;
+    }
     const target = cameraAt(nav, keys, look.flightArc, fc);
     // a long hop under way (workplace to workplace)
     const a = keys[nav.from];

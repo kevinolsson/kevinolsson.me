@@ -72,7 +72,7 @@ export const CameraRig = React.memo(function CameraRig({
   const fc = useFlightControls();
   useFrame((_, dt) => {
     const nav = navRef.current;
-    const target = cameraAt(nav, keys, look.flightArc, fc.cap);
+    const target = cameraAt(nav, keys, look.flightArc, fc);
     if (!cur.current) cur.current = { ...target };
     // gentle follow so scrubbing never feels jumpy
     const k = 1 - Math.exp(-dt * 10);

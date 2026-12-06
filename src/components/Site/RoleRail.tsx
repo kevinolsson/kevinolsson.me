@@ -167,11 +167,13 @@ export const RoleRail = ({
               aria-current={
                 state === "active" ? (full ? "location" : "step") : undefined
               }
-              className="group relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 disabled:cursor-default"
+              className="group relative box-border flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 disabled:cursor-default"
             >
               <span
                 className={cn(
-                  "block size-9 rounded-full p-[2px] transition-[box-shadow,background-color,opacity] duration-300",
+                  // border-box and no shrinking: the site has no CSS reset, so without these the
+                  // padding made it 40px tall in a 36px-wide button, squashed into an ellipse
+                  "box-border block size-9 shrink-0 rounded-full p-[2px] transition-[box-shadow,background-color,opacity] duration-300",
                   state === "upcoming" &&
                     (earlier
                       ? "bg-transparent opacity-60 outline-[1.5px] outline-offset-[-1.5px] outline-foreground/40 outline-dashed"

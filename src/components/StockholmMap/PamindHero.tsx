@@ -36,6 +36,7 @@ import {
   TruckKind,
   XZ
 } from "./construction";
+import { FONTS } from "./heroLetters";
 
 /*
  * Påmind, exaggerated (Kevin's sketch, after the Silicon Valley logo): the block turns into a
@@ -66,6 +67,10 @@ const ROAD_Y = 1.0;
 const PIN = 0;
 const ROOF = 1;
 const SLOTS = 8;
+// the notification on the street wall: its badge pops on, then it lights up
+const BADGE = 2;
+const BADGE_AT = 0.76;
+const LIGHTS_AT = 0.8;
 
 /*
  * The site, in map meters (x east, y north): trucks park on the street along the P's stem, on the
@@ -169,6 +174,43 @@ const usePamindControls = () =>
           max: 10,
           step: 0.1,
           label: "window bay (m)"
+        }
+      },
+      { collapsed: true }
+    ),
+    Notification: folder(
+      {
+        note: { value: true, label: "notification on the wall" },
+        noteFloors: {
+          value: 4,
+          min: 2,
+          max: 10,
+          step: 1,
+          label: "height (floors)"
+        },
+        noteWidth: {
+          value: 34,
+          min: 10,
+          max: 70,
+          step: 1,
+          label: "width (m)"
+        },
+        noteAt: {
+          value: 36,
+          min: 10,
+          max: 70,
+          step: 1,
+          label: "from the front (m)"
+        },
+        notePanel: { value: "#F1F1EE", label: "panel" },
+        noteFrame: { value: "#C9CCD1", label: "frame" },
+        badge: { value: "#FD968F", label: "badge" },
+        noteGlow: {
+          value: 0.25,
+          min: 0,
+          max: 1,
+          step: 0.05,
+          label: "badge glow when lit"
         }
       },
       { collapsed: true }
@@ -345,7 +387,9 @@ const pWindows = (
   floors: number,
   fh: number,
   bay: number,
-  litShare: number
+  litShare: number,
+  // a spot on the walls kept clear (local x, y, z)
+  skip: (x: number, y: number, z: number) => boolean = () => false
 ) => {
   const list = new InstanceList();
   const rings = [
@@ -372,6 +416,7 @@ const pWindows = (
           const t = (j + 0.5) / cols;
           const x = ax + (bx - ax) * t + nx * 0.05;
           const z = az + (bz - az) * t + nz * 0.05;
+          if (skip(x, y, z)) continue;
           const lit = hash(n++, 53) < litShare ? 1 : 0;
           list.add(
             x,
@@ -472,9 +517,108 @@ export const PamindHero = ({
   );
   const rot = Math.atan2(fr.U[1], fr.U[0]);
 
+  /*
+   * A giant phone notification set into the stem's street wall (påminna: to remind), a few floors
+   * tall: a white rounded card in a slim frame, the pink app icon, two grey lines of text and the
+   * pink badge with a 1 at its top-right corner. Windows round it, none behind; it goes up with the
+   * floors and glows once the lights come on. In the card's own space x runs along the wall toward
+   * the front, y up from its foot, z out of the wall.
+   */
+  const note = React.useMemo(() => {
+    const top = Math.max(2, floors - 2);
+    const fl = Math.min(c.noteFloors, top - 1);
+    const y0 = (top - fl) * fh + 0.4;
+    const h = fl * fh - 0.8;
+    const w = Math.min(c.noteWidth, dims.L - 8);
+    const v = THREE.MathUtils.clamp(c.noteAt, w / 2 + 3, dims.L - w / 2 - 3);
+    const rounded = (ww: number, hh: number, r: number) => {
+      const s = new THREE.Shape();
+      s.moveTo(-ww / 2 + r, 0);
+      s.lineTo(ww / 2 - r, 0);
+      s.quadraticCurveTo(ww / 2, 0, ww / 2, r);
+      s.lineTo(ww / 2, hh - r);
+      s.quadraticCurveTo(ww / 2, hh, ww / 2 - r, hh);
+      s.lineTo(-ww / 2 + r, hh);
+      s.quadraticCurveTo(-ww / 2, hh, -ww / 2, hh - r);
+      s.lineTo(-ww / 2, r);
+      s.quadraticCurveTo(-ww / 2, 0, -ww / 2 + r, 0);
+      return new THREE.ExtrudeGeometry(s, {
+        depth: 1,
+        bevelEnabled: false,
+        curveSegments: 6
+      });
+    };
+    const one = new THREE.ExtrudeGeometry(FONTS.black.generateShapes("1", 1), {
+      depth: 1,
+      bevelEnabled: false,
+      curveSegments: 4
+    });
+    one.computeBoundingBox();
+    const bb = one.boundingBox!;
+    one.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, 0);
+    return {
+      on: c.note,
+      y0,
+      h,
+      w,
+      v,
+      card: rounded(w, h, h * 0.22),
+      frame: rounded(w + 1.2, h + 1.2, h * 0.22 + 0.6).translate(0, -0.6, 0),
+      icon: rounded(h * 0.5, h * 0.5, h * 0.12),
+      one,
+      oneH: bb.max.y - bb.min.y
+    };
+  }, [c.note, c.noteFloors, c.noteWidth, c.noteAt, floors, fh, dims]);
+  React.useEffect(
+    () => () => {
+      note.card.dispose();
+      note.frame.dispose();
+      note.icon.dispose();
+      note.one.dispose();
+    },
+    [note]
+  );
+  const noteMats = React.useMemo(
+    () => ({
+      // lit and flat shaded like the buildings, in the city's off-whites and greys
+      card: new THREE.MeshLambertMaterial({ flatShading: true }),
+      frame: new THREE.MeshLambertMaterial({ flatShading: true }),
+      icon: new THREE.MeshLambertMaterial({ flatShading: true }),
+      title: new THREE.MeshLambertMaterial({ color: "#A3A8AF" }),
+      text: new THREE.MeshLambertMaterial({ color: "#CDD0D4" }),
+      badge: new THREE.MeshLambertMaterial({
+        flatShading: true,
+        emissiveIntensity: 0
+      }),
+      one: new THREE.MeshLambertMaterial({ color: "#F4F4F2" })
+    }),
+    []
+  );
+  React.useEffect(() => {
+    noteMats.card.color.set(c.notePanel);
+    noteMats.frame.color.set(c.noteFrame);
+    noteMats.icon.color.set(c.roof);
+    noteMats.badge.color.set(c.badge);
+    noteMats.badge.emissive.set(c.badge);
+  }, [noteMats, c.notePanel, c.noteFrame, c.roof, c.badge]);
+  React.useEffect(
+    () => () => Object.values(noteMats).forEach(m => m.dispose()),
+    [noteMats]
+  );
+  const noteRef = React.useRef<THREE.Group>(null);
+  const badgeRef = React.useRef<THREE.Group>(null);
+
   const windows = React.useMemo(
-    () => pWindows(shape, floors, fh, c.bay, c.litShare),
-    [shape, floors, fh, c.bay, c.litShare]
+    () =>
+      pWindows(shape, floors, fh, c.bay, c.litShare, (x, y, z) =>
+        note.on
+          ? Math.abs(x) < 1 &&
+            y > note.y0 - 0.6 &&
+            y < note.y0 + note.h + 0.6 &&
+            Math.abs(-z - note.v) < note.w / 2 + 0.6
+          : false
+      ),
+    [shape, floors, fh, c.bay, c.litShare, note]
   );
 
   /*
@@ -706,6 +850,20 @@ export const PamindHero = ({
       g.rotation.y = o[2];
     }
 
+    // the notification goes up with the floors, its badge pops on, then it lights up
+    if (noteRef.current) {
+      const k = THREE.MathUtils.clamp((top - note.y0) / note.h, 0, 1);
+      noteRef.current.visible = k > 0;
+      noteRef.current.scale.y = Math.max(k, 0.001);
+    }
+    const bk = pop(BADGE, note.on && p >= BADGE_AT);
+    if (badgeRef.current) {
+      badgeRef.current.visible = bk > 0.001;
+      badgeRef.current.scale.setScalar(Math.max(bk, 0.001));
+    }
+    const lights = p >= LIGHTS_AT;
+    noteMats.badge.emissiveIntensity = lights ? c.noteGlow : 0;
+
     const pin = pop(PIN, p < 0.02);
     anim.pin = pin;
     anim.top = F > 0 ? top : oldTop * keep;
@@ -813,6 +971,83 @@ export const PamindHero = ({
             />
           </group>
         </group>
+
+        {/* the notification, set into the stem's street wall */}
+        {note.on && (
+          <group position={[0, note.y0, -note.v]} rotation-y={-Math.PI / 2}>
+            <group ref={noteRef} visible={false}>
+              <mesh
+                geometry={note.frame}
+                material={noteMats.frame}
+                scale={[1, 1, 0.9]}
+                castShadow
+              />
+              <mesh
+                geometry={note.card}
+                material={noteMats.card}
+                scale={[1, 1, 1.1]}
+                receiveShadow
+              />
+              {/* the app icon, the title and a line of text */}
+              <mesh
+                geometry={note.icon}
+                material={noteMats.icon}
+                position={[-note.w / 2 + note.h * 0.45, note.h * 0.25, 1.05]}
+                scale={[1, 1, 0.3]}
+              />
+              <mesh
+                geometry={geo.unit}
+                material={noteMats.title}
+                position={[
+                  -note.w / 2 + note.h * 0.9 + (note.w - note.h * 1.4) * 0.3,
+                  note.h * 0.62,
+                  1.15
+                ]}
+                scale={[(note.w - note.h * 1.4) * 0.6, note.h * 0.13, 0.2]}
+              />
+              <mesh
+                geometry={geo.unit}
+                material={noteMats.text}
+                position={[
+                  -note.w / 2 + note.h * 0.9 + (note.w - note.h * 1.4) * 0.42,
+                  note.h * 0.36,
+                  1.15
+                ]}
+                scale={[(note.w - note.h * 1.4) * 0.84, note.h * 0.11, 0.2]}
+              />
+            </group>
+            {/* the badge with its 1, on the card's top-right corner */}
+            <group
+              ref={badgeRef}
+              position={[
+                note.w / 2 - note.h * 0.06,
+                note.h - note.h * 0.06,
+                1.3
+              ]}
+              visible={false}
+            >
+              <mesh
+                rotation-x={Math.PI / 2}
+                material={noteMats.badge}
+                castShadow
+              >
+                <cylinderGeometry
+                  args={[note.h * 0.2, note.h * 0.2, 0.8, 32]}
+                />
+              </mesh>
+              <mesh
+                geometry={note.one}
+                material={noteMats.one}
+                position={[0, 0, 0.4]}
+                scale={[
+                  (note.h * 0.22) / note.oneH,
+                  (note.h * 0.22) / note.oneH,
+                  0.25
+                ]}
+              />
+            </group>
+          </group>
+        )}
       </group>
 
       {/* construction */}

@@ -2,7 +2,7 @@ import React from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
 import { EffectComposer, N8AO, TiltShift2 } from "@react-three/postprocessing";
-import { useControls, folder, Leva } from "leva";
+import { useControls, folder, button, Leva } from "leva";
 import {
   buildCity,
   CityData,
@@ -28,6 +28,7 @@ import {
 } from "./lifeClock";
 import { CHAPTERS } from "./chapters";
 import { createNav, Leg, Nav, placeOf, tourLegs } from "./nav";
+import { resetControls } from "./levaDefaults";
 import "./StockholmMap.css";
 
 const paletteOf = (look: Look): string[] => [
@@ -178,6 +179,7 @@ export const StockholmMap = (): React.JSX.Element => {
   }, []);
 
   const look: Look = useControls({
+    "reset to defaults": button(resetControls),
     Camera: folder({
       azimuth: { value: 7, min: -180, max: 180, step: 1, label: "turn (°)" },
       elevation: { value: 35, min: 15, max: 75, step: 0.5, label: "tilt (°)" },

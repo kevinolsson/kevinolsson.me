@@ -6,6 +6,7 @@ import { CityData } from "./cityGeometry";
 import { useLifeClock } from "./lifeClock";
 import { laneNetFor, peopleNetFor, Movers, MoveLook, PathNet } from "./life";
 import { bridgeHeight } from "./bridgeLift";
+import { night } from "./night";
 
 // Slider tops, three times the defaults. Room for that many is made once, so moving the
 // amount sliders only changes how many are drawn and never rebuilds anything.
@@ -167,6 +168,39 @@ const Traffic = ({ net }: { net: PathNet }) => {
     [car]
   );
 
+  // head and tail lights (night only): small glowing bars at the car's nose and tail, drawn with
+  // the cars' own instance matrices, so they move with them for free
+  const { headlights: lightsOn } = useControls("Night", {
+    headlights: { value: true, label: "car lights" }
+  });
+  const carLights = React.useMemo(() => {
+    const { geometry, part } = boxes([
+      [2.2, 0.42, -0.82, 2.34, 0.68, 0.82, 0, 0],
+      [-2.34, 0.5, -0.82, -2.2, 0.72, 0.82, 1, 1]
+    ]);
+    paint(geometry, part, [
+      new THREE.Color("#FFF2C8"),
+      new THREE.Color("#FF3B2F")
+    ]);
+    const material = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      toneMapped: false
+    });
+    const mesh = new THREE.InstancedMesh(geometry, material, MAX_CARS);
+    mesh.instanceMatrix = car.mesh.instanceMatrix;
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    return { geometry, material, mesh };
+  }, [car]);
+  React.useEffect(
+    () => () => {
+      carLights.geometry.dispose();
+      carLights.material.dispose();
+    },
+    [carLights]
+  );
+
   // darker cabin; the roof keeps the car color or goes dark with the windows
   React.useEffect(() => {
     const glass = shade(c.cabin);
@@ -227,9 +261,22 @@ const Traffic = ({ net }: { net: PathNet }) => {
     );
     car.mesh.count = n;
     flush(car.mesh, n);
+    // at night: head and tail lights, riding the cars' own matrices
+    const e = night.e;
+    const on = lightsOn && e > 0.01;
+    carLights.mesh.visible = on;
+    if (on) {
+      carLights.mesh.count = n;
+      carLights.material.color.setScalar(e);
+    }
   });
 
-  return <primitive object={car.mesh} castShadow={c.carShadows} />;
+  return (
+    <React.Fragment>
+      <primitive object={car.mesh} castShadow={c.carShadows} />
+      <primitive object={carLights.mesh} />
+    </React.Fragment>
+  );
 };
 
 const People = ({ net }: { net: PathNet }) => {

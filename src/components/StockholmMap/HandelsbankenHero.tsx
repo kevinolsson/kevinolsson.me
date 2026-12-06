@@ -54,7 +54,7 @@ const CRANE_A_DOWN_FROM = 0.28; // the courtyard crane leaves before the pavilio
 const CRANE_A_DOWN_TO = 0.32;
 const PAV_FROM = 0.32; // the pavilion stacks its floors on the roof, in its own scaffold
 const PAV_TO = 0.42;
-const CARD_AT = 0.43; // the card drops into the pavilion as its roof
+const CARD_AT = 0.43; // the east crane swings the card in and lowers it onto the pavilion
 const CLAD_FROM = 0.46; // the facade turns blue floor by floor (the shared build's color)
 const CLAD_TO = 0.64;
 const SCAFFOLD_DOWN_FROM = 0.64; // the scaffold comes off top-down; the letters pop out behind it
@@ -69,7 +69,6 @@ const CROWD_TO = 0.97;
 const BALLOONS_AT = 0.92;
 const ROAD_Y = 1.0;
 // spring slots
-const ROOF = 0;
 const DECK = 1;
 const BALLOONS = 2;
 const FURNITURE = 3;
@@ -178,7 +177,14 @@ export const useHandelsbankenControls = () =>
         walkway: { value: "#D9D6CF", label: "walkway" },
         frame: { value: "#F2F2EF", label: "door frames" },
         cardFace: { value: "#26BBEC", label: "card" },
-        cardEdge: { value: "#0B6FB4", label: "card edge" }
+        cardEdge: { value: "#0B6FB4", label: "card edge" },
+        cardTime: {
+          value: 0.8,
+          min: 0.2,
+          max: 3,
+          step: 0.05,
+          label: "card on the crane (s)"
+        }
       },
       { collapsed: true }
     ),
@@ -808,6 +814,19 @@ export const HandelsbankenExtras = ({
   const craneB = React.useMemo(() => craneRig(), []);
   const east: XZ = [CRANE_EAST[0], -CRANE_EAST[1]];
   const eastReach = pav ? Math.hypot(pav.x - east[0], pav.z - east[1]) : 20;
+  // which way the east crane swings the card away: the side away from the building
+  const cardSwing = React.useMemo(() => {
+    if (!pav) return 1.9;
+    const to = Math.atan2(-(pav.z - -CRANE_EAST[1]), pav.x - CRANE_EAST[0]);
+    const away = (sgn: number) => {
+      const a = to + sgn * 1.9;
+      return Math.hypot(
+        CRANE_EAST[0] + Math.cos(a) * eastReach - hero.center[0],
+        -CRANE_EAST[1] - Math.sin(a) * eastReach - hero.center[1]
+      );
+    };
+    return away(1) >= away(-1) ? 1.9 : -1.9;
+  }, [pav, eastReach, hero.center]);
   const paths = React.useMemo(
     () =>
       SITES.map(s => ({
@@ -879,6 +898,8 @@ export const HandelsbankenExtras = ({
       x: new Float32Array(LETTERS + WORDMARK.letters.length),
       v: new Float32Array(LETTERS + WORDMARK.letters.length),
       t: 0,
+      // the card on the crane: 0 swung away (gone), 0.55 high over the pavilion, 1 in place
+      card: 0,
       tmp: [0, 0, 0]
     }),
     []
@@ -939,19 +960,48 @@ export const HandelsbankenExtras = ({
         12 + 6 * Math.sin(p * 13),
         hook
       );
-    const rk = pop(ROOF, c.pavilion && p >= CARD_AT);
-    const cardY = finalTop + pavH + (1 - Math.min(rk, 1)) * 18;
+    /*
+     * The card rides the east crane, on its own clock so it reads even when the building comes
+     * down fast: building up, the crane swings it in high over the pavilion and lowers it onto
+     * it; coming down, it lifts it straight up and swings it away, where it's gone.
+     */
+    const cardOn = c.pavilion && p >= CARD_AT;
+    const cardRate = dt / Math.max(c.cardTime * (cardOn ? 1 : 0.7), 0.05);
+    st.card = THREE.MathUtils.clamp(
+      st.card + (cardOn ? cardRate : -cardRate),
+      0,
+      1
+    );
+    const ct = st.card;
     const toPav = pav
       ? Math.atan2(-(pav.z - east[1]), pav.x - east[0])
       : -Math.PI / 2;
-    const placing = p >= CARD_AT - 0.05 && p < CARD_AT + 0.03;
-    setCrane(
-      craneB,
-      craneUp(CRANE_B_DOWN_FROM, CRANE_B_DOWN_TO),
-      placing ? toPav : toPav + 0.6 * Math.sin(p * 17),
-      placing ? eastReach : eastReach * (0.55 + 0.25 * Math.sin(p * 11)),
-      placing ? cardY + 2 : Math.min(top + pavOn * fh + 6, finalTop + 14)
-    );
+    const placedY = finalTop + pavH;
+    const highY = placedY + 12;
+    const swungIn = THREE.MathUtils.smoothstep(ct, 0, 0.55);
+    const lowered = THREE.MathUtils.smoothstep(ct, 0.55, 1);
+    const jib = toPav + cardSwing * (1 - swungIn);
+    const cardY = highY + (placedY - highY) * lowered;
+    // waiting at the swung-away point just before it's needed, or carrying it
+    const carrying =
+      (ct > 0 && ct < 1) || (cardOn && ct === 0) || (!cardOn && ct === 1);
+    const waiting = !carrying && p >= CARD_AT - 0.06 && p < CARD_AT;
+    if (carrying || waiting)
+      setCrane(
+        craneB,
+        Math.max(craneUp(CRANE_B_DOWN_FROM, CRANE_B_DOWN_TO), 1),
+        jib,
+        eastReach,
+        cardY + 2.5
+      );
+    else
+      setCrane(
+        craneB,
+        craneUp(CRANE_B_DOWN_FROM, CRANE_B_DOWN_TO),
+        toPav + 0.6 * Math.sin(p * 17),
+        eastReach * (0.55 + 0.25 * Math.sin(p * 11)),
+        Math.min(top + pavOn * fh + 6, finalTop + 14)
+      );
 
     // trucks roll in one after another, park, and roll out
     for (let i = 0; i < SITES.length; i++) {
@@ -1001,9 +1051,18 @@ export const HandelsbankenExtras = ({
     }
     if (capRef.current) capRef.current.visible = c.pavilion && p >= PAV_FROM;
     capMat.color.set(p >= CLAD_TO ? hero.color : (building.rc ?? 0xc3cbc4));
-    if (cardRef.current) {
-      cardRef.current.visible = rk > 0.001;
-      cardRef.current.position.y = cardY - top;
+    // the card hangs under the hook: from the crane's world position into the pavilion's frame
+    if (cardRef.current && pav) {
+      const g = cardRef.current;
+      const s = THREE.MathUtils.smoothstep(ct, 0, 0.12);
+      g.visible = ct > 0.001;
+      const hx = east[0] + Math.cos(jib) * eastReach - pav.x;
+      const hz = east[1] - Math.sin(jib) * eastReach - pav.z;
+      const cy = Math.cos(L.yaw);
+      const sy = Math.sin(L.yaw);
+      g.position.set(hx * cy - hz * sy, cardY - top, hx * sy + hz * cy);
+      g.rotation.y = jib - toPav;
+      g.scale.setScalar(Math.max(s, 0.001));
     }
 
     // the terrace: the deck goes in, then the furniture, then people walk out

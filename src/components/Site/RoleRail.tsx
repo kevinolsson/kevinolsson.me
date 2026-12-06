@@ -9,6 +9,9 @@ const LINE = 0.45;
 // where the nav keeps a slot for the phone's progress bar (SiteNav)
 export const NAV_PROGRESS_ID = "nav-progress";
 
+// the line between two icons (and the dashed gap before the earlier roles), in px
+export const RAIL_LINE = 64;
+
 // a role without a brand color (the earlier ones) is drawn in the text color
 const brand = (r: Role) => r.color ?? "var(--color-foreground)";
 
@@ -146,14 +149,22 @@ export const RoleRail = ({
       aria-hidden={!on}
       inert={!on}
       className={cn(
-        "fixed top-[26vh] z-30 flex h-[50vh] min-h-[340px] w-9 flex-col items-center ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
+        // a stack as tall as its icons and lines, its middle on the intro's optical center
+        // (--site-top and --site-optical in index.css)
+        "fixed top-[calc(var(--site-top)+(100svh-var(--site-top))*var(--site-optical))] z-30 flex w-8 -translate-y-1/2 flex-col items-center ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
         slide
           ? "transition-[left,opacity] duration-[400ms]"
           : "transition-opacity duration-300",
         on ? "opacity-100" : "pointer-events-none opacity-0",
         full && "drop-shadow-[0_2px_6px_rgb(0_0_0/0.45)]"
       )}
-      style={{ left }}
+      style={
+        {
+          left,
+          // the line between two icons, capped so the whole rail stays within 70% of the window
+          "--rail-line": `min(${RAIL_LINE}px, calc((70svh - ${roles.length} * 32px) / ${roles.length - 1}))`
+        } as React.CSSProperties
+      }
     >
       {roles.map((r, i) => {
         const state = stateOf(r, i);
@@ -165,7 +176,7 @@ export const RoleRail = ({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "block min-h-4 grow border-l-2 border-dashed",
+                  "block h-(--rail-line) shrink-0 border-l-2 border-dashed",
                   full ? "border-white/70" : "border-border"
                 )}
               />
@@ -178,13 +189,13 @@ export const RoleRail = ({
               aria-current={
                 state === "active" ? (full ? "location" : "step") : undefined
               }
-              className="group relative box-border flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 disabled:cursor-default"
+              className="group relative box-border flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 disabled:cursor-default"
             >
               <span
                 className={cn(
                   // border-box and no shrinking: the site has no CSS reset, so without these the
-                  // padding made it 40px tall in a 36px-wide button, squashed into an ellipse
-                  "box-border block size-9 shrink-0 rounded-full p-[2px] transition-[box-shadow,background-color,opacity] duration-300",
+                  // padding made it taller than the button was wide, squashed into an ellipse
+                  "box-border block size-8 shrink-0 rounded-full p-[2px] transition-[box-shadow,background-color,opacity] duration-300",
                   state === "upcoming" &&
                     (earlier
                       ? "bg-transparent opacity-60 outline-[1.5px] outline-offset-[-1.5px] outline-foreground/40 outline-dashed"
@@ -230,7 +241,7 @@ export const RoleRail = ({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "relative block min-h-3 w-0.5 grow overflow-hidden",
+                  "relative block h-(--rail-line) w-0.5 shrink-0 overflow-hidden",
                   full ? "bg-white/70" : "bg-border"
                 )}
               >

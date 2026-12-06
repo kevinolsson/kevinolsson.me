@@ -93,6 +93,19 @@
 }
 
 @layer base {
+  /* The new site's first screen: the page starts under the nav (on phones under the face and
+     the nav), and centered content sits with its middle at --site-optical of the space below.
+     The resume's intro, Contact and the timeline rail all use these, so they line up. */
+  :root {
+    --site-top: 180px;
+    --site-optical: 0.4;
+  }
+  @media (min-width: 1024px) {
+    :root {
+      --site-top: 92px;
+    }
+  }
+
   .dark {
     --color-primary: #f27bba;
     --color-secondary: #90ffc4;
@@ -172,19 +185,15 @@
 }
 /* A first screen: the window's height under the nav (on phones, under the face and the nav). */
 @utility site-screen {
-  min-height: calc(100svh - 180px);
-  @media (min-width: 1024px) {
-    min-height: calc(100svh - 92px);
-  }
+  min-height: calc(100svh - var(--site-top));
 }
-/* With site-screen and a centered column: lifts the content's center to about 40% of the screen
-   (an optical center, a little above the middle). Room at the bottom, so nothing slides under
-   the nav when it doesn't fit. Needs box-border, as the site has no CSS reset. */
+/* With site-screen and a centered column: lifts the content's center to the optical center (about
+   40% of the screen under the nav, a little above the middle). Room at the bottom, so nothing
+   slides under the nav when it doesn't fit. Needs box-border, as the site has no CSS reset. */
 @utility site-lift {
-  padding-bottom: calc((100svh - 180px) * 0.2);
-  @media (min-width: 1024px) {
-    padding-bottom: calc((100svh - 92px) * 0.2);
-  }
+  padding-bottom: calc(
+    (100svh - var(--site-top)) * (1 - 2 * var(--site-optical))
+  );
 }
 /* a company in the resume, a decision on a project page */
 @utility site-h3 {

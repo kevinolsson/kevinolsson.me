@@ -485,6 +485,6 @@ export const contact = {
   note: [
     "I am currently employed full time at ",
     { text: "Ubiquiti", href: "https://ui.com/" },
-    " as a Design Systems Engineer. However, don’t let that stop you from reaching out! I love building things so I am always open for a chat!"
+    " as a Design Systems Engineer. However, don’t let that stop you from reaching out!"
   ] as Inline[]
 };

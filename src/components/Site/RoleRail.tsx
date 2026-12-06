@@ -15,20 +15,29 @@ export const RAIL_LINE = 64;
 // a role without a brand color (the earlier ones) is drawn in the text color
 const brand = (r: Role) => r.color ?? "var(--color-foreground)";
 
+// the rail's start and end caps: the lines that join them to the roles, filled as you scroll
+type CapFills = { head: HTMLElement | null; tail: HTMLElement | null };
+
 /*
  * How far the resume has been read, per role: the fill of each role's line (written straight to
- * the elements registered in `fills`, every scroll frame) and, through React, which role is being
- * read, how many are done and whether the rail shows (on the resume, from the top until the
- * last role is read, or the page's end). Roles that aren't on the page count as unread.
+ * the elements registered in `fills`, every scroll frame, and the caps' lines in `caps`) and,
+ * through React, which role is being read, how many are done, whether the page has the roles at
+ * all (`present`), whether you're at the top or the end, and whether the phone's bar shows (on
+ * the resume, from the top until the last role is read, or the page's end). Roles that aren't on
+ * the page count as unread.
  */
 const useRoleProgress = (
   roles: Role[],
   fills: React.RefObject<(HTMLElement | null)[]>,
-  axis: "x" | "y"
+  axis: "x" | "y",
+  caps?: React.RefObject<CapFills>
 ) => {
   const [active, setActive] = React.useState(-1);
   const [read, setRead] = React.useState(0);
   const [visible, setVisible] = React.useState(false);
+  const [present, setPresent] = React.useState(false);
+  const [atTop, setAtTop] = React.useState(true);
+  const [atEnd, setAtEnd] = React.useState(false);
   React.useEffect(() => {
     let raf = 0;
     const measure = () => {
@@ -54,10 +63,31 @@ const useRoleProgress = (
       const last = document.getElementById(roles[roles.length - 1].id);
       // done once the last role's end passes the reading line, or the page can't scroll further
       // (on a tall screen the last role never gets that far up)
-      const bottom =
-        window.scrollY + vh >= document.documentElement.scrollHeight - 4;
+      const maxScroll = document.documentElement.scrollHeight - vh;
+      const bottom = window.scrollY >= maxScroll - 4;
+      // the caps' lines: the top one fills on the way from the page's top to the first role, the
+      // bottom one from the last role's end passing the reading line to the page's end
+      const head = caps?.current.head;
+      const tail = caps?.current.tail;
+      if (start && last && (head || tail)) {
+        const y = window.scrollY;
+        const firstAt = start.getBoundingClientRect().top + y - mid;
+        const lastAt = last.getBoundingClientRect().bottom + y - mid;
+        const ph = Math.min(Math.max(y / Math.max(firstAt, 1), 0), 1);
+        const pt =
+          maxScroll > lastAt + 4
+            ? Math.min(Math.max((y - lastAt) / (maxScroll - lastAt), 0), 1)
+            : bottom
+              ? 1
+              : 0;
+        if (head) head.style.transform = `scaleY(${ph})`;
+        if (tail) tail.style.transform = `scaleY(${pt})`;
+      }
       setActive(now);
       setRead(done);
+      setPresent(!!start && !!last);
+      setAtTop(window.scrollY < 4);
+      setAtEnd(bottom);
       // on the resume from the top (all greyed out until the first role is reached), until done
       setVisible(
         !!start &&
@@ -84,9 +114,40 @@ const useRoleProgress = (
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [roles, fills, axis]);
-  return { active, read, visible };
+  }, [roles, fills, axis, caps]);
+  return { active, read, visible, present, atTop, atEnd };
 };
+
+// smooth scrolling, unless the reader asked for less motion
+const scrollBehavior = (): ScrollBehavior =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
+
+// the up and down chevrons of the start and end caps
+const Chevron = ({ up }: { up: boolean }): React.JSX.Element => (
+  <svg
+    aria-hidden="true"
+    width="12"
+    height="12"
+    viewBox="0 0 12 12"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d={up ? "M3 7.5l3-3 3 3" : "M3 4.5l3 3 3-3"} />
+  </svg>
+);
+
+// the label beside an icon, on hover and keyboard focus
+const railLabel = (full: boolean) =>
+  cn(
+    "pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 rounded-full border border-border bg-background px-3 py-1 font-sans text-sm font-bold whitespace-nowrap text-foreground opacity-0 shadow-[0_1px_6px_rgb(0_0_0/0.08)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
+    // on the page it opens to the right; in full screen (at the right edge) to the left
+    full ? "right-full mr-3" : "left-full ml-3"
+  );
 
 type State = "read" | "active" | "upcoming" | "idle" | "off";
 
@@ -98,10 +159,11 @@ type State = "read" | "active" | "upcoming" | "idle" | "off";
  * scroll flies the map there.
  *
  * It sits fixed at the left edge of the page column, beside the map's divider, and slides with it.
- * It shows on the resume from the top, all greyed out until the first role is reached, and
- * fades out once the last role is read or the page ends. In full
- * screen it moves to the right edge, over the map: a click flies the camera to that workplace, and the earlier roles
- * are greyed out since they have no stop on the map.
+ * It shows on the whole resume, all greyed out until the first role is reached, and stays to the
+ * page's end. A start cap (an up arrow, back to the top) and an end cap (a down arrow, to the
+ * page's end) close it, joined by lines that fill as you scroll. In full screen it moves to the
+ * right edge, over the map, without the caps: a click flies the camera to that workplace, and the
+ * earlier roles are greyed out since they have no stop on the map.
  */
 export const RoleRail = ({
   roles,
@@ -125,8 +187,15 @@ export const RoleRail = ({
   onFly: (r: Role) => void;
 }): React.JSX.Element => {
   const fills = React.useRef<(HTMLElement | null)[]>([]);
-  const { active, read, visible } = useRoleProgress(roles, fills, "y");
-  const on = full || (shown && visible);
+  const caps = React.useRef<CapFills>({ head: null, tail: null });
+  const { active, read, present, atTop, atEnd } = useRoleProgress(
+    roles,
+    fills,
+    "y",
+    caps
+  );
+  const on = full || (shown && present);
+  const n = roles.length;
 
   const stateOf = (r: Role, i: number): State => {
     if (full)
@@ -139,7 +208,57 @@ export const RoleRail = ({
   };
   const go = (r: Role) => {
     if (full) onFly(r);
-    else document.getElementById(r.id)?.scrollIntoView({ behavior: "smooth" });
+    else
+      document
+        .getElementById(r.id)
+        ?.scrollIntoView({ behavior: scrollBehavior() });
+  };
+  const toTop = () => window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  const toEnd = () =>
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: scrollBehavior()
+    });
+
+  // a cap (24px) and the line joining it to the roles, filled by the scroll
+  const capLine = (which: keyof CapFills) => (
+    <span
+      aria-hidden="true"
+      className="relative block h-(--rail-line) w-0.5 shrink-0 overflow-hidden bg-border"
+    >
+      <span
+        ref={el => {
+          caps.current[which] = el;
+        }}
+        className="absolute inset-0 origin-top bg-foreground opacity-70"
+        style={{ transform: "scaleY(0)" }}
+      />
+    </span>
+  );
+  const cap = (up: boolean) => {
+    const label = up ? "Back to top" : "Jump to the end";
+    // brighter when there's somewhere to go that way
+    const live = up ? !atTop : !atEnd;
+    return (
+      <button
+        type="button"
+        onClick={up ? toTop : toEnd}
+        aria-label={label}
+        className="group relative box-border flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border bg-background p-0"
+      >
+        <span
+          className={cn(
+            "flex transition-colors duration-300",
+            live ? "text-foreground/80" : "text-foreground/40"
+          )}
+        >
+          <Chevron up={up} />
+        </span>
+        <span aria-hidden="true" className={railLabel(full)}>
+          {label}
+        </span>
+      </button>
+    );
   };
 
   return (
@@ -160,11 +279,20 @@ export const RoleRail = ({
       style={
         {
           left,
-          // the line between two icons, capped so the whole rail stays within 70% of the window
-          "--rail-line": `min(${RAIL_LINE}px, calc((70svh - ${roles.length} * 32px) / ${roles.length - 1}))`
+          // the line between two icons, capped so the whole rail (with its two 24px caps on the
+          // page) stays within 70% of the window
+          "--rail-line": full
+            ? `min(${RAIL_LINE}px, calc((70svh - ${n} * 32px) / ${n - 1}))`
+            : `min(${RAIL_LINE}px, calc((70svh - ${n} * 32px - 48px) / ${n + 1}))`
         } as React.CSSProperties
       }
     >
+      {!full && (
+        <React.Fragment>
+          {cap(true)}
+          {capLine("head")}
+        </React.Fragment>
+      )}
       {roles.map((r, i) => {
         const state = stateOf(r, i);
         const label = `${r.short ?? r.company} · ${r.span}`;
@@ -212,14 +340,7 @@ export const RoleRail = ({
                 />
               </span>
               {/* the label, on hover and keyboard focus */}
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 rounded-full border border-border bg-background px-3 py-1 font-sans text-sm font-bold whitespace-nowrap text-foreground opacity-0 shadow-[0_1px_6px_rgb(0_0_0/0.08)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
-                  // on the page it opens to the right; in full screen (at the right edge) to the left
-                  full ? "right-full mr-3" : "left-full ml-3"
-                )}
-              >
+              <span aria-hidden="true" className={railLabel(full)}>
                 {label}
               </span>
             </button>
@@ -252,6 +373,12 @@ export const RoleRail = ({
           </React.Fragment>
         );
       })}
+      {!full && (
+        <React.Fragment>
+          {capLine("tail")}
+          {cap(false)}
+        </React.Fragment>
+      )}
     </nav>
   );
 };

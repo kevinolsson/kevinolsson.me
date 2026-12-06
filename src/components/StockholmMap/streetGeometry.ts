@@ -1073,13 +1073,17 @@ export const STREET_DEFAULTS = {
   treeSpacing: 14,
   // street trees only within this far of a workplace, unless everywhere
   treeRadius: 300,
-  treesEverywhere: false
+  treesEverywhere: false,
+  // street lamps at night (Night.tsx): one every this many meters, both sides of the street
+  lampSpacing: 34
 };
 export interface StreetBake {
   sidewalks: THREE.BufferGeometry;
   curbs: THREE.BufferGeometry;
   crosswalks: THREE.BufferGeometry;
   trees: Placements;
+  // the street lamps' spots (shown at night only)
+  lamps: Placements;
 }
 // Is (x, y) within r of one of the centers (map meters)?
 export const nearAny =
@@ -1099,6 +1103,8 @@ export const bakeStreets = (
       net,
       D.treeSpacing,
       D.treesEverywhere ? undefined : nearAny(centers, D.treeRadius)
-    )
+    ),
+    // lamps stand where a street tree would, everywhere, further apart
+    lamps: buildStreetTrees(net, D.lampSpacing)
   };
 };

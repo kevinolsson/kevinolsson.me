@@ -4,6 +4,7 @@ import { useControls } from "leva";
 import { CityData, Hero } from "./cityGeometry";
 import { Instances } from "./Instances";
 import { liftShader } from "./bridgeLift";
+import { NightLamps } from "./Night";
 import {
   buildBand,
   buildCrosswalks,
@@ -94,6 +95,40 @@ export const Streets = ({
     streetTree3: { value: "#5DB244", label: "tree 3" },
     streetTrunk: { value: "#7A5A43", label: "trunk" }
   });
+  // street lamps, lit at night (Night.tsx); in the Night folder with the rest of the night look
+  const n = useControls("Night", {
+    lamps: { value: true, label: "street lamps" },
+    lampSpacing: {
+      value: D.lampSpacing,
+      min: 12,
+      max: 120,
+      step: 1,
+      label: "lamp spacing (m)"
+    },
+    lampColor: { value: "#FFC879", label: "lamp light" },
+    lampSize: { value: 0.9, min: 0.2, max: 3, step: 0.05, label: "lamp size" },
+    lampHeight: {
+      value: 5,
+      min: 2,
+      max: 12,
+      step: 0.5,
+      label: "lamp height (m)"
+    },
+    lampPool: {
+      value: 11,
+      min: 2,
+      max: 30,
+      step: 0.5,
+      label: "light pool (m)"
+    },
+    lampGlow: {
+      value: 0.55,
+      min: 0,
+      max: 1.5,
+      step: 0.05,
+      label: "light pool strength"
+    }
+  });
 
   // Geometry is static: rebuilt only for the data and the size settings, never for colors. At the
   // default settings it comes baked from the build worker; the street net is worked out here only
@@ -161,6 +196,16 @@ export const Streets = ({
       data
     ]
   );
+  // the lamps' spots: baked at the default spacing, worked out here (once) for another
+  const lamps = React.useMemo(
+    () =>
+      baked && n.lampSpacing === D.lampSpacing && baked.lamps
+        ? baked.lamps
+        : n.lamps
+          ? buildStreetTrees(net(), n.lampSpacing)
+          : { data: new Float32Array(0), count: 0 },
+    [baked, n.lampSpacing, n.lamps, data]
+  );
   useDispose(sidewalks);
   useDispose(curbs);
   useDispose(crosswalks);
@@ -188,6 +233,16 @@ export const Streets = ({
         <mesh geometry={crosswalks} receiveShadow>
           <meshLambertMaterial color={s.crosswalkColor} />
         </mesh>
+      )}
+      {n.lamps && (
+        <NightLamps
+          spots={lamps}
+          color={n.lampColor}
+          size={n.lampSize}
+          height={n.lampHeight}
+          poolSize={n.lampPool}
+          poolGlow={n.lampGlow}
+        />
       )}
       {s.streetTrees && (
         <React.Fragment>

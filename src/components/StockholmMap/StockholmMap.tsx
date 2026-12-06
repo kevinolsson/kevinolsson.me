@@ -482,9 +482,10 @@ export const StockholmMap = (): React.JSX.Element => {
         label: "sharp band"
       }
     }),
+    // the workplace pins and name labels, off: the buildings speak for themselves
     Markers: folder({
-      pins: true,
-      labels: true,
+      pins: false,
+      labels: false,
       glaze: { value: true, label: "brand color" }
     })
   });

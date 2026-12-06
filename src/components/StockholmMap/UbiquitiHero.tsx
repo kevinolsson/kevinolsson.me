@@ -36,6 +36,7 @@ import {
   XZ
 } from "./construction";
 import { svgLetters } from "./heroLetters";
+import { tripNow } from "./flight";
 import { Crowd, CrowdRig, Person } from "./people";
 
 /*
@@ -91,7 +92,6 @@ const TRUCKS_OUT = 0.8;
 const ROAD_Y = 1.0;
 // spring slots
 const PIN = 0;
-const DOME = 1;
 const DECK = 2;
 const FURNITURE = 3;
 const PANEL = 4;
@@ -530,6 +530,21 @@ const useUbiquitiControls = () =>
           max: 1,
           step: 0.01,
           label: "U size (of the dome)"
+        },
+        saucer: { value: true, label: "flies off like a saucer" },
+        saucerTime: {
+          value: 1,
+          min: 0.4,
+          max: 4,
+          step: 0.05,
+          label: "saucer take-off (s)"
+        },
+        wobble: {
+          value: 0.14,
+          min: 0,
+          max: 0.5,
+          step: 0.01,
+          label: "saucer wobble"
         }
       },
       { collapsed: true }
@@ -1617,6 +1632,24 @@ export const UbiquitiHero = ({
   const gondolaRefs = React.useRef<(THREE.Group | null)[]>([]);
   const drumRef = React.useRef<THREE.Group>(null);
   const domeRef = React.useRef<THREE.Group>(null);
+  const beamRef = React.useRef<THREE.Mesh>(null);
+  const beamMat = React.useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: "#E8F7FF",
+        transparent: true,
+        opacity: 0.4,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      }),
+    []
+  );
+  React.useEffect(() => () => beamMat.dispose(), [beamMat]);
+  const beamGeo = React.useMemo(
+    () => new THREE.ConeGeometry(1, 1, 32, 1, true).translate(0, -0.5, 0),
+    []
+  );
+  React.useEffect(() => () => beamGeo.dispose(), [beamGeo]);
   const deckRef = React.useRef<THREE.Group>(null);
   const furnRef = React.useRef<THREE.Group>(null);
   const pieceRefs = React.useRef<(THREE.Mesh | null)[]>([]);
@@ -1642,6 +1675,9 @@ export const UbiquitiHero = ({
       life: 0,
       lights: false,
       onAt: 0,
+      // the access point: 1 sitting on its drum, 0 gone (flown off); its own clock for the wobble
+      saucer: 0,
+      sauT: 0,
       tmp: [0, 0, 0],
       col: new THREE.Color(),
       o: new THREE.Object3D()
@@ -1755,7 +1791,6 @@ export const UbiquitiHero = ({
       st.lights = on;
       st.onAt = st.life;
     }
-    mats.ring.emissiveIntensity = on ? 0.9 : 0;
     mats.screen.color.set(on ? c.screen : "#1C2333");
     mats.screen.emissiveIntensity = on ? 0.55 : 0;
     mats.mark.emissiveIntensity = on ? 0.5 : 0;
@@ -1772,11 +1807,6 @@ export const UbiquitiHero = ({
     if (drumRef.current) {
       drumRef.current.visible = drumOn > 0;
       drumRef.current.scale.y = Math.max(drumOn / c.drumFloors, 0.001);
-    }
-    const dk = pop(DOME, !!ap && c.pavilion && p >= DOME_AT);
-    if (domeRef.current) {
-      domeRef.current.visible = dk > 0.001;
-      domeRef.current.position.y = roofY + drumH + (1 - Math.min(dk, 1)) * 20;
     }
 
     // cranes up first, swinging over the floors, down at the end
@@ -1906,6 +1936,99 @@ export const UbiquitiHero = ({
     for (const d of mixerRefs.current) if (d) d.rotation.x += dt * 2.5;
   };
 
+  /*
+   * The access point, every frame on its own clock: coming down, it takes off like a flying saucer
+   * as soon as the camera starts to leave (so it reads even on a long hop): it lifts off its drum
+   * wobbling, hovers with a beam of light down and its ring cycling colors, then tilts and zooms
+   * off up and away, out of the picture. Building up, it lands the same way, in reverse. With the
+   * saucer off, it just sits on the drum once that is up.
+   */
+  const flight = React.useMemo(() => {
+    // up and away from the camera and to its right: diagonally up and out of the picture
+    const away: XZ = [-Math.sin(az), -Math.cos(az)];
+    const right: XZ = [Math.cos(az), -Math.sin(az)];
+    const hx = away[0] * 0.55 + right[0] * 0.85;
+    const hz = away[1] * 0.55 + right[1] * 0.85;
+    const l = Math.hypot(hx, hz) || 1;
+    return { x: hx / l, z: hz / l };
+  }, [az]);
+  const saucer = (dt: number, target: number, p: number) => {
+    const g = domeRef.current;
+    if (!g || !ap) return;
+    st.sauT += dt;
+    const leaving = target < p - 1e-4;
+    const wanted = c.pavilion && p >= DOME_AT && !(c.saucer && leaving);
+    if (!c.saucer) st.saucer = wanted ? 1 : 0;
+    else {
+      // on a long hop the building has to be down soon after the camera leaves: so is the saucer
+      const trip = tripNow(navRef.current);
+      const off =
+        trip.long && navRef.current.from === stop
+          ? Math.min(c.saucerTime, Math.max(trip.secs * trip.outK, 0.35))
+          : c.saucerTime;
+      const time = wanted ? Math.max(c.saucerTime, 0.1) * 1.4 : off;
+      st.saucer = THREE.MathUtils.clamp(
+        st.saucer + (wanted ? dt : -dt) / time,
+        0,
+        1
+      );
+    }
+    // u: 0 sitting, 0..0.25 lifting off, ..0.5 hovering, ..1 flying off
+    const u = 1 - st.saucer;
+    const R = ap.R;
+    const lift = 4 + R * 0.12;
+    let x = 0;
+    let y = roofY + drumH;
+    let zz = 0;
+    let shake = 0;
+    let lean = 0;
+    if (u > 0 && u < 0.25) {
+      const k = THREE.MathUtils.smoothstep(u, 0, 0.25);
+      y += lift * k;
+      shake = k;
+    } else if (u >= 0.25 && u < 0.5) {
+      y += lift + Math.sin(st.sauT * 7) * 0.5;
+      shake = 1;
+    } else if (u >= 0.5) {
+      const k = (u - 0.5) / 0.5;
+      const e = k * k * k;
+      y += lift + e * 260;
+      x = flight.x * e * 380;
+      zz = flight.z * e * 380;
+      lean = Math.min(k * 3, 1) * 0.45;
+      shake = 1 - k * 0.6;
+    }
+    g.visible = st.saucer > 0.001;
+    g.position.set(x, y, zz);
+    const w = c.wobble * shake;
+    g.rotation.set(
+      w * Math.sin(st.sauT * 9.3) + lean * flight.z,
+      shake > 0 ? st.sauT * 1.6 * shake : 0,
+      w * Math.sin(st.sauT * 7.1 + 1.2) - lean * flight.x
+    );
+    // the ring: steady blue sitting, cycling colors and flashing in flight
+    if (u > 0 && c.saucer) {
+      mats.ring.emissive.setHSL((st.sauT * 1.5) % 1, 1, 0.55);
+      mats.ring.color.copy(mats.ring.emissive);
+      mats.ring.emissiveIntensity = Math.sin(st.sauT * 22) > 0 ? 1.6 : 0.9;
+    } else {
+      mats.ring.color.set(c.ring);
+      mats.ring.emissive.set(c.ring);
+      mats.ring.emissiveIntensity = st.lights ? 0.9 : 0;
+    }
+    // the beam down while it hovers
+    const b = beamRef.current;
+    if (b) {
+      const on = c.saucer && u > 0.15 && u < 0.55;
+      b.visible = on;
+      if (on) {
+        const h = y - roofY;
+        b.scale.set(R * 0.5, h, R * 0.5);
+        beamMat.opacity = 0.38 + 0.14 * Math.sin(st.sauT * 31);
+      }
+    }
+  };
+
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const target = targetAt(navRef.current, stop, timeline);
@@ -1923,6 +2046,7 @@ export const UbiquitiHero = ({
       build(anim.p, st.acc);
       st.acc = 0;
     }
+    saucer(dt, target, anim.p);
     st.lifeAcc += dt;
     if (clock.tick) {
       live(st.lifeAcc);
@@ -2352,6 +2476,13 @@ export const UbiquitiHero = ({
             ))}
           </group>
           <group ref={domeRef} position={[0, roofY + drumH, 0]} visible={false}>
+            {/* the beam it shines down while it hovers */}
+            <mesh
+              ref={beamRef}
+              geometry={beamGeo}
+              material={beamMat}
+              visible={false}
+            />
             <mesh
               geometry={geo.dome}
               scale={[ap.R, ap.R, ap.R]}

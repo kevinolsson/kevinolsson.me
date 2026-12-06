@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, Outlet, useLocation } from "react-router";
-import { avatar, roles, type MapPlace, type Role } from "data/site";
+import { avatar, roles, type MapPlace } from "data/site";
 import { useMediaQuery } from "hooks/useMediaQuery";
 import { Avatar } from "../Avatar/Avatar";
 import { MapColumn, SLIDE_MS } from "./MapColumn";
@@ -14,9 +14,6 @@ import { cn } from "util/cn";
 // Wide enough for two columns; below it the site is content only and the map's code never loads.
 const DESKTOP = "(min-width: 1024px)";
 
-// the workplaces with a building on the map, newest first
-const PILLS = roles.filter(r => r.place !== "overview");
-
 /*
  * The site's layout, mounted once for every page in it: the map column on the left (50% on the
  * resume, 30% on the other pages, sliding between the two) and the page on the right, with the
@@ -28,7 +25,7 @@ export const SiteShell = (): React.JSX.Element => {
   const resume = pathname === "/";
   const [scene, setScene] = React.useState<MapScene>(OVERVIEW);
   const [full, setFull] = React.useState(false);
-  // in full screen the pills fly the camera directly
+  // in full screen the rail flies the camera directly
   const [fullPlace, setFullPlace] = React.useState<MapPlace | null>(null);
 
   const setMapScene = React.useCallback(
@@ -49,11 +46,6 @@ export const SiteShell = (): React.JSX.Element => {
     if (!full) setFullPlace(null);
   }, [full]);
 
-  const onPill = (r: Role) => {
-    if (full) setFullPlace(r.place);
-    else document.getElementById(r.id)?.scrollIntoView({ behavior: "smooth" });
-  };
-
   const width = full ? 100 : resume ? 50 : 30;
   const shown: MapScene =
     full && fullPlace ? { place: fullPlace, tour: false } : scene;
@@ -62,15 +54,7 @@ export const SiteShell = (): React.JSX.Element => {
     <MapSceneContext.Provider value={setMapScene}>
       <div className="min-h-screen overflow-x-clip bg-background">
         {desktop && (
-          <MapColumn
-            width={width}
-            scene={shown}
-            pills={resume || full ? PILLS : []}
-            active={full ? (fullPlace ?? undefined) : scene.place}
-            onPill={onPill}
-            full={full}
-            onFull={setFull}
-          />
+          <MapColumn width={width} scene={shown} full={full} onFull={setFull} />
         )}
         {/* the timeline rail: beside the divider on the resume, over the map in full screen */}
         {desktop && (

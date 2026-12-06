@@ -4,7 +4,6 @@ import { avatar } from "data/site";
 import { MapPoster } from "../StockholmMap/MapPoster";
 import { Avatar } from "../Avatar/Avatar";
 import { SiteFooter } from "./SiteFooter";
-import type { Role } from "data/site";
 import type { MapScene } from "./siteMap";
 import { cn } from "util/cn";
 
@@ -15,20 +14,9 @@ const StockholmMap = React.lazy(
 
 export const SLIDE_MS = 400;
 
-// The text color for an active pill on a brand color: white where it passes 4.5:1, else black.
-const luminance = (hex: string): number => {
-  const [r, g, b] = [1, 3, 5].map(i => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-export const inkOn = (bg: string): string =>
-  1.05 / (luminance(bg) + 0.05) >= 4.5 ? "#FFFFFF" : "#000000";
-
 /*
  * The map column: the live Stockholm map, with Kevin's name and photo at the top left, the
- * expand control at the top right and, on the resume, a pill per workplace at the bottom right.
+ * expand control at the top right, and the footer at the bottom.
  *
  * Its width changes between pages (50% on the resume, 30% elsewhere, the whole window in full
  * screen). The column's box slides to the new width, but the map inside keeps its size and stays
@@ -38,19 +26,12 @@ export const inkOn = (bg: string): string =>
 export const MapColumn = ({
   width,
   scene,
-  pills,
-  active,
-  onPill,
   full,
   onFull
 }: {
   // vw
   width: number;
   scene: MapScene;
-  // the workplace pills, or none
-  pills: Role[];
-  active?: string;
-  onPill: (role: Role) => void;
   full: boolean;
   onFull: (full: boolean) => void;
 }): React.JSX.Element => {
@@ -132,50 +113,6 @@ export const MapColumn = ({
           )}
         </svg>
       </button>
-
-      {!!pills.length && (
-        <nav
-          aria-label="Workplaces on the map"
-          className="absolute right-6 bottom-[76px] flex w-56 flex-col gap-2.5"
-        >
-          {pills.map(r => {
-            const on = active === r.place;
-            const ink = on && r.color ? inkOn(r.color) : undefined;
-            return (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => onPill(r)}
-                aria-current={on ? "true" : undefined}
-                className={cn(
-                  "grid h-14 cursor-pointer grid-cols-[auto_1fr] items-center gap-x-3 rounded-full py-0 pr-5 pl-2 text-left transition-colors",
-                  chip
-                )}
-                style={
-                  on && r.color
-                    ? { background: r.color, borderColor: r.color, color: ink }
-                    : undefined
-                }
-              >
-                <Avatar src={r.logo} alt="" className="size-10" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate font-sans text-sm leading-5 font-bold">
-                    {r.short ?? r.company}
-                  </span>
-                  <span
-                    className={cn(
-                      "font-sans text-[12px] leading-4",
-                      !on && "text-foreground/70"
-                    )}
-                  >
-                    {r.span}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
 
       {/* the footer, on a dark fade so it reads over any part of the map */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-[rgb(0_0_0/0.6)] to-transparent px-6 pt-20 pb-4">

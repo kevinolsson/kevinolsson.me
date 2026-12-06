@@ -12,16 +12,23 @@ Buildings it writes may carry, besides h, mh, r and ri:
 - rh: roof height in m (included in h)
 The workplaces are matched to the new buildings again.
 """
-import json, math, os, sys, urllib.parse, urllib.request
+import glob, json, math, os, sys, time, urllib.error, urllib.parse, urllib.request
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 
 CITY = "public/stockholm/city.json"
-CACHE = "scripts/stockholm/cache/central.json"
+CACHE = "scripts/stockholm/cache/{}.json"
+OVERRIDES = "scripts/stockholm/overrides/*.json"
 LAT0, LON0 = 59.3330, 18.0600
 KX = 111320 * math.cos(math.radians(LAT0))
 KY = 110574
-S, W, N, E = 59.3285, 18.0480, 59.3385, 18.0770  # Central: the station, Klara, Sergels torg, Hötorget, NK
+# Areas with detailed buildings: what the overview, the workplaces and the flights show.
+AREAS = {
+    "central": (59.3285, 18.0480, 59.3385, 18.0770),  # the station, Klara, Sergels torg, Hötorget, NK
+    "barnhus": (59.3330, 18.0420, 59.3385, 18.0480),  # west of Handelsbanken, by Barnhusbron
+    "vasastan": (59.3385, 18.0420, 59.3455, 18.0640),  # between Central and ComeOn
+    "comeon": (59.3455, 18.0340, 59.3535, 18.0580),  # Torsplan and Hagastaden
+}
 LEVEL = 3.3  # m per floor
 PITCHED = {"gabled", "hipped", "gambrel", "mansard", "half-hipped", "many", "crosspitched",
            "quadruple_saltbox", "saltbox", "skillion", "side_hipped", "round", "pitched"}
@@ -35,6 +42,11 @@ HEROES = {
     # Epicenter: the two office buildings and the glass atrium between them
     "ubiquiti": {"osm": [24968208, 1377375560, 1377375559]},
 }
+
+# Untagged older buildings get Stockholm's colors: plastered facades and dark tin roofs.
+OLD_WALLS = [0xE9C27D, 0xEFD9A6, 0xE6A887, 0xDA9271, 0xF1E6CF, 0xD9C7A3, 0xE2B48C]
+OLD_ROOFS = [(0.6, 0x3E4247), (0.15, 0x4C5056), (0.15, 0xA9503B), (0.1, 0x6FB59C)]
+OLD_KINDS = {"apartments", "residential", "house", "yes", "dormitory", "terrace"}
 
 # OSM color names to toy-map colors (softened, so the city stays in one palette).
 NAMED = {
@@ -54,25 +66,43 @@ def ll(lon, lat):
     return ((lon - LON0) * KX, (lat - LAT0) * KY)
 
 
-def fetch():
-    if os.path.exists(CACHE):
-        return json.load(open(CACHE))
+def fetch(name, bbox):
+    path = CACHE.format(name)
+    if os.path.exists(path):
+        return json.load(open(path))
+    S, W, N, E = bbox
     b = f"({S},{W},{N},{E})"
     q = f"""[out:json][timeout:120];
 (way["building"]{b};way["building:part"]{b};relation["building"]{b};relation["building:part"]{b};);
 out tags geom;"""
-    req = urllib.request.Request(
-        "https://overpass-api.de/api/interpreter",
-        data=urllib.parse.urlencode({"data": q}).encode(),
-        headers={"User-Agent": "stockholm-map-build/1.0"},
-    )
-    data = json.load(urllib.request.urlopen(req, timeout=180))
-    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-    json.dump(data, open(CACHE, "w"))
+    for attempt in range(5):
+        try:
+            req = urllib.request.Request(
+                "https://overpass-api.de/api/interpreter",
+                data=urllib.parse.urlencode({"data": q}).encode(),
+                headers={"User-Agent": "stockholm-map-build/1.0"},
+            )
+            data = json.load(urllib.request.urlopen(req, timeout=180))
+            break
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as err:
+            print("overpass busy, retrying:", err, file=sys.stderr)
+            time.sleep(15 * (attempt + 1))
+    else:
+        raise SystemExit("Overpass did not answer")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    json.dump(data, open(path, "w"))
     return data
 
 
-def color(v):
+def hash01(n, salt):
+    x = (n * 2654435761 + salt * 97531) & 0xFFFFFFFF
+    x ^= x >> 15
+    x = (x * 2246822519) & 0xFFFFFFFF
+    x ^= x >> 13
+    return x / 0xFFFFFFFF
+
+
+def color(v, soften=0.15):
     if not v:
         return None
     v = v.strip().lower()
@@ -85,7 +115,7 @@ def color(v):
             return None
         # soften toward the map's light palette
         r, g, b = c >> 16, (c >> 8) & 255, c & 255
-        r, g, b = (round(x + (240 - x) * 0.15) for x in (r, g, b))
+        r, g, b = (round(x + (240 - x) * soften) for x in (r, g, b))
         return (r << 16) | (g << 8) | b
     return NAMED.get(v)
 
@@ -135,9 +165,18 @@ def enc_poly(poly):
 
 
 city = json.load(open(CITY))
-x0, y0 = ll(W, S)
-x1, y1 = ll(E, N)
-AREA = box(x0, y0, x1, y1)
+boxes = []
+for name, (S, W, N, E) in AREAS.items():
+    x0, y0 = ll(W, S)
+    x1, y1 = ll(E, N)
+    boxes.append(box(x0, y0, x1, y1))
+AREA = unary_union(boxes)
+
+# hand-tuned looks per building (OSM way id -> {"c", "rc", "h", "roof"}), checked against Google Maps
+overrides = {}
+for path in sorted(glob.glob(OVERRIDES)):
+    for k, v in json.load(open(path)).items():
+        overrides[int(k)] = v
 
 # heights of the tile buildings, as a fallback where OSM has no floor count
 tile_polys = []
@@ -163,9 +202,14 @@ def tile_height(p):
     return best
 
 
-osm = fetch()
+elements, seen = [], set()
+for name, bbox in AREAS.items():
+    for e in fetch(name, bbox)["elements"]:
+        if (e["type"], e.get("id")) not in seen:
+            seen.add((e["type"], e.get("id")))
+            elements.append(e)
 items = []
-for e in osm["elements"]:
+for e in elements:
     t = e.get("tags", {})
     if e["type"] not in ("way", "relation"):
         continue
@@ -218,9 +262,30 @@ for it in chosen:
         mh = ml * LEVEL if ml else 0.0
     if mh >= h - 1:
         continue
+    ov = overrides.get(it["id"], {})
+    if "h" in ov:
+        h = float(ov["h"])
+    if ov.get("roof") == "flat":
+        rh, shape = 0, ""
+    elif ov.get("roof") == "hip" and rh == 0:
+        rh = 3.5
+    elif ov.get("roof") == "point":
+        shape, rh = "pyramidal", max(rh, h * 0.35)
     b = {"h": round(h, 1), "mh": round(mh, 1), "r": enc_poly(p), "_id": it["id"], "_p": p}
-    c = color(t.get("building:colour"))
-    rc = color(t.get("roof:colour"))
+    # overrides are exact colors; OSM's are softened into the map's palette
+    c = color(ov["c"], 0) if ov.get("c") else color(t.get("building:colour"))
+    rc = color(ov["rc"], 0) if ov.get("rc") else color(t.get("roof:colour"))
+    old = (roof_levels > 0 or shape in PITCHED) or (
+        t.get("building") in OLD_KINDS and (levels or 0) <= 8 and "building:part" not in t)
+    if old and c is None:
+        c = OLD_WALLS[int(hash01(it["id"], 1) * len(OLD_WALLS))]
+    if old and rc is None:
+        r, acc = hash01(it["id"], 2), 0
+        for share, col in OLD_ROOFS:
+            acc += share
+            if r <= acc:
+                rc = col
+                break
     if c is not None:
         b["c"] = c
     if rc is not None:

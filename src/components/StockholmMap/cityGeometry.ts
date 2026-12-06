@@ -76,6 +76,8 @@ export interface CityData {
   // [x, y, e, ...] posts under lifted bridges
   pillars?: number[];
   trains?: CityTrain[];
+  // dense woods (scripts/stockholm/add_green.py), drawn as green with trees close together
+  woods?: PolygonRings[];
   // hand-picked landmarks (scripts/stockholm/add_landmarks.py)
   landmarks?: {
     // Sergels torg's sunken plaza
@@ -584,7 +586,9 @@ const laneMarkings = (lanes: CityLane[]) => {
 // Scatters trees over the park polygons, weighted by triangle area, about one per spacing² m².
 export const scatterTrees = (
   green: PolygonRings[],
-  spacing = 8
+  spacing = 8,
+  salt = 0,
+  max = 90000
 ): Placements => {
   const tris: number[] = [];
   let total = 0;
@@ -611,13 +615,14 @@ export const scatterTrees = (
       total += area;
     }
   });
-  const count = Math.min(90000, Math.floor(total / (spacing * spacing)));
+  const count = Math.min(max, Math.floor(total / (spacing * spacing)));
   const data = new Float32Array(count * 7);
   // cumulative areas for weighted picks
   const cum = new Float64Array(areas.length);
   areas.reduce((acc, a, i) => (cum[i] = acc + a), 0);
   for (let n = 0; n < count; n++) {
-    const r = hash(n, 7) * total;
+    const k = n + salt * 1000003;
+    const r = hash(k, 7) * total;
     let lo = 0;
     let hi = cum.length - 1;
     while (lo < hi) {
@@ -625,8 +630,8 @@ export const scatterTrees = (
       if (cum[mid] < r) lo = mid + 1;
       else hi = mid;
     }
-    let u = hash(n, 11);
-    let v = hash(n, 13);
+    let u = hash(k, 11);
+    let v = hash(k, 13);
     if (u + v > 1) {
       u = 1 - u;
       v = 1 - v;
@@ -638,10 +643,17 @@ export const scatterTrees = (
       tris[o + 1] +
       (tris[o + 3] - tris[o + 1]) * u +
       (tris[o + 5] - tris[o + 1]) * v;
-    const s = 0.75 + hash(n, 17) * 0.6;
-    data.set([x, 0, -y, s, s, s, n * 2.399], n * 7);
+    const s = 0.75 + hash(k, 17) * 0.6;
+    data.set([x, 0, -y, s, s, s, k * 2.399], n * 7);
   }
   return { data, count };
+};
+
+const mergePlacements = (a: Placements, b: Placements): Placements => {
+  const data = new Float32Array((a.count + b.count) * 7);
+  data.set(a.data.subarray(0, a.count * 7));
+  data.set(b.data.subarray(0, b.count * 7), a.count * 7);
+  return { data, count: a.count + b.count };
 };
 
 export const buildCity = (city: CityData): CityScene => {
@@ -671,11 +683,15 @@ export const buildCity = (city: CityData): CityScene => {
   const [x0, y0, x1, y1] = city.bounds.map(v => v / 10);
   return {
     buildings: bld.geometry(),
-    trees: scatterTrees(city.green),
+    trees: mergePlacements(
+      scatterTrees(city.green),
+      // woods: trees close together
+      scatterTrees(city.woods ?? [], 4.2, 1, 60000)
+    ),
     ...roofProps(city),
     markings: laneMarkings(city.lanes ?? []),
     water: layer(city.water, 0.3),
-    green: layer(city.green, 0.6),
+    green: layer([...city.green, ...(city.woods ?? [])], 0.6),
     paths: layer(city.paths, 0.8),
     roads: layer(city.roads, 0.95),
     asphalt: asphaltRibbons(city.lanes ?? [], 1.0),

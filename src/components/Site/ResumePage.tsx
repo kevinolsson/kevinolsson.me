@@ -13,7 +13,8 @@ import {
   type Role
 } from "data/site";
 import { useSetMapScene } from "./siteMap";
-import { RAIL_START_ID } from "./RoleRail";
+import { RAIL_START_ID, RoleProgressBar } from "./RoleRail";
+import { useMediaQuery } from "hooks/useMediaQuery";
 import { cn } from "util/cn";
 
 // a [gap] still to be written: shown, but quietly
@@ -129,10 +130,13 @@ export const ResumePage = (): React.JSX.Element => {
   }, [setScene]);
 
   const earlier = roles.findIndex(r => r.place === "overview");
+  // phones have no rail: a slim progress bar under the nav instead
+  const phone = !useMediaQuery("(min-width: 1024px)");
 
   return (
     <div ref={ref}>
       <Meta title="Kevin Olsson" />
+      {phone && <RoleProgressBar roles={roles} />}
       <div data-place="overview">
         <div className="pt-24 pb-20">
           <h1 className="mt-0 mb-5 site-h1 text-foreground">{intro.heading}</h1>

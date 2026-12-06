@@ -2,6 +2,7 @@ import React from "react";
 import { NavLink } from "react-router";
 import { useTheme } from "../ThemeProvider/ThemeProvider";
 import { cn } from "util/cn";
+import { NAV_PROGRESS_ID } from "./RoleRail";
 
 const PAGES = [
   { name: "Resume", to: "/", end: true },
@@ -56,7 +57,10 @@ export const SiteNav = ({
   className?: string;
 }): React.JSX.Element => (
   <header
-    className={cn("flex items-center justify-between gap-4 py-6", className)}
+    className={cn(
+      "relative flex items-center justify-between gap-4 py-6",
+      className
+    )}
   >
     <nav aria-label="Main">
       <ul className="m-0 flex list-none items-center gap-7 p-0">
@@ -79,5 +83,7 @@ export const SiteNav = ({
       </ul>
     </nav>
     <ThemeToggle />
+    {/* on phones, the resume's progress bar sits along the nav's bottom edge (RoleRail) */}
+    <div id={NAV_PROGRESS_ID} className="absolute inset-x-0 bottom-0" />
   </header>
 );

@@ -50,6 +50,8 @@ export interface Role {
   span: string;
   summary: string;
   bullets: string[];
+  // the role told as short paragraphs instead of bullets (shown in their place when set)
+  story?: string[];
 }
 
 // Newest first. The four workplaces have a building on the map, so they also get a pill there.
@@ -66,12 +68,13 @@ export const roles: Role[] = [
     span: "2025 – now",
     summary:
       "Building high performance reusable components and protecting consistency between different UniFi applications to ensure a consistent good UX between all our services.",
-    bullets: [
-      "Own the React component library behind every UniFi app, from Network and Protect to Talk and Drive, shaping the experience for customers running millions of devices worldwide.",
-      "Designed and built the timeline component now in every UniFi app, replacing all legacy versions and powering marquee 2026 features like Time Machine and Protect Playback. The CEO’s favorite component of 2026.",
-      "Rebuilt UniFi’s data tables with virtualization in one weekend after presales hit a wall, making millions of client rows smooth and landing Brazil’s largest school system as an enterprise customer.",
-      "Built internal AI tooling that audits design consistency, generates Figma components and links them to code, cutting UI audits from weeks to hours.",
-      "Set the standard for design and brand consistency across UniFi, driving near-full library adoption across hundreds of engineers, and helped shape a fast, Slack-first workflow without tickets or meetings."
+    bullets: [],
+    story: [
+      "My day-to-day is spent on Ubiquiti's design system. Our team builds the reusable React components that every UniFi app runs on, from Network and Protect to Talk and Drive. If you've used a UniFi app, you've used something we built.",
+      "At Ubiquiti, we take pride in being our own customers. If something feels off, we feel it too. The Toast notification is where I poured a lot of my own frustration. I pushed hard to get it improved, and it lifted the baseline UX across all our apps.",
+      "Another component I'm proud of is the Timeline. You'll find it all over UniFi, including many of our newer Time Machine features. It replaced every old version across our apps, and it became our CEO's favorite component of 2026.",
+      "We also care a lot about speed. Our customers run some very large networks, so simple things like tables, tabs and dropdowns need to handle hundreds of thousands of entries without slowing down. When our presales team hit a wall on a big deal because our tables couldn't keep up, we rebuilt them over a weekend so they stay smooth with millions of rows. The deal went through, and one of Brazil's largest school systems became a customer.",
+      "What makes Ubiquiti different is the pace. We ship new features almost every week, with no meetings. Most of the work happens in Slack. When teams move that fast, apps can slowly drift apart. Our job is to keep every app looking and feeling like one product. We work with designers in the US, Latvia and Taiwan to turn their designs into components teams can trust. We've also built AI tools that check our apps for design drift and link Figma to code. A UI audit that used to take weeks now takes hours."
     ]
   },
   {

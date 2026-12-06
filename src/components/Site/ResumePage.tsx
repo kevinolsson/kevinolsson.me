@@ -53,6 +53,11 @@ const RoleSection = ({ role }: { role: Role }): React.JSX.Element => (
     >
       {role.summary}
     </p>
+    {role.story?.map((para, i) => (
+      <p key={i} className={cn("mb-4 type-body1 text-foreground", todo(para))}>
+        {para}
+      </p>
+    ))}
     {!!role.bullets.length && (
       <ul className="m-0 pl-5 type-body1 text-foreground [&_li]:mb-2">
         {role.bullets.map((b, i) => (

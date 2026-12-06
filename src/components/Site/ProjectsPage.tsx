@@ -6,8 +6,12 @@ import { todo } from "./ResumePage";
 import { useMapScene } from "./siteMap";
 import { cn } from "util/cn";
 
-// a small "opens elsewhere" arrow
-export const ExternalIcon = (): React.JSX.Element => (
+// a small "opens elsewhere" arrow; inline, so it stays right after the last word of a title
+export const ExternalIcon = ({
+  className
+}: {
+  className?: string;
+}): React.JSX.Element => (
   <svg
     aria-hidden="true"
     width="12"
@@ -16,7 +20,7 @@ export const ExternalIcon = (): React.JSX.Element => (
     fill="none"
     stroke="currentColor"
     strokeWidth="1.4"
-    className="shrink-0"
+    className={cn("inline-block shrink-0", className)}
   >
     <path d="M5 2H2v8h8V7M7 2h3v3M10 2L5.5 6.5" />
   </svg>
@@ -39,14 +43,20 @@ const Card = ({ project: p }: { project: Project }): React.JSX.Element => {
           {projectsCopy.missingThumbnail}
         </span>
       )}
-      <span className="flex items-center gap-1.5 font-sans text-md font-bold text-foreground">
+      {/* the icon rides on the title's last word (a no-break space), so it never strands */}
+      <span className="block font-sans text-md font-bold text-foreground">
         {p.name}
-        {p.external && <ExternalIcon />}
+        {p.external && (
+          <React.Fragment>
+            {"\u00a0"}
+            <ExternalIcon className="align-[-1px]" />
+          </React.Fragment>
+        )}
       </span>
       {p.caption && (
         <span
           className={cn(
-            "block truncate type-body2 text-foreground/70",
+            "line-clamp-2 type-body2 text-foreground/70",
             todo(p.caption)
           )}
         >
@@ -79,16 +89,18 @@ export const ProjectsPage = (): React.JSX.Element => {
   return (
     <React.Fragment>
       <Meta title={projectsCopy.heading} />
-      <h1 className="mt-8 mb-10 site-h1 text-foreground">
-        {projectsCopy.heading}
-      </h1>
-      <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-10 p-0 sm:grid-cols-2 lg:grid-cols-3">
-        {projects.map(p => (
-          <li key={p.slug}>
-            <Card project={p} />
-          </li>
-        ))}
-      </ul>
+      {/* no visible heading: the grid speaks for itself; the h1 stays for screen readers */}
+      <h1 className="sr-only">{projectsCopy.heading}</h1>
+      {/* columns follow the space the page has (a container query), not the window */}
+      <div className="@container mt-8 mb-16">
+        <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-10 p-0 @sm:grid-cols-2 @2xl:grid-cols-3 @5xl:grid-cols-4">
+          {projects.map(p => (
+            <li key={p.slug}>
+              <Card project={p} />
+            </li>
+          ))}
+        </ul>
+      </div>
     </React.Fragment>
   );
 };

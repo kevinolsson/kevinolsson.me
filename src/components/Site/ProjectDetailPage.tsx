@@ -39,7 +39,7 @@ const Section = ({
   children: React.ReactNode;
 }): React.JSX.Element => (
   <section className="mb-12">
-    <h2 className="mt-0 mb-4 type-h4 text-foreground">{title}</h2>
+    <h2 className="mt-0 mb-4 site-h2 text-foreground">{title}</h2>
     {children}
   </section>
 );
@@ -88,9 +88,12 @@ export const ProjectDetailPage = (): React.JSX.Element => {
         <Arrow back />
         {c.back}
       </Link>
-      <h1 className="mt-8 mb-3 type-h1 text-foreground">{project.name}</h1>
+      <h1 className="mt-8 mb-3 site-h1 text-foreground">{project.name}</h1>
       <p
-        className={cn("mt-0 mb-10 type-body1 text-foreground", todo(s.summary))}
+        className={cn(
+          "mt-0 mb-10 site-sub text-foreground/70",
+          todo(s.summary)
+        )}
       >
         {s.summary}
       </p>
@@ -127,9 +130,7 @@ export const ProjectDetailPage = (): React.JSX.Element => {
         <Section title={c.sections.decisions}>
           {s.decisions.map((d, i) => (
             <div key={i} className="mb-6">
-              <h3 className="mt-0 mb-1 font-sans text-md font-bold text-foreground">
-                {d.title}
-              </h3>
+              <h3 className="mt-0 mb-1 site-h3 text-foreground">{d.title}</h3>
               <p className={cn("m-0 type-body1 text-foreground", todo(d.body))}>
                 {d.body}
               </p>

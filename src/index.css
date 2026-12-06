@@ -107,8 +107,9 @@
   body {
     margin: 0;
     font-family:
-      -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell",
-      "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+      -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
+      "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
+      sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--color-background);
@@ -116,7 +117,8 @@
   }
 
   code {
-    font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+    font-family:
+      source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
   }
 
   #app {
@@ -152,6 +154,25 @@
 @utility type-body2 {
   @apply font-sans text-sm font-normal transition-all duration-200 ease-out;
   text-rendering: optimizeLegibility;
+}
+
+/*
+ * The new site's headings: one family (Open Sans bold), one scale, used by every page. Smaller
+ * below `md`; from `md` up the content sits in a 680px column. Margins and color stay with each use.
+ */
+@utility site-h1 {
+  @apply font-sans text-2xl font-bold tracking-[-1px] md:text-3xl;
+}
+/* the line under a page's H1 (the intro, a project's one line) */
+@utility site-sub {
+  @apply font-sans text-lg font-normal md:text-xl md:leading-[40px];
+}
+@utility site-h2 {
+  @apply font-sans text-xl font-bold tracking-[-0.5px] md:text-2xl;
+}
+/* a company in the resume, a decision on a project page */
+@utility site-h3 {
+  @apply font-sans text-lg font-bold tracking-[-0.3px] md:text-xl;
 }
 
 /* Blog post body rendered from MDX. */

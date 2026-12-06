@@ -79,7 +79,7 @@ export const ProjectsPage = (): React.JSX.Element => {
   return (
     <React.Fragment>
       <Meta title={projectsCopy.heading} />
-      <h1 className="mt-4 mb-8 font-sans text-sm font-bold text-foreground/70">
+      <h1 className="mt-8 mb-10 site-h1 text-foreground">
         {projectsCopy.heading}
       </h1>
       <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-10 p-0 sm:grid-cols-2 lg:grid-cols-3">

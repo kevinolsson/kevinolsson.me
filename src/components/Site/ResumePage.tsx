@@ -34,15 +34,12 @@ const RoleSection = ({ role }: { role: Role }): React.JSX.Element => (
     )}
   >
     <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr_auto]">
-      <Avatar src={role.logo} alt={role.company} className="size-12" />
+      <Avatar src={role.logo} alt={role.company} className="size-14" />
       <div>
-        <h3
-          id={`${role.id}-name`}
-          className="m-0 font-sans text-lg font-bold text-foreground"
-        >
+        <h3 id={`${role.id}-name`} className="m-0 site-h3 text-foreground">
           {role.company}
         </h3>
-        <div className="type-body1 text-foreground">{role.title}</div>
+        <div className="type-body1 text-foreground/80">{role.title}</div>
         {role.before && (
           <div className="type-body2 text-foreground/70">{role.before}</div>
         )}
@@ -107,11 +104,12 @@ export const ResumePage = (): React.JSX.Element => {
     <div ref={ref}>
       <Meta title="Kevin Olsson" />
       <div data-place="overview">
-        <p className="m-0 max-w-[600px] pt-24 pb-20 font-sans text-2xl font-bold tracking-[-0.5px] text-foreground md:text-[30px] md:leading-[44px]">
-          {intro}
-        </p>
+        <div className="pt-24 pb-20">
+          <h1 className="mt-0 mb-5 site-h1 text-foreground">{intro.heading}</h1>
+          <p className="m-0 site-sub text-foreground/70">{intro.sub}</p>
+        </div>
         <div className="border-t border-border pt-8">
-          <h2 className="mt-0 mb-2 type-h4 text-foreground">
+          <h2 className="mt-0 mb-3 site-h2 text-foreground">
             {experience.heading}
           </h2>
           <p className="m-0 type-body1 text-foreground">
@@ -128,7 +126,7 @@ export const ResumePage = (): React.JSX.Element => {
           {i === earlier && (
             <h2
               data-place="overview"
-              className="mt-12 mb-0 border-t border-border pt-8 type-h4 text-foreground"
+              className="mt-12 mb-0 border-t border-border pt-8 site-h2 text-foreground"
             >
               {experience.earlierHeading}
             </h2>
@@ -138,7 +136,7 @@ export const ResumePage = (): React.JSX.Element => {
       ))}
 
       <div data-place="overview" className="border-t border-border pt-16">
-        <h2 className="mt-0 mb-6 type-h4 text-foreground">{skills.heading}</h2>
+        <h2 className="mt-0 mb-6 site-h2 text-foreground">{skills.heading}</h2>
         <ul className="m-0 mb-16 pl-5 type-body1 text-foreground [&_li]:mb-2">
           {skills.groups.map(g => (
             <li key={g.name}>
@@ -146,7 +144,7 @@ export const ResumePage = (): React.JSX.Element => {
             </li>
           ))}
         </ul>
-        <h2 className="mt-0 mb-6 type-h4 text-foreground">
+        <h2 className="mt-0 mb-6 site-h2 text-foreground">
           {education.heading}
         </h2>
         {education.entries.map(e => (

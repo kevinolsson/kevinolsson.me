@@ -118,5 +118,9 @@ export const SiteShell = (): React.JSX.Element => {
 // A page that isn't there: the map rests on the overview.
 export const NotFoundPage = (): React.JSX.Element => {
   useMapScene("overview");
-  return <ErrorMessage code={404} />;
+  return (
+    <div className="pt-10">
+      <ErrorMessage code={404} headingClassName="site-h1" />
+    </div>
+  );
 };

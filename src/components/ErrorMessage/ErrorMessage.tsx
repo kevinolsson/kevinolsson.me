@@ -5,15 +5,20 @@ import { ArrowBackIcon } from "../Icons/MaterialIcons";
 
 interface IErrorMessage {
   code: number;
+  // the heading's look (the new site passes its own heading style)
+  headingClassName?: string;
 }
 
-export const ErrorMessage = ({ code }: IErrorMessage): React.JSX.Element => (
+export const ErrorMessage = ({
+  code,
+  headingClassName = "type-h1"
+}: IErrorMessage): React.JSX.Element => (
   <React.Fragment>
     <Meta title={`Oops! - error ${code || "🤷‍♂️"}`} />
     <Button to="/" startIcon={<ArrowBackIcon />}>
       Take me home
     </Button>
-    <h1 className="mt-0 mb-8 type-h1 text-foreground">
+    <h1 className={`mt-0 mb-8 ${headingClassName} text-foreground`}>
       {`Oops! - error ${code || "🤷‍♂️"}`}
     </h1>
     <div className="max-w-[640px]">

@@ -7,13 +7,16 @@
  * still to be written; the site shows it as a visible placeholder.
  */
 import legacyProjects from "./legacyProjects.json";
+import settings from "./settings.json";
 
 // The map's places: a workplace's stop id (see components/StockholmMap/chapters.ts), or the overview.
 export type MapPlace =
   "overview" | "ubiquiti" | "handelsbanken" | "pamind" | "comeon";
 
-export const intro =
-  "Hi! I'm a design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.";
+export const intro = {
+  heading: "Hi! I'm Kevin Olsson.",
+  sub: "A design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces."
+};
 
 export const experience = {
   heading: "Experience",
@@ -331,3 +334,29 @@ export const projectsCopy = {
 
 export const projectBySlug = (slug?: string): Project | undefined =>
   projects.find(p => p.slug === slug && p.story);
+
+// Contact: the original site's page, word for word. Each line is plain text and links.
+export type Inline = string | { text: string; href: string; bold?: boolean };
+export const contact = {
+  title: "Contact",
+  heading: [
+    "Say ",
+    { text: "hej, kamusta!", href: "mailto:hi@kevinolsson.com" }
+  ] as Inline[],
+  lead: [
+    "You can get in touch with me at ",
+    {
+      text: "hi@kevinolsson.com",
+      href: "mailto:hi@kevinolsson.com",
+      bold: true
+    },
+    ". You can also reach out to me on ",
+    { text: "LinkedIn", href: settings.socialMedia.linkedIn, bold: true },
+    "."
+  ] as Inline[],
+  note: [
+    "I am currently employed full time at ",
+    { text: "Ubiquiti", href: "https://ui.com/" },
+    " as a Design Systems Engineer. However, don’t let that stop you from reaching out! I love building things so I am always open for a chat!"
+  ] as Inline[]
+};

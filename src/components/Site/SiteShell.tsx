@@ -111,8 +111,9 @@ export const SiteShell = (): React.JSX.Element => {
           <div
             className={cn(
               "box-border px-6",
-              // on the resume, room on the left for the rail beside the divider
-              desktop && (resume ? "pr-8 pl-[92px] lg:pr-16" : "px-16")
+              // on the resume, just enough room on the left for the rail beside the divider (28px
+              // in, 32px wide, 16px clear of the text) and a slimmer right edge, so the text is wide
+              desktop && (resume ? "pr-8 pl-[76px]" : "px-16")
             )}
           >
             {!desktop && (

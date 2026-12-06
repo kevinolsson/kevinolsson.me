@@ -1,8 +1,10 @@
 import type { CityData } from "./cityGeometry";
+import { laneLifts } from "./bridgeLift";
 
 /*
  * Paths for the moving life in the city: cars on lanes, people on walks and sidewalks.
  * Pure data, no three.js. Map meters: x = east, y = north (the scene's z is -y).
+ * Paths over lifted bridges carry the lift per vertex (1 = the bridge height, see bridgeLift.ts).
  */
 
 // Lane classes; anything unknown counts as minor.
@@ -28,11 +30,16 @@ const STRAIGHT = 0.82;
 // Chance to keep to the same road class when it is on offer.
 const SAME_CLASS = 0.75;
 
+// Line ends on different levels (a bridge over a street) never join.
+const LEVEL_TOL = 0.1;
+
 const TAU = Math.PI * 2;
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 
 interface Line {
   pts: number[];
+  // lift per point, when the line runs over a lifted bridge
+  lift?: Float32Array;
   off: number;
   y: number;
   cls: number;
@@ -43,9 +50,10 @@ export interface PathNet {
   n: number;
   // per path: first vertex index (n + 1 entries)
   first: Int32Array;
-  // per vertex: position and the miter vector (right of the forward direction)
+  // per vertex: position, lift and the miter vector (right of the forward direction)
   vx: Float32Array;
   vy: Float32Array;
+  lift: Float32Array;
   mx: Float32Array;
   my: Float32Array;
   // distance from the path start
@@ -75,6 +83,7 @@ const group = (cls: number) => (cls < WALK ? 0 : cls);
 const buildNet = (lines: Line[]): PathNet => {
   const xs: number[] = [];
   const ys: number[] = [];
+  const es: number[] = [];
   const first: number[] = [0];
   const kept: Line[] = [];
   for (const l of lines) {
@@ -90,12 +99,14 @@ const buildNet = (lines: Line[]): PathNet => {
       if (xs.length > from) len += step;
       xs.push(x);
       ys.push(y);
+      es.push(l.lift ? l.lift[i / 2] : 0);
       px = x;
       py = y;
     }
     if (xs.length - from < 2 || len < 1) {
       xs.length = from;
       ys.length = from;
+      es.length = from;
       continue;
     }
     first.push(xs.length);
@@ -105,6 +116,7 @@ const buildNet = (lines: Line[]): PathNet => {
   const nv = xs.length;
   const vx = new Float32Array(xs);
   const vy = new Float32Array(ys);
+  const lift = new Float32Array(es);
   const mx = new Float32Array(nv);
   const my = new Float32Array(nv);
   const cum = new Float64Array(nv);
@@ -192,7 +204,8 @@ const buildNet = (lines: Line[]): PathNet => {
             const q = owner[w];
             if (q === p || group(cls[q]) !== group(cls[p])) continue;
             const dist = Math.hypot(vx[w] - vx[v], vy[w] - vy[v]);
-            if (dist > JOIN) continue;
+            if (dist > JOIN || Math.abs(lift[w] - lift[v]) > LEVEL_TOL)
+              continue;
             const prev = best.get(q);
             if (
               prev === undefined ||
@@ -224,6 +237,7 @@ const buildNet = (lines: Line[]): PathNet => {
     first: new Int32Array(first),
     vx,
     vy,
+    lift,
     mx,
     my,
     cum,
@@ -258,6 +272,7 @@ export const laneNet = (data: CityData): PathNet =>
         const cls = laneClass(l.c);
         return {
           pts: l.p,
+          lift: laneLifts(data.lanes ?? []).get(l),
           off: l.w / 4,
           y: 1.0,
           cls,
@@ -280,6 +295,7 @@ export const peopleNet = (data: CityData): PathNet =>
       .filter(l => l.c === "minor" || l.c === "tertiary")
       .map(l => ({
         pts: l.p,
+        lift: laneLifts(data.lanes ?? []).get(l),
         off: l.w / 2 + 1.5,
         y: 0.9,
         cls: SIDEWALK,
@@ -305,6 +321,8 @@ export interface MoveLook {
   blur: number;
   // length of the shape at size 1, m
   base: number;
+  // the bridge height, m: lifted paths rise by their lift times this
+  lift: number;
 }
 
 /*
@@ -577,14 +595,15 @@ export class Movers {
 
   /*
    * Steps the first `count` by dt simulated seconds and writes their instance matrices
-   * (yaw, scale, position; the constant cells must already hold 0 and 1).
+   * (yaw, cars also pitch on bridge ramps, scale, position; the last row must already hold 0, 0, 0, 1).
    */
   update(dt: number, count: number, out: Float32Array, look: MoveLook) {
     const net = this.net;
     if (!net.n) return;
-    const { first, cum, vx, vy, mx, my, ux, uy, ang, inv, off } = net;
+    const { first, cum, vx, vy, lift, mx, my, ux, uy, ang, inv, off } = net;
     const { path, seg, d, dir, side, jit, speed, exitD, ox, oy, yo } = this;
     const height = net.y;
+    const bridge = look.lift;
     const stretch = this.stretch;
     const fp = Math.exp(-dt / this.tauPos);
     const fy = Math.exp(-dt / this.tauYaw);
@@ -655,23 +674,42 @@ export class Movers {
       }
 
       // fast cars streak: longer by the distance moved in a frame, front stays put
-      let sl = size * stretch[e];
+      const body = size * stretch[e];
+      let sl = body;
+      let extra = 0;
       const moved = speed[e] * blur;
       if (streak > 0 && moved > 0.5) {
-        const extra = Math.min((moved - 0.5) * streak, 120);
+        extra = Math.min((moved - 0.5) * streak, 120);
         sl += extra / look.base;
-        x -= hx * extra * 0.5;
-        y -= hy * extra * 0.5;
+      }
+
+      // up on a lifted bridge; cars tilt with the ramp (long streaks lie flatter)
+      let h = height[p] + (lift[i] + (lift[i + 1] - lift[i]) * t) * bridge;
+      let pc = 1;
+      let ps = 0;
+      if (this.cars && lift[i] !== lift[i + 1]) {
+        const rise =
+          (dr * (lift[i + 1] - lift[i]) * inv[i] * bridge * body) / sl;
+        pc = 1 / Math.sqrt(1 + rise * rise);
+        ps = rise * pc;
+      }
+      if (extra > 0) {
+        x -= hx * pc * extra * 0.5;
+        y -= hy * pc * extra * 0.5;
+        h -= ps * extra * 0.5;
       }
 
       const o = e * 16;
-      out[o] = hx * sl;
-      out[o + 2] = -hy * sl;
-      out[o + 5] = size;
+      out[o] = hx * pc * sl;
+      out[o + 1] = ps * sl;
+      out[o + 2] = -hy * pc * sl;
+      out[o + 4] = -hx * ps * size;
+      out[o + 5] = pc * size;
+      out[o + 6] = hy * ps * size;
       out[o + 8] = hy * size;
       out[o + 10] = hx * size;
       out[o + 12] = x;
-      out[o + 13] = height[p];
+      out[o + 13] = h;
       out[o + 14] = -y;
     }
   }

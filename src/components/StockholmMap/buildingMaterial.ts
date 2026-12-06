@@ -1,6 +1,6 @@
 import React from "react";
 import * as THREE from "three";
-import { WALL_SLOTS, ROOF_SLOTS } from "./cityGeometry";
+import { WALL_SLOTS, ROOF_SLOTS, ROOF_CODE } from "./cityGeometry";
 
 export const PALETTE_SIZE = WALL_SLOTS + ROOF_SLOTS;
 
@@ -13,6 +13,9 @@ export interface WindowLook {
   windowHeight?: number;
   // frame between two panes as a share of the bay (0 = one ribbon of glass)
   mullion?: number;
+  // share of roofs that are red, and green (the rest are the two greys)
+  roofRed?: number;
+  roofGreen?: number;
 }
 
 /*
@@ -43,6 +46,8 @@ export const useBuildingMaterial = (
       uFloor: { value: 3.4 },
       uBay: { value: 2.8 },
       uWinH: { value: 0.46 },
+      uRoofRed: { value: 0.14 },
+      uRoofGreen: { value: 0.05 },
       uMullion: { value: 0.32 }
     };
     const m = new THREE.MeshLambertMaterial({ color: "#ffffff" });
@@ -55,6 +60,8 @@ export const useBuildingMaterial = (
 attribute float pal;
 attribute float top;
 uniform vec3 uPalette[${PALETTE_SIZE}];
+uniform float uRoofRed;
+uniform float uRoofGreen;
 varying vec3 vPal;
 varying vec3 vWorld;
 varying vec3 vFaceNormal;
@@ -63,7 +70,14 @@ varying float vTop;`
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-vPal = uPalette[int(pal + 0.5)];
+if (pal > ${(ROOF_CODE - 0.5).toFixed(1)}) {
+  // roofs: slots 1 and 2 are greys, 3 is red, 4 is green
+  float r = pal - ${ROOF_CODE.toFixed(1)};
+  if (r < uRoofRed) vPal = uPalette[${WALL_SLOTS + 2}];
+  else if (r < uRoofRed + uRoofGreen) vPal = uPalette[${WALL_SLOTS + 3}];
+  else if (fract(r * 13.7) < 0.5) vPal = uPalette[${WALL_SLOTS}];
+  else vPal = uPalette[${WALL_SLOTS + 1}];
+} else vPal = uPalette[int(pal + 0.5)];
 vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
 vFaceNormal = normal;
 // roof height in world space, so a scaled or moved mesh keeps its windows below the roof
@@ -125,6 +139,8 @@ vec4 diffuseColor = vec4( diffuse * surface, opacity );`
     u.uBay.value = look.bayWidth;
     u.uWinH.value = look.windowHeight ?? 0.46;
     u.uMullion.value = look.mullion ?? 0.32;
+    u.uRoofRed.value = look.roofRed ?? 0.14;
+    u.uRoofGreen.value = look.roofGreen ?? 0.05;
   }, [
     look.glass,
     look.windows,
@@ -132,6 +148,8 @@ vec4 diffuseColor = vec4( diffuse * surface, opacity );`
     look.bayWidth,
     look.windowHeight,
     look.mullion,
+    look.roofRed,
+    look.roofGreen,
     u
   ]);
   React.useEffect(() => {

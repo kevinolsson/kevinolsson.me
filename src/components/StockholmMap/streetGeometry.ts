@@ -7,10 +7,12 @@ import {
   Ring,
   hash
 } from "./cityGeometry";
+import { laneLifts, setLift } from "./bridgeLift";
 
 /*
  * Street detail built from the lane centerlines: sidewalks, curbs, zebra crossings and street trees.
  * Everything here works in map meters (x = east, y = north) and writes scene space (x, height, -y).
+ * Sidewalks and curbs on lifted bridges carry the lift per vertex (aLift, see bridgeLift.ts).
  */
 
 // Sidewalk band from the road edge (w/2) outwards. People walk at w/2 + 1.5 on y = 0.9.
@@ -20,7 +22,7 @@ export const SIDEWALK_Y = 0.9;
 export const CURB_Y = 0.97;
 export const CROSSWALK_Y = 1.16;
 
-const NO_SIDEWALK = new Set(["motorway", "trunk"]);
+export const NO_SIDEWALK = new Set(["motorway", "trunk"]);
 const CROSSWALK_CLASSES = new Set([
   "minor",
   "tertiary",
@@ -39,6 +41,8 @@ const TOUCH_TOL = 2;
 const WATER_STEP = 8;
 // road polygons were simplified apart from the lanes: their edge strays up to ~0.7 m from w/2
 const TUCK = 0.75;
+// lanes whose lift differs more than this (share of the bridge height) are on different levels
+const LEVEL_TOL = 0.1;
 
 interface Line {
   c: string;
@@ -47,6 +51,9 @@ interface Line {
   xy: Float64Array;
   // distance along the line at each point
   arc: Float64Array;
+  // lift at each point (1 = the bridge height)
+  lift: Float64Array;
+  lifted: boolean;
   n: number;
   len: number;
 }
@@ -70,6 +77,8 @@ export interface Node {
   // widest half road width meeting here
   reach: number;
   motorway: boolean;
+  // lift of the streets meeting here (0 on the ground)
+  lift: number;
 }
 
 export interface StreetNet {
@@ -82,6 +91,8 @@ export interface StreetNet {
   road: (x: number, y: number) => boolean;
   building: (x: number, y: number) => boolean;
   nearJunction: (x: number, y: number, pad: number) => boolean;
+  // under (or within pad of) a lifted road and its sidewalks
+  underBridge: (x: number, y: number, pad: number) => boolean;
 }
 
 /* ---------- small spatial helpers ---------- */
@@ -155,7 +166,7 @@ class SegIndex {
     });
   }
 
-  // Distance from a point to segment k and the distance along its line of the closest point.
+  // Distance from a point to segment k, and the distance along its line and lift of the closest point.
   dist(k: number, x: number, y: number) {
     const l = this.lines[this.line[k]];
     const i = this.idx[k];
@@ -167,7 +178,8 @@ class SegIndex {
     const t = Math.min(Math.max(((x - ax) * dx + (y - ay) * dy) / len2, 0), 1);
     return {
       d: Math.hypot(ax + dx * t - x, ay + dy * t - y),
-      at: l.arc[i] + Math.sqrt(len2) * t
+      at: l.arc[i] + Math.sqrt(len2) * t,
+      e: l.lift[i] + (l.lift[i + 1] - l.lift[i]) * t
     };
   }
 
@@ -176,15 +188,20 @@ class SegIndex {
   }
 }
 
-const toLines = (data: CityData): Line[] =>
-  (data.lanes ?? []).map(lane => {
+const toLines = (data: CityData): Line[] => {
+  const lanes = data.lanes ?? [];
+  const lifts = laneLifts(lanes);
+  return lanes.map(lane => {
+    const e = lifts.get(lane);
     const pts: number[] = [];
+    const lift: number[] = [];
     for (let i = 0; i < lane.p.length; i += 2) {
       const x = lane.p[i] / 10;
       const y = lane.p[i + 1] / 10;
       const k = pts.length;
       if (k && Math.hypot(x - pts[k - 2], y - pts[k - 1]) < 0.05) continue;
       pts.push(x, y);
+      lift.push(e ? e[i / 2] : 0);
     }
     const n = pts.length / 2;
     const arc = new Float64Array(n);
@@ -201,12 +218,15 @@ const toLines = (data: CityData): Line[] =>
       half: lane.w / 2,
       xy: Float64Array.from(pts),
       arc,
+      lift: Float64Array.from(lift),
+      lifted: lift.some(v => v > 0),
       n,
       len: n ? arc[n - 1] : 0
     };
   });
+};
 
-// Position and unit direction at distance s along a line (clamped to its ends).
+// Position, unit direction and lift at distance s along a line (clamped to its ends).
 const pointAt = (l: Line, s: number) => {
   const d = Math.min(Math.max(s, 0), l.len);
   let lo = 0;
@@ -222,7 +242,13 @@ const pointAt = (l: Line, s: number) => {
   const dy = l.xy[2 * lo + 3] - ay;
   const seg = l.arc[lo + 1] - l.arc[lo];
   const u = (d - l.arc[lo]) / seg;
-  return { x: ax + dx * u, y: ay + dy * u, tx: dx / seg, ty: dy / seg };
+  return {
+    x: ax + dx * u,
+    y: ay + dy * u,
+    tx: dx / seg,
+    ty: dy / seg,
+    e: l.lift[lo] + (l.lift[lo + 1] - l.lift[lo]) * u
+  };
 };
 
 // Inside test for polygons as x spans per row of `step` meters (nonzero winding, so holes and overlaps work).
@@ -392,6 +418,7 @@ const crossing = (
  * Finds where streets meet. Candidates are line ends, inner vertices that touch another lane
  * (shared nodes) and mid-segment crossings of ordinary streets (shared nodes lost to simplification).
  * Candidates within NODE_TOL merge; every lane passing within TOUCH_TOL then adds its arms.
+ * Lanes on different levels (a lifted bridge over a street) never meet.
  */
 export const analyzeStreets = (data: CityData): StreetNet => {
   const lines = toLines(data);
@@ -404,12 +431,11 @@ export const analyzeStreets = (data: CityData): StreetNet => {
     for (let i = 1; i < l.n - 1; i++) {
       const x = l.xy[2 * i];
       const y = l.xy[2 * i + 1];
-      const shared = segs.some(
-        x,
-        y,
-        NODE_TOL,
-        k => segs.line[k] !== li && segs.dist(k, x, y).d < NODE_TOL
-      );
+      const shared = segs.some(x, y, NODE_TOL, k => {
+        if (segs.line[k] === li) return false;
+        const h = segs.dist(k, x, y);
+        return h.d < NODE_TOL && Math.abs(h.e - l.lift[i]) <= LEVEL_TOL;
+      });
       if (shared) cand.push(x, y);
     }
   });
@@ -438,7 +464,10 @@ export const analyzeStreets = (data: CityData): StreetNet => {
         // count each crossing once, in the cell that holds it
         if (
           p &&
-          cellKey(Math.floor(p[0] / cell), Math.floor(p[1] / cell)) === key
+          cellKey(Math.floor(p[0] / cell), Math.floor(p[1] / cell)) === key &&
+          Math.abs(
+            segs.dist(list[a], p[0], p[1]).e - segs.dist(list[b], p[0], p[1]).e
+          ) <= LEVEL_TOL
         )
           cand.push(p[0], p[1]);
       }
@@ -513,14 +542,41 @@ export const analyzeStreets = (data: CityData): StreetNet => {
       }
     });
     if (arms.length < 2) continue;
-    arms.forEach(a => stops[a.line].push(a.at));
-    nodes.push({
-      x,
-      y,
-      arms: arms.map(a => ({ ...a, len: 0, ux: 0, uy: 0 })),
-      reach: Math.max(...arms.map(a => lines[a.line].half)),
-      motorway: arms.some(a => lines[a.line].c === "motorway")
-    });
+    // one node per level: a street passing under a bridge doesn't meet it
+    const levels = arms
+      .map(a => ({ ...a, e: pointAt(lines[a.line], a.at).e }))
+      .sort((p, q) => p.e - q.e);
+    let from = 0;
+    for (let k = 1; k <= levels.length; k++) {
+      if (k < levels.length && levels[k].e - levels[k - 1].e <= LEVEL_TOL)
+        continue;
+      const group = levels.slice(from, k);
+      from = k;
+      if (group.length < 2) continue;
+      // a single line passing through is no node
+      if (
+        group.length === 2 &&
+        group[0].line === group[1].line &&
+        group[0].at === group[1].at
+      )
+        continue;
+      group.forEach(a => stops[a.line].push(a.at));
+      nodes.push({
+        x,
+        y,
+        arms: group.map(({ line, at, dir }) => ({
+          line,
+          at,
+          dir,
+          len: 0,
+          ux: 0,
+          uy: 0
+        })),
+        reach: Math.max(...group.map(a => lines[a.line].half)),
+        motorway: group.some(a => lines[a.line].c === "motorway"),
+        lift: Math.max(...group.map(a => a.e))
+      });
+    }
   }
 
   // arm lengths (to the next node on the same line) and directions
@@ -570,23 +626,61 @@ export const analyzeStreets = (data: CityData): StreetNet => {
         const j = junctions[i];
         return Math.hypot(j.x - x, j.y - y) < j.reach + pad;
       });
-    }
+    },
+    underBridge: (x, y, pad) =>
+      segs.some(x, y, 8 + SIDEWALK + pad, k => {
+        const l = lines[segs.line[k]];
+        if (!l.lifted) return false;
+        const h = segs.dist(k, x, y);
+        return h.e > 0.02 && h.d < l.half + sidewalkOf(l.c) + pad;
+      })
   };
+};
+
+// How far the sidewalk reaches past the road edge on a street of class c.
+export const sidewalkOf = (c: string) => (NO_SIDEWALK.has(c) ? 0 : SIDEWALK);
+
+// One street analysis per data set, shared by the street detail and the bridges.
+const nets = new WeakMap<CityData, StreetNet>();
+export const streetNet = (data: CityData) => {
+  let net = nets.get(data);
+  if (!net) {
+    net = analyzeStreets(data);
+    nets.set(data, net);
+  }
+  return net;
 };
 
 /* ---------- flat geometry ---------- */
 
-// Upward-facing triangles from map points, written to scene space at one height.
+// Upward-facing triangles from map points, written to scene space at one height, with a lift per corner.
 class Flat {
   pos: number[] = [];
+  lift: number[] = [];
+  // lift of the corners when a call gives none
+  e = 0;
   constructor(public y: number) {}
 
-  tri(ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
+  tri(
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    cx: number,
+    cy: number,
+    ea = this.e,
+    eb = this.e,
+    ec = this.e
+  ) {
     const y = this.y;
     // counter-clockwise on the map faces up in the scene
-    if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax) >= 0)
+    if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax) >= 0) {
       this.pos.push(ax, y, -ay, bx, y, -by, cx, y, -cy);
-    else this.pos.push(ax, y, -ay, cx, y, -cy, bx, y, -by);
+      this.lift.push(ea, eb, ec);
+    } else {
+      this.pos.push(ax, y, -ay, cx, y, -cy, bx, y, -by);
+      this.lift.push(ea, ec, eb);
+    }
   }
 
   // Corners in order around the quad.
@@ -598,10 +692,14 @@ class Flat {
     cx: number,
     cy: number,
     dx: number,
-    dy: number
+    dy: number,
+    ea = this.e,
+    eb = this.e,
+    ec = this.e,
+    ed = this.e
   ) {
-    this.tri(ax, ay, bx, by, cx, cy);
-    this.tri(ax, ay, cx, cy, dx, dy);
+    this.tri(ax, ay, bx, by, cx, cy, ea, eb, ec);
+    this.tri(ax, ay, cx, cy, dx, dy, ea, ec, ed);
   }
 
   // Ring sector around (x, y) between radii r0 and r1, from angle a0 turning by da.
@@ -634,6 +732,7 @@ class Flat {
     for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    setLift(g, this.lift);
     g.computeBoundingSphere();
     return g;
   }
@@ -642,19 +741,22 @@ class Flat {
 /*
  * A band along both sides of every street, `width` meters out from the road edge: the sidewalk
  * (3) or the curb line (curb width). It starts TUCK under the asphalt so it always meets the real
- * road edge. Pieces over water are left out. Bends get mitre joins on their outer side (round
- * when very sharp); where separate lines meet, outer corners between arms get round sectors.
+ * road edge. Pieces over water are left out, except on lifted bridges. Bends get mitre joins on
+ * their outer side (round when very sharp); where separate lines meet, outer corners between arms
+ * get round sectors.
  */
 export const buildBand = (net: StreetNet, width: number, y: number) => {
   const inner = -TUCK;
   const outer = width;
   const out = new Flat(y);
-  const dry = (x: number, yy: number) => !net.water(x, yy);
+  // lifted pieces belong to the bridge, so they stay even over water
+  const dry = (x: number, yy: number, e: number) => e > 0 || !net.water(x, yy);
 
-  // outer-side join at a bend in point (x, y), from direction t1 into t2
+  // outer-side join at a bend in point (x, y) lifted by e, from direction t1 into t2
   const join = (
     x: number,
     yy: number,
+    e: number,
     t1x: number,
     t1y: number,
     t2x: number,
@@ -681,7 +783,8 @@ export const buildBand = (net: StreetNet, width: number, y: number) => {
       my /= ml;
     }
     const k = ml > 1e-6 ? 1 / (mx * n1x + my * n1y) : Infinity;
-    if (!dry(x + mx * rm, yy + my * rm)) return;
+    if (!dry(x + mx * rm, yy + my * rm, e)) return;
+    out.e = e;
     if (k <= 2.5) {
       out.quad(
         x + n1x * r0,
@@ -710,7 +813,7 @@ export const buildBand = (net: StreetNet, width: number, y: number) => {
 
   net.lines.forEach(l => {
     if (NO_SIDEWALK.has(l.c) || l.n < 2) return;
-    const { xy, n, half } = l;
+    const { xy, n, half, lift } = l;
     const r0 = half + inner;
     const r1 = half + outer;
     const rm = half + SIDEWALK / 2;
@@ -723,16 +826,22 @@ export const buildBand = (net: StreetNet, width: number, y: number) => {
         const ty = (xy[2 * i + 3] - ay) / len;
         const nx = -ty * side;
         const ny = tx * side;
+        // lift at distance d along this segment
+        const e0 = lift[i];
+        const de = (lift[i + 1] - e0) / len;
         const pieces = Math.max(1, Math.ceil(len / WATER_STEP));
         let run = -1;
         for (let k = 0; k <= pieces; k++) {
           const d = (len * (k + 0.5)) / pieces;
           const ok =
-            k < pieces && dry(ax + tx * d + nx * rm, ay + ty * d + ny * rm);
+            k < pieces &&
+            dry(ax + tx * d + nx * rm, ay + ty * d + ny * rm, e0 + de * d);
           if (ok && run < 0) run = k;
           if (!ok && run >= 0) {
             const d0 = (len * run) / pieces;
             const d1 = (len * k) / pieces;
+            const f0 = e0 + de * d0;
+            const f1 = e0 + de * d1;
             out.quad(
               ax + tx * d0 + nx * r0,
               ay + ty * d0 + ny * r0,
@@ -741,7 +850,11 @@ export const buildBand = (net: StreetNet, width: number, y: number) => {
               ax + tx * d1 + nx * r1,
               ay + ty * d1 + ny * r1,
               ax + tx * d0 + nx * r1,
-              ay + ty * d0 + ny * r1
+              ay + ty * d0 + ny * r1,
+              f0,
+              f1,
+              f1,
+              f0
             );
             run = -1;
           }
@@ -758,6 +871,7 @@ export const buildBand = (net: StreetNet, width: number, y: number) => {
       join(
         xy[2 * i],
         xy[2 * i + 1],
+        lift[i],
         (xy[2 * p + 2] - xy[2 * p]) / l1,
         (xy[2 * p + 3] - xy[2 * p + 1]) / l1,
         (xy[2 * i + 2] - xy[2 * i]) / l2,
@@ -786,7 +900,10 @@ export const buildBand = (net: StreetNet, width: number, y: number) => {
       const da = gap - Math.PI;
       const am = a0 + da / 2;
       const rm = half + SIDEWALK / 2;
-      if (!dry(node.x + Math.cos(am) * rm, node.y + Math.sin(am) * rm)) return;
+      const e = node.lift;
+      if (!dry(node.x + Math.cos(am) * rm, node.y + Math.sin(am) * rm, e))
+        return;
+      out.e = e;
       out.sector(node.x, node.y, half + inner, half + outer, a0, da);
     });
   });
@@ -797,6 +914,7 @@ export const buildBand = (net: StreetNet, width: number, y: number) => {
 /*
  * Zebra crossings across every ordinary street arm at a junction, just past the edge of the
  * street(s) it meets so they line up with that street's sidewalk. Stripes run along the street.
+ * None on lifted bridges.
  */
 export const buildCrosswalks = (net: StreetNet, depth: number) => {
   const out = new Flat(CROSSWALK_Y);
@@ -804,7 +922,7 @@ export const buildCrosswalks = (net: StreetNet, depth: number) => {
   const gap = 0.6;
   const clearance = 0.5;
   net.junctions.forEach(j => {
-    if (j.motorway) return;
+    if (j.motorway || j.lift > 0) return;
     j.arms.forEach(a => {
       const l = net.lines[a.line];
       if (!CROSSWALK_CLASSES.has(l.c)) return;
@@ -826,6 +944,7 @@ export const buildCrosswalks = (net: StreetNet, depth: number) => {
       // leave room for the crossing at the other end of the block
       if (s + depth / 2 > a.len / 2) return;
       const p = pointAt(l, a.at + a.dir * s);
+      if (p.e > 0) return;
       const nx = -p.ty;
       const ny = p.tx;
       // odd count so the middle stripe covers the center dashes
@@ -857,8 +976,9 @@ export const buildCrosswalks = (net: StreetNet, depth: number) => {
 
 /*
  * Rows of street trees on the outer part of the sidewalk (w/2 + 2.5) along ordinary streets,
- * every `spacing` meters with some jitter. Spots in buildings, water, other roads or near
- * junctions are skipped. Placements are shuffled so "amount" thins the rows evenly.
+ * every `spacing` meters with some jitter. Spots in buildings, water, other roads, near
+ * junctions, on lifted bridges or under them are skipped. Placements are shuffled so "amount"
+ * thins the rows evenly.
  */
 export const buildStreetTrees = (
   net: StreetNet,
@@ -896,11 +1016,14 @@ export const buildStreetTrees = (
           d + (hash(li * 977 + n, side > 0 ? 5 : 6) - 0.5) * spacing * 0.3;
         if (at < 0 || at > l.len) continue;
         const p = pointAt(l, at);
+        if (p.e > 0) continue;
         const nx = -p.ty * side;
         const ny = p.tx * side;
         const x = p.x + nx * r;
         const y = p.y + ny * r;
         if (net.nearJunction(x, y, SIDEWALK + 5)) continue;
+        // the canopy would poke through the deck
+        if (net.underBridge(x, y, 2.5)) continue;
         if (net.water(x, y)) continue;
         if (net.building(x, y) || net.building(x + nx * wall, y + ny * wall))
           continue;

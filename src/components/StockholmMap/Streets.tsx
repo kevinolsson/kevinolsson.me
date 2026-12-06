@@ -3,14 +3,15 @@ import * as THREE from "three";
 import { useControls } from "leva";
 import { CityData } from "./cityGeometry";
 import { Instances } from "./Instances";
+import { liftShader } from "./bridgeLift";
 import {
-  analyzeStreets,
   buildBand,
   buildCrosswalks,
   buildStreetTrees,
   CURB_Y,
   SIDEWALK,
-  SIDEWALK_Y
+  SIDEWALK_Y,
+  streetNet
 } from "./streetGeometry";
 
 // Street tree on y = 0: a thin trunk under a round canopy. Placements stand it on the sidewalk.
@@ -72,7 +73,7 @@ export const Streets = ({ data }: { data: CityData }): React.JSX.Element => {
   });
 
   // geometry is static: rebuilt only for the data and the size settings, never for colors
-  const net = React.useMemo(() => analyzeStreets(data), [data]);
+  const net = React.useMemo(() => streetNet(data), [data]);
   const sidewalks = React.useMemo(
     () => buildBand(net, SIDEWALK, SIDEWALK_Y),
     [net]
@@ -95,14 +96,21 @@ export const Streets = ({ data }: { data: CityData }): React.JSX.Element => {
 
   return (
     <group>
+      {/* sidewalks and curbs rise onto lifted bridges in the shader */}
       {s.sidewalks && (
         <mesh geometry={sidewalks} receiveShadow>
-          <meshLambertMaterial color={s.sidewalkColor} />
+          <meshLambertMaterial
+            color={s.sidewalkColor}
+            onBeforeCompile={liftShader}
+          />
         </mesh>
       )}
       {s.curb && (
         <mesh geometry={curbs} receiveShadow>
-          <meshLambertMaterial color={s.curbColor} />
+          <meshLambertMaterial
+            color={s.curbColor}
+            onBeforeCompile={liftShader}
+          />
         </mesh>
       )}
       {s.crosswalks && (

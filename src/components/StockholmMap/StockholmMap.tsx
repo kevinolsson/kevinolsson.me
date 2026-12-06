@@ -16,6 +16,9 @@ import { CameraRig, Look, Keyframe } from "./CameraRig";
 import { Heroes, LabelProjector, windowLook } from "./Heroes";
 import { Life } from "./Life";
 import { Boats } from "./Boats";
+import { Railway } from "./Railway";
+import { Bridges } from "./Bridges";
+import { liftShader } from "./bridgeLift";
 import { Streets } from "./Streets";
 import {
   createLifeClock,
@@ -73,12 +76,20 @@ const City = React.memo(function City({
       <mesh geometry={city.roads} receiveShadow>
         <meshLambertMaterial color={look.paving} />
       </mesh>
+      {/* asphalt and dashes rise onto lifted bridges in the shader */}
       <mesh geometry={city.asphalt} receiveShadow>
-        <meshLambertMaterial color={look.roads} side={THREE.DoubleSide} />
+        <meshLambertMaterial
+          color={look.roads}
+          side={THREE.DoubleSide}
+          onBeforeCompile={liftShader}
+        />
       </mesh>
       {look.markings && (
         <mesh geometry={city.markings} receiveShadow>
-          <meshLambertMaterial color={look.marking} />
+          <meshLambertMaterial
+            color={look.marking}
+            onBeforeCompile={liftShader}
+          />
         </mesh>
       )}
       <mesh
@@ -121,6 +132,8 @@ const City = React.memo(function City({
       <Streets data={data} />
       <Life data={data} />
       <Boats data={data} />
+      <Railway data={data} />
+      <Bridges data={data} />
       <Heroes
         data={data}
         heroes={city.heroes}
@@ -236,10 +249,24 @@ export const StockholmMap = (): React.JSX.Element => {
       wall6: "#EEE5D3",
       wall7: "#F3F2EE",
       wall8: "#E0D9CC",
-      roof1: "#F6F4EF",
-      roof2: "#E2E0DB",
-      roof3: "#D8D6D1",
-      roof4: "#ECE5D8",
+      roof1: { value: "#4B4F55", label: "roof grey" },
+      roof2: { value: "#5E6268", label: "roof grey 2" },
+      roof3: { value: "#B4533C", label: "red roof" },
+      roof4: { value: "#6FA58E", label: "green roof" },
+      roofRed: {
+        value: 0.14,
+        min: 0,
+        max: 1,
+        step: 0.01,
+        label: "red roofs"
+      },
+      roofGreen: {
+        value: 0.05,
+        min: 0,
+        max: 1,
+        step: 0.01,
+        label: "green roofs"
+      },
       windows: true,
       glass: "#6F9FCC",
       floorHeight: {

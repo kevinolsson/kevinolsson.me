@@ -38,3 +38,5 @@ yarn-error.log*
 
 # Raw map tiles for the Stockholm map (rebuild with scripts/stockholm/fetch_tiles.py)
 scripts/stockholm/tiles/
+# Overpass extract for the railways (rebuild with scripts/stockholm/add_rail.py)
+scripts/stockholm/cache/

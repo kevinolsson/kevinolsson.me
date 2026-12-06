@@ -32,7 +32,9 @@ export const windowLook = (look: Look): WindowLook => ({
   floorHeight: look.floorHeight,
   bayWidth: look.bayWidth,
   windowHeight: look.windowHeight,
-  mullion: look.mullion
+  mullion: look.mullion,
+  roofRed: look.roofRed,
+  roofGreen: look.roofGreen
 });
 
 const MAX_FLOORS = 4;

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { laneLifts, setLift } from "./bridgeLift";
 
 /*
  * public/stockholm/city.json stores coordinates in decimeters: x = east, y = north.
@@ -29,6 +30,27 @@ export interface CityLane {
   c: string;
   w: number;
   p: number[];
+  // lift per point when the lane runs over a lifted bridge: 100 = the bridge height (layer 2+ up to 140)
+  e?: number[];
+}
+
+// A road bridge that crosses a railway, lifted off the ground (scripts/stockholm/add_rail.py).
+export interface CityBridge {
+  n: string;
+  w: number;
+  l: number;
+  p: number[];
+  e: number[];
+}
+
+// A train route from the map edge: stop = where the front halts (m along p),
+// back = reverses out after the stop, hide = [from, to, ...] tunnel stretches (m).
+export interface CityTrain {
+  id: string;
+  p: number[];
+  stop: number;
+  back: boolean;
+  hide: number[];
 }
 
 export interface CityData {
@@ -40,6 +62,14 @@ export interface CityData {
   roads: PolygonRings[];
   paths: PolygonRings[];
   lanes?: CityLane[];
+  // railways (scripts/stockholm/add_rail.py)
+  rails?: { k: string; p: number[] }[];
+  railbed?: PolygonRings[];
+  platforms?: PolygonRings[];
+  bridges?: CityBridge[];
+  // [x, y, e, ...] posts under lifted bridges
+  pillars?: number[];
+  trains?: CityTrain[];
   // footway and pedestrian street centerlines, flat [x, y, x, y, ...] in decimeters
   walks?: number[][];
 }
@@ -79,6 +109,9 @@ export type Vec3 = [number, number, number];
 export const WALL_SLOTS = 8;
 export const ROOF_SLOTS = 4;
 export const PARAPET = 0.9;
+// Roof faces store ROOF_CODE + a random 0..1 in "pal"; the shader turns that into a dark grey,
+// red or green roof, with the red and green shares live in the Tweak panel.
+export const ROOF_CODE = 100;
 
 // Cheap stable hash so every building keeps its look between reloads.
 export const hash = (i: number, salt: number) => {
@@ -239,7 +272,7 @@ export const addBuilding = (builder: Builder, b: CityBuilding, i: number) => {
   const wallTop = hasParapet ? roof + PARAPET : roof;
   builder.roofTop = 0;
   // roof surface
-  builder.slot = WALL_SLOTS + Math.floor(hash(i, 2) * ROOF_SLOTS);
+  builder.slot = ROOF_CODE + hash(i, 2) * 0.999;
   addFlatShape(builder, outer, holes, roof);
   // outer walls and courtyard walls get windows
   builder.slot = Math.floor(hash(i, 1) * WALL_SLOTS);
@@ -333,14 +366,18 @@ const roofProps = (city: CityData) => {
  * Asphalt ribbons, w wide, along each lane centerline, with mitred corners (capped so sharp
  * turns don't spike). The road polygons in the data also hold plazas, piers and alleys, which
  * then show as paving around the ribbons instead of as asphalt.
+ * Lanes over a lifted bridge carry their lift per vertex (aLift, see bridgeLift.ts).
  */
 const asphaltRibbons = (lanes: CityLane[], y: number) => {
   const pos: number[] = [];
+  const lift: number[] = [];
+  const lifts = laneLifts(lanes);
   lanes.forEach(l => {
     const pts = ringToVec2(l.p);
     const n = pts.length;
     if (n < 2) return;
     const half = l.w / 2;
+    const e = lifts.get(l);
     // square caps: run each end on by half the width, so bends between two lines have no notch
     const cap = (p: THREE.Vector2, q: THREE.Vector2) => {
       const d = p.clone().sub(q);
@@ -381,66 +418,81 @@ const asphaltRibbons = (lanes: CityLane[], y: number) => {
       // two triangles, counter-clockwise seen from above (scene z = -map y)
       pos.push(r0.x, y, -r0.y, r1.x, y, -r1.y, l1.x, y, -l1.y);
       pos.push(r0.x, y, -r0.y, l1.x, y, -l1.y, l0.x, y, -l0.y);
+      const e0 = e ? e[i] : 0;
+      const e1 = e ? e[i + 1] : 0;
+      lift.push(e0, e1, e1, e0, e1, e0);
     }
   });
+  return upFacing(pos, lift);
+};
+
+// Geometry from upward-facing triangles, with their lift per vertex.
+const upFacing = (pos: number[], lift: number[]) => {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   const nrm = new Float32Array(pos.length);
   for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
   g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+  setLift(g, lift);
   g.computeBoundingSphere();
   return g;
 };
 
-// White dashes along road centerlines, stopping short of each line end (mostly junctions).
+/*
+ * White dashes along road centerlines, stopping short of each line end (mostly junctions).
+ * A dash follows the line round its points, so the densely pointed bridge lanes keep whole dashes.
+ */
 const laneMarkings = (lanes: CityLane[]) => {
-  const g = new Builder();
+  const pos: number[] = [];
+  const lift: number[] = [];
   const dash = 3.5;
   const gap = 5.5;
   const half = 0.16;
   const y = 1.15;
   const endGap = 7;
+  const lifts = laneLifts(lanes);
   lanes.forEach(l => {
     if (l.w < 7) return;
     const pts = ringToVec2(l.p);
-    let total = 0;
-    for (let i = 0; i < pts.length - 1; i++)
-      total += pts[i].distanceTo(pts[i + 1]);
-    let along = 0;
-    let carry = 0;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      const len = a.distanceTo(b);
-      if (len < 0.01) continue;
-      const ux = (b.x - a.x) / len;
-      const uy = (b.y - a.y) / len;
-      const nx = -uy * half;
-      const ny = ux * half;
-      let d = carry;
-      while (d < len) {
-        const e = Math.min(d + dash, len);
-        if (along + d < endGap || along + e > total - endGap) {
-          d += dash + gap;
-          continue;
-        }
-        const p0x = a.x + ux * d;
-        const p0y = a.y + uy * d;
-        const p1x = a.x + ux * e;
-        const p1y = a.y + uy * e;
-        const A: Vec3 = [p0x + nx, y, -(p0y + ny)];
-        const B: Vec3 = [p1x + nx, y, -(p1y + ny)];
-        const C: Vec3 = [p1x - nx, y, -(p1y - ny)];
-        const D: Vec3 = [p0x - nx, y, -(p0y - ny)];
-        g.tri(A, B, C, [0, 1, 0]);
-        g.tri(A, C, D, [0, 1, 0]);
-        d += dash + gap;
+    const n = pts.length;
+    const e = lifts.get(l);
+    const arc = [0];
+    for (let i = 0; i < n - 1; i++)
+      arc.push(arc[i] + pts[i].distanceTo(pts[i + 1]));
+    const total = arc[n - 1];
+    let i = 0;
+    for (let s = 0; s + dash <= total - endGap; s += dash + gap) {
+      if (s < endGap) continue;
+      // the pieces of this dash, one per line segment it touches
+      while (i < n - 2 && arc[i + 1] <= s) i++;
+      for (let k = i; k < n - 1 && arc[k] < s + dash; k++) {
+        const len = arc[k + 1] - arc[k];
+        if (len < 0.01) continue;
+        const a = pts[k];
+        const b = pts[k + 1];
+        const ux = (b.x - a.x) / len;
+        const uy = (b.y - a.y) / len;
+        const nx = -uy * half;
+        const ny = ux * half;
+        const d0 = Math.max(s - arc[k], 0);
+        const d1 = Math.min(s + dash - arc[k], len);
+        const p0x = a.x + ux * d0;
+        const p0y = a.y + uy * d0;
+        const p1x = a.x + ux * d1;
+        const p1y = a.y + uy * d1;
+        // left and right corners, counter-clockwise seen from above
+        pos.push(p0x - nx, y, -(p0y - ny), p1x - nx, y, -(p1y - ny));
+        pos.push(p1x + nx, y, -(p1y + ny), p0x - nx, y, -(p0y - ny));
+        pos.push(p1x + nx, y, -(p1y + ny), p0x + nx, y, -(p0y + ny));
+        const e0 = e ? e[k] : 0;
+        const de = e ? e[k + 1] - e0 : 0;
+        const l0 = e0 + (de * d0) / len;
+        const l1 = e0 + (de * d1) / len;
+        lift.push(l0, l1, l1, l0, l1, l0);
       }
-      carry = d - len;
-      along += len;
     }
   });
-  return g.geometry();
+  return upFacing(pos, lift);
 };
 
 // Scatters trees over the park polygons, weighted by triangle area, about one per spacing² m².

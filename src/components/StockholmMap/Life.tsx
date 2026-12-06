@@ -4,7 +4,8 @@ import { useFrame } from "@react-three/fiber";
 import { useControls } from "leva";
 import { CityData } from "./cityGeometry";
 import { useLifeClock } from "./lifeClock";
-import { laneNet, peopleNet, Movers, PathNet } from "./life";
+import { laneNet, peopleNet, Movers, MoveLook, PathNet } from "./life";
+import { bridgeHeight } from "./bridgeLift";
 
 // Slider tops, three times the defaults. Room for that many is made once, so moving the
 // amount sliders only changes how many are drawn and never rebuilds anything.
@@ -195,16 +196,25 @@ const Traffic = ({ net }: { net: PathNet }) => {
     attr.needsUpdate = true;
   }, [car, movers, colorKey]);
 
+  // filled in every frame, never reallocated
+  const look = React.useMemo<MoveLook>(
+    () => ({ size: 1, streak: 0, blur: 0, base: CAR_LENGTH, lift: 0 }),
+    []
+  );
   useFrame((_, delta) => {
     const n = Math.min(c.cars, MAX_CARS);
     movers.junctions = c.carJunctions;
-    movers.update(clock.dt, n, car.mesh.instanceMatrix.array as Float32Array, {
-      size: c.carSize,
-      streak: c.streak,
-      // the clock's speed-up, as simulated seconds per 60 fps frame
-      blur: delta > 0 ? clock.dt / Math.min(delta, 0.1) / 60 : 0,
-      base: CAR_LENGTH
-    });
+    look.size = c.carSize;
+    look.streak = c.streak;
+    // the clock's speed-up, as simulated seconds per 60 fps frame
+    look.blur = delta > 0 ? clock.dt / Math.min(delta, 0.1) / 60 : 0;
+    look.lift = bridgeHeight.value;
+    movers.update(
+      clock.dt,
+      n,
+      car.mesh.instanceMatrix.array as Float32Array,
+      look
+    );
     car.mesh.count = n;
     flush(car.mesh, n);
   });
@@ -291,14 +301,21 @@ const People = ({ net }: { net: PathNet }) => {
     attr.needsUpdate = true;
   }, [figure, movers, shirtKey.join()]);
 
+  // filled in every frame, never reallocated
+  const look = React.useMemo<MoveLook>(
+    () => ({ size: 1, streak: 0, blur: 0, base: 1, lift: 0 }),
+    []
+  );
   useFrame(() => {
     const n = Math.min(c.people, MAX_PEOPLE);
     movers.junctions = c.peopleJunctions;
+    look.size = c.peopleSize;
+    look.lift = bridgeHeight.value;
     movers.update(
       clock.dt,
       n,
       figure.shirts.instanceMatrix.array as Float32Array,
-      { size: c.peopleSize, streak: 0, blur: 0, base: 1 }
+      look
     );
     figure.shirts.count = n;
     figure.legs.count = n;

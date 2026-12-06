@@ -49,12 +49,13 @@ export const posterReady = (wait = 1500): Promise<void> => {
   return poster;
 };
 
-// what the loader says in each phase (loadPhase.ts): each line is a step that's really happening
+// what the loader says in each phase (loadPhase.ts), with a Swedish wink: the download, the
+// street workers, the building worker, then the first frames
 const COPY: Record<LoadPhase, string> = {
-  fetch: "Fetching Stockholm…",
-  streets: "Laying the streets…",
-  buildings: "Raising the buildings…",
-  wake: "Waking up the city…"
+  fetch: "Fetching kanelbullar…",
+  streets: "Getting back from fika…",
+  buildings: "Assembling the flat packs…",
+  wake: "Making it lagom…"
 };
 // the pink line under the words: how far along, roughly, each phase is
 const PROGRESS: Record<LoadPhase, number> = {

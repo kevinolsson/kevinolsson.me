@@ -21,6 +21,7 @@ import {
   HeroPin,
   spring,
   targetAt,
+  chase,
   windowLook
 } from "./heroShared";
 
@@ -447,9 +448,14 @@ const HeroBuilding = ({
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const target = targetAt(navRef.current, stop, cfg);
-    anim.p += Math.min(
-      Math.max(target - anim.p, -dt / cfg.downTime),
-      dt / (buildTime ?? cfg.buildTime)
+    anim.p = chase(
+      anim.p,
+      target,
+      dt,
+      buildTime ?? cfg.buildTime,
+      cfg.downTime,
+      navRef.current,
+      stop
     );
     const p = remap ? remap(anim.p) : anim.p;
     const x = anim.x;

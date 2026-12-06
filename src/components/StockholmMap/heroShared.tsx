@@ -4,6 +4,7 @@ import { Hero } from "./cityGeometry";
 import { WindowLook } from "./buildingMaterial";
 import { Look } from "./CameraRig";
 import { Nav } from "./nav";
+import { tripNow } from "./flight";
 
 /*
  * What every workplace building shares: its build progress, the timeline target it chases,
@@ -50,10 +51,47 @@ const ramp = (x: number, w: number, hold: number) => {
   return a <= 0 ? 1 : a >= 1 ? 0 : 1 - a;
 };
 export const targetAt = (nav: Nav, stop: number, c: TimelineConfig) => {
+  // a long hop: the hero left behind comes down at once, the one ahead rises on the approach
+  const trip = tripNow(nav);
+  if (trip.long) {
+    if (nav.to === stop) return trip.k >= trip.inK ? 1 : 0;
+    if (nav.from === stop) return trip.k > 0.01 ? 0 : 1;
+    return 0;
+  }
   let t = 0;
   if (nav.to === stop) t = ramp(nav.u, c.arrive, c.hold);
   if (nav.from === stop) t = Math.max(t, ramp(1 - nav.u, c.leave, c.hold));
   return t;
+};
+
+/*
+ * One frame of a hero's build progress p toward its target: up over buildTime, down over downTime.
+ * On a long hop it hurries when it must: the hero left behind is down before the camera has gone
+ * `goneBy` from it, and the one ahead is up as the trip ends, so its last pieces pop in while the
+ * camera settles.
+ */
+export const chase = (
+  p: number,
+  target: number,
+  dt: number,
+  buildTime: number,
+  downTime: number,
+  nav: Nav,
+  stop: number
+) => {
+  let up = 1 / buildTime;
+  let down = 1 / downTime;
+  const trip = tripNow(nav);
+  if (trip.long) {
+    if (nav.to === stop)
+      up = Math.max(up, (1 - p) / Math.max(trip.secs * (1 - trip.k), 0.1));
+    if (nav.from === stop)
+      down = Math.max(
+        down,
+        p / Math.max(trip.secs * (trip.outK - trip.k), 0.1)
+      );
+  }
+  return p + THREE.MathUtils.clamp(target - p, -dt * down, dt * up);
 };
 
 // Damped spring toward target, in small steps so it stays stable on slow frames.

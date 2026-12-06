@@ -28,6 +28,21 @@ export const useFlightControls = () =>
         max: 0.5,
         step: 0.01,
         label: "long hop: speed up and slow down (share)"
+      },
+      timed: { value: true, label: "long hop: buildings keep time" },
+      goneBy: {
+        value: 150,
+        min: 50,
+        max: 1500,
+        step: 10,
+        label: "long hop: left behind is down by (m)"
+      },
+      riseWithin: {
+        value: 350,
+        min: 50,
+        max: 1500,
+        step: 10,
+        label: "long hop: next one rises within (m)"
       }
     },
     { collapsed: true }

@@ -22,6 +22,7 @@ import {
   HeroPin,
   spring,
   targetAt,
+  chase,
   TimelineConfig,
   windowLook
 } from "./heroShared";
@@ -1187,10 +1188,14 @@ export const PamindHero = ({
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const target = targetAt(navRef.current, stop, timeline);
-    anim.p += THREE.MathUtils.clamp(
-      target - anim.p,
-      -dt / c.downTime,
-      dt / c.buildTime
+    anim.p = chase(
+      anim.p,
+      target,
+      dt,
+      c.buildTime,
+      c.downTime,
+      navRef.current,
+      stop
     );
     st.acc += dt;
     if (st.acc >= (c.steps > 0 ? 1 / c.steps : 0)) {

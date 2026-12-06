@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { cameraAt, Nav } from "./nav";
 import { useFlightControls } from "./flightControls";
+import { flightCtx } from "./flight";
 import { useLifeClock } from "./lifeClock";
 
 export type Look = Record<string, any>;
@@ -70,6 +71,12 @@ export const CameraRig = React.memo(function CameraRig({
   const day = React.useMemo(() => new THREE.Color(), []);
   const dusk = React.useMemo(() => new THREE.Color(), []);
   const fc = useFlightControls();
+  // the heroes read the trip from these (flight.ts tripNow)
+  React.useLayoutEffect(() => {
+    flightCtx.keys = keys;
+    flightCtx.settings = fc;
+    flightCtx.flyTime = look.flyTime;
+  }, [keys, fc, look.flyTime]);
   useFrame((_, dt) => {
     const nav = navRef.current;
     const target = cameraAt(nav, keys, look.flightArc, fc);

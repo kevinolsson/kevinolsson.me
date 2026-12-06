@@ -18,8 +18,8 @@ export const SLIDE_MS = 400;
  * The map column: the live Stockholm map, with Kevin's name and photo at the top left, the
  * expand control at the top right, and the footer at the bottom.
  *
- * Its width changes between pages (50% on the resume, 30% elsewhere, the whole window in full
- * screen). The column's box slides to the new width, but the map inside keeps its size and stays
+ * Its width is half the window on every page, and the whole window in full screen. The column's
+ * box slides to the new width, but the map inside keeps its size and stays
  * centered in the box while it slides: it's resized once, when the slide starts (growing) or ends
  * (shrinking), never on every frame, which would reallocate the map's buffers each time.
  */

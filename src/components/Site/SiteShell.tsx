@@ -15,15 +15,15 @@ import { cn } from "util/cn";
 const DESKTOP = "(min-width: 1024px)";
 
 /*
- * The site's layout, mounted once for every page in it: the map column on the left (50% on the
- * resume, 30% on the other pages, sliding between the two) and the page on the right, with the
+ * The site's layout, mounted once for every page in it: the map column on the left (half the
+ * window on every page; the whole window in full screen) and the page on the right, with the
  * nav across its top. The map is never remounted, so moving between pages only moves its camera.
  */
 export const SiteShell = (): React.JSX.Element => {
   const { pathname } = useLocation();
   const desktop = useMediaQuery(DESKTOP);
   const resume = pathname === "/";
-  // the projects grid gets a wider column; every other page reads at 680 px
+  // the projects grid uses the whole column; every other page reads at 680 px
   const wide = pathname === "/projects";
   const [scene, setScene] = React.useState<MapScene>(OVERVIEW);
   const [full, setFull] = React.useState(false);
@@ -48,7 +48,8 @@ export const SiteShell = (): React.JSX.Element => {
     if (!full) setFullPlace(null);
   }, [full]);
 
-  const width = full ? 100 : resume ? 50 : 30;
+  // 50/50 on every page; the divider only moves into and out of full screen
+  const width = full ? 100 : 50;
   // The divider animates only while it slides between pages or into full screen, never while the
   // window is resized (the vw-based widths would then lag behind the window).
   const lastWidth = React.useRef(width);
@@ -127,7 +128,7 @@ export const SiteShell = (): React.JSX.Element => {
             <div
               className={cn(
                 "mx-auto w-full",
-                wide ? "max-w-[1200px]" : "max-w-[680px]"
+                wide ? "max-w-none" : "max-w-[680px]"
               )}
             >
               <main key={pathname} className="animate-fade-in">

@@ -41,7 +41,8 @@ import {
   XZ
 } from "./construction";
 import { FONTS } from "./heroLetters";
-import { useLifeClock } from "./lifeClock";
+import { motion, useLifeClock } from "./lifeClock";
+import { tripNow } from "./flight";
 import { DeckColors, DeckRig, DeckSpot, RooftopDeck } from "./rooftop";
 import { Party, PartyRig, XYZ } from "./party";
 
@@ -86,6 +87,11 @@ const PARTY = 4;
 const PARTY_AT = 0.84;
 const CROWD_FROM = 0.86;
 const CROWD_TO = 0.97;
+// The helicopter's run, as shares of its own clock (0 away with no pig, 1 gone with the pig down):
+// flown in and hovering over the courtyard, the pig down on the lawn, the hook back up, then off.
+const HELI_A = 0.32;
+const HELI_B = 0.62;
+const HELI_C = 0.72;
 // a coin every so often (life seconds), each flying this long, a few in the air at once
 const COIN_EVERY = 2.4;
 const COIN_FLIGHT = 1.4;
@@ -244,7 +250,16 @@ const usePamindControls = () =>
           step: 0.5,
           label: "length (m)"
         },
-        pigColor: { value: "#F7A8B8", label: "pig" }
+        pigColor: { value: "#F7A8B8", label: "pig" },
+        heli: { value: true, label: "flown in by helicopter" },
+        liftTime: {
+          value: 5.5,
+          min: 2,
+          max: 15,
+          step: 0.5,
+          label: "helicopter run (s)"
+        },
+        heliColor: { value: "#F2C230", label: "helicopter" }
       },
       { collapsed: true }
     ),
@@ -694,6 +709,38 @@ export const PamindHero = ({
     };
   }, [c.pig, c.pigSize, dims, floors, fh]);
   const pigRef = React.useRef<THREE.Group>(null);
+
+  /*
+   * A toy helicopter lifts the pig in: it flies in from off the picture with the pig hanging on a
+   * cable under it, swaying, hovers over the courtyard and lowers it onto the lawn, reels its hook
+   * up and tilts off out of the picture; only then do the coins start. Leaving, the same run plays
+   * backward: it comes back, hooks the pig, lifts it out and flies off with it, quickly on a long
+   * hop (done by the end of the camera's glide out), and the P stays up until the pig is off its
+   * lawn. Its own clock, no springs. Off in Tweak or with reduced motion, the pig just pops in.
+   * Everything here is in the pig's camera-facing space: x to the camera's right, z toward it.
+   */
+  const heliOn = () => c.heli && pig.on && !motion.reduced;
+  const heliPath = React.useMemo(() => {
+    const S = pig.L / 11;
+    // the hover over the courtyard: clear of the roof, skids and all
+    const hoverY = floors * fh - pig.floor + 3 * S + 8;
+    const belly = 2.3 * S;
+    const cable = 3;
+    return {
+      S,
+      belly,
+      cable,
+      hoverY,
+      // in from the left, high and behind; off to the right, higher and further behind
+      start: new THREE.Vector3(-260, hoverY + 90, -140),
+      end: new THREE.Vector3(300, hoverY + 160, -200)
+    };
+  }, [pig, floors, fh]);
+  const heliRef = React.useRef<THREE.Group>(null);
+  const rotorRef = React.useRef<THREE.Group>(null);
+  const tailRotorRef = React.useRef<THREE.Group>(null);
+  const cableRef = React.useRef<THREE.Mesh>(null);
+  const hookRef = React.useRef<THREE.Mesh>(null);
   const courtRef = React.useRef<THREE.Group>(null);
   const coinRefs = React.useRef<(THREE.Mesh | null)[]>([]);
   const clock = useLifeClock();
@@ -1037,7 +1084,23 @@ export const PamindHero = ({
       anims.delete(hero);
     };
   }, [hero, anim]);
-  const st = React.useMemo(() => ({ acc: 0, tmp: [0, 0, 0] }), []);
+  const st = React.useMemo(
+    () => ({
+      acc: 0,
+      tmp: [0, 0, 0],
+      // the helicopter's clock (0..1), its own time, its heading, where it was last frame
+      lift: 0,
+      heliT: 0,
+      yaw: Math.PI / 2,
+      prev: new THREE.Vector3(),
+      h: new THREE.Vector3(),
+      hv: new THREE.Vector3(),
+      a: new THREE.Vector3(),
+      b: new THREE.Vector3(),
+      up: new THREE.Vector3(0, 1, 0)
+    }),
+    []
+  );
 
   const build = (p: number, dt: number) => {
     const x = anim.x;
@@ -1157,8 +1220,9 @@ export const PamindHero = ({
         0.001
       );
     }
+    // without the helicopter the pig pops in; with it, it's flown in (runHeli, below)
     const gk = pop(PIG, pig.on && p >= PIG_AT);
-    if (pigRef.current) {
+    if (pigRef.current && !heliOn()) {
       pigRef.current.visible = gk > 0.001;
       pigRef.current.scale.setScalar(Math.max(gk, 0.001));
     }
@@ -1185,6 +1249,134 @@ export const PamindHero = ({
     }
   };
 
+  const runHeli = (dt: number, target: number, p: number) => {
+    const g = heliRef.current;
+    const pg = pigRef.current;
+    const cb = cableRef.current;
+    const hk = hookRef.current;
+    if (!pg) return;
+    if (!heliOn()) {
+      st.lift = pig.on && p >= PIG_AT ? 1 : 0;
+      if (g) g.visible = false;
+      if (cb) cb.visible = false;
+      if (hk) hk.visible = false;
+      pg.position.set(0, 0, 0);
+      pg.rotation.set(0, 0, 0);
+      return;
+    }
+    const leaving = target < p - 1e-4;
+    const wanted = p >= PIG_AT && !leaving;
+    // leaving on a long hop, it's all over by the end of the camera's glide out
+    const nav = navRef.current;
+    const trip = tripNow(nav);
+    const out =
+      trip.long && nav.from === stop
+        ? Math.min(c.liftTime * 0.5, Math.max(trip.secs * trip.outK, 0.4))
+        : c.liftTime * 0.45;
+    const was = st.lift;
+    st.lift = THREE.MathUtils.clamp(
+      st.lift + (wanted ? dt / c.liftTime : -dt / out),
+      0,
+      1
+    );
+    const s = st.lift;
+    st.heliT += dt;
+    const t = st.heliT;
+    const P = heliPath;
+    const h = st.h;
+    const hv = st.hv.set(0, P.hoverY + Math.sin(t * 2.1) * 0.35, 0);
+    // where the pig hangs, and whether the cable carries it, reels its hook up or is gone
+    let carried = false;
+    let reel = -1;
+    if (s < HELI_A) {
+      const k = 1 - Math.pow(1 - s / HELI_A, 3);
+      h.lerpVectors(P.start, hv, k);
+      carried = true;
+    } else if (s < HELI_B) {
+      h.copy(hv);
+      carried = true;
+    } else if (s < HELI_C) {
+      h.copy(hv);
+      reel = THREE.MathUtils.smoothstep(s, HELI_B, HELI_C);
+    } else {
+      const k = (s - HELI_C) / (1 - HELI_C);
+      h.lerpVectors(hv, P.end, k * k * k);
+    }
+    if (was === 0 || was === 1) st.prev.copy(h);
+
+    // the pig: on its lawn, or hanging under the helicopter, swaying, lowered into the garden
+    pg.visible = s > 0;
+    pg.scale.setScalar(1);
+    if (carried) {
+      const hang = h.y - P.belly - P.cable - pig.top;
+      const down = THREE.MathUtils.smoothstep(s, HELI_A, HELI_B);
+      const sw =
+        1.4 * (1 - THREE.MathUtils.smoothstep(s, HELI_A * 0.6, HELI_B));
+      const sx = sw * Math.sin(t * 2.4);
+      const sz = sw * 0.6 * Math.sin(t * 1.9 + 1);
+      pg.position.set(
+        h.x * (1 - down) + sx,
+        THREE.MathUtils.lerp(hang, 0, down),
+        h.z * (1 - down) + sz
+      );
+      pg.rotation.set(sz * 0.05, 0, -sx * 0.05);
+    } else {
+      pg.position.set(0, 0, 0);
+      pg.rotation.set(0, 0, 0);
+    }
+
+    // the helicopter: nose along where it's going, dipped when it's fast, banked into turns
+    if (g) {
+      g.visible = s > 0 && s < 1;
+      const vx = (h.x - st.prev.x) / Math.max(dt, 1e-3);
+      const vz = (h.z - st.prev.z) / Math.max(dt, 1e-3);
+      const speed = Math.hypot(vx, vz);
+      let turn = 0;
+      if (speed > 3) {
+        const want = Math.atan2(vx, vz);
+        const d = Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw));
+        turn = d * (1 - Math.exp(-dt * 6));
+        st.yaw += turn;
+      }
+      g.position.copy(h);
+      g.rotation.set(
+        Math.min(speed / 60, 1) * 0.35,
+        st.yaw,
+        THREE.MathUtils.clamp(-turn * 8, -0.4, 0.4),
+        "YXZ"
+      );
+      if (rotorRef.current) rotorRef.current.rotation.y += dt * 40;
+      if (tailRotorRef.current) tailRotorRef.current.rotation.x += dt * 55;
+    }
+    st.prev.copy(h);
+
+    // the cable from its belly to the hook: on the pig's back, or reeling up
+    const a = st.a.set(h.x, h.y - P.belly, h.z);
+    const b = st.b;
+    let showCable = false;
+    if (carried) {
+      b.set(pg.position.x, pg.position.y + pig.top, pg.position.z);
+      showCable = true;
+    } else if (reel >= 0) {
+      b.set(0, THREE.MathUtils.lerp(pig.top, a.y, reel), 0);
+      showCable = reel < 0.98;
+    }
+    if (cb && hk) {
+      const len = a.distanceTo(b);
+      cb.visible = showCable && len > 0.2;
+      hk.visible = cb.visible;
+      if (cb.visible) {
+        cb.position.addVectors(a, b).multiplyScalar(0.5);
+        cb.quaternion.setFromUnitVectors(
+          st.up,
+          b.clone().sub(a).normalize().negate()
+        );
+        cb.scale.set(0.14, len, 0.14);
+        hk.position.copy(b);
+      }
+    }
+  };
+
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const target = targetAt(navRef.current, stop, timeline);
@@ -1199,13 +1391,19 @@ export const PamindHero = ({
     );
     st.acc += dt;
     if (st.acc >= (c.steps > 0 ? 1 / c.steps : 0)) {
-      build(anim.p, st.acc);
+      // while the pig is still on its lawn, the P stays up until the helicopter has lifted it
+      build(
+        heliOn() && st.lift >= HELI_B ? Math.max(anim.p, PIG_AT) : anim.p,
+        st.acc
+      );
       st.acc = 0;
     }
     for (const d of mixerRefs.current) if (d) d.rotation.x += dt * 2.5;
+    runHeli(dt, target, anim.p);
     // coins hop from the garden into the slot, on the life clock
     if (clock.tick) {
-      const flying = anim.p > 0.9;
+      // the coins start once the pig has landed
+      const flying = anim.p > 0.9 && (!heliOn() || st.lift >= HELI_B);
       coinRefs.current.forEach((m, i) => {
         if (!m) return;
         const t =
@@ -1468,6 +1666,95 @@ export const PamindHero = ({
                   />
                 </mesh>
               ))}
+              {/* the helicopter that flies the pig in and out, its cable and hook */}
+              <group ref={heliRef} visible={false}>
+                <group scale={heliPath.S}>
+                  {/* the body, round, and the cockpit's dark glass up front */}
+                  <mesh scale={[2.4, 2.3, 4.2]} castShadow>
+                    <sphereGeometry args={[1, 20, 14]} />
+                    <meshLambertMaterial color={c.heliColor} flatShading />
+                  </mesh>
+                  <mesh position={[0, 0.55, 2.1]} scale={[1.85, 1.45, 2.2]}>
+                    <sphereGeometry args={[1, 16, 12]} />
+                    <meshLambertMaterial color="#2C4A6E" flatShading />
+                  </mesh>
+                  {/* the tail boom, a white fin and the tail rotor */}
+                  <mesh
+                    position={[0, 0.7, -6.2]}
+                    scale={[0.7, 0.7, 6]}
+                    geometry={unit}
+                    castShadow
+                  >
+                    <meshLambertMaterial color={c.heliColor} />
+                  </mesh>
+                  <mesh
+                    position={[0, 1.9, -9]}
+                    scale={[0.2, 2.6, 1.6]}
+                    geometry={unit}
+                  >
+                    <meshLambertMaterial color="#FFFFFF" />
+                  </mesh>
+                  <group ref={tailRotorRef} position={[0.35, 1.9, -9]}>
+                    <mesh scale={[0.1, 2.6, 0.3]} geometry={unit}>
+                      <meshLambertMaterial color="#3A3D42" />
+                    </mesh>
+                    <mesh scale={[0.1, 0.3, 2.6]} geometry={unit}>
+                      <meshLambertMaterial color="#3A3D42" />
+                    </mesh>
+                  </group>
+                  {/* skids on struts */}
+                  {[-1, 1].map(sd => (
+                    <group key={sd}>
+                      <mesh
+                        position={[sd * 1.9, -3, 0.2]}
+                        scale={[0.25, 0.25, 7]}
+                        geometry={unit}
+                      >
+                        <meshLambertMaterial color="#4A4D52" />
+                      </mesh>
+                      {[1.8, -1.4].map(z => (
+                        <mesh
+                          key={z}
+                          position={[sd * 1.65, -2.4, z]}
+                          rotation-z={sd * 0.35}
+                          scale={[0.2, 1.4, 0.2]}
+                          geometry={unit}
+                        >
+                          <meshLambertMaterial color="#4A4D52" />
+                        </mesh>
+                      ))}
+                    </group>
+                  ))}
+                  {/* the mast and the main rotor, spinning fast over a soft blur disc */}
+                  <mesh position={[0, 2.55, 0]}>
+                    <cylinderGeometry args={[0.3, 0.3, 1, 8]} />
+                    <meshLambertMaterial color="#4A4D52" />
+                  </mesh>
+                  <group ref={rotorRef} position={[0, 3.1, 0]}>
+                    <mesh scale={[15, 0.12, 0.7]} geometry={unit}>
+                      <meshLambertMaterial color="#2F3237" />
+                    </mesh>
+                    <mesh scale={[0.7, 0.12, 15]} geometry={unit}>
+                      <meshLambertMaterial color="#2F3237" />
+                    </mesh>
+                    <mesh position-y={-0.05}>
+                      <cylinderGeometry args={[7.5, 7.5, 0.04, 40]} />
+                      <meshBasicMaterial
+                        color="#FFFFFF"
+                        transparent
+                        opacity={0.18}
+                        depthWrite={false}
+                      />
+                    </mesh>
+                  </group>
+                </group>
+              </group>
+              <mesh ref={cableRef} geometry={unit} visible={false}>
+                <meshLambertMaterial color="#2F3237" />
+              </mesh>
+              <mesh ref={hookRef} geometry={unit} scale={0.7} visible={false}>
+                <meshLambertMaterial color="#F2C230" />
+              </mesh>
             </group>
           </group>
         )}

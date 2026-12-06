@@ -48,8 +48,9 @@ const RoleSection = ({ role }: { role: Role }): React.JSX.Element => {
       data-place={role.place}
       aria-labelledby={`${role.id}-name`}
       className={cn(
-        "scroll-mt-24 py-12",
-        role.place !== "overview" && "min-h-[55vh]"
+        "scroll-mt-24 py-8 lg:py-12",
+        // on desktop a workplace holds the map at its stop while you read; phones have no map
+        role.place !== "overview" && "lg:min-h-[55vh]"
       )}
     >
       <div className="grid grid-cols-[auto_1fr] items-start gap-x-5">

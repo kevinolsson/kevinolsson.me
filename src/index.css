@@ -56,7 +56,8 @@
   --color-grey-700: #453751;
 
   /* Theme-dependent colors. Light values here, dark values in `.dark` below. */
-  --color-primary: #d7398d;
+  /* a touch deeper than the old #d7398d so links on white pass WCAG AA (5.0:1) */
+  --color-primary: #c92e82;
   --color-secondary: #30815a;
   --color-foreground: #27222c;
   --color-background: #ffffff;
@@ -66,6 +67,17 @@
   --color-menu: rgb(255 255 255 / 0.95);
   --color-menu-active: #30815a;
   --color-icon: #3b3442;
+
+  /* a page swapping in on the new site */
+  --animate-fade-in: fade-in 250ms ease-out;
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 
   --animate-skeleton: skeleton 1.5s ease-in-out 0.5s infinite;
   @keyframes skeleton {
@@ -82,6 +94,19 @@
 }
 
 @layer base {
+  /* The new site's first screen: the page starts under the nav (on phones under the face and
+     the nav), and centered content sits with its middle at --site-optical of the space below.
+     The resume's intro, Contact and the timeline rail all use these, so they line up. */
+  :root {
+    --site-top: 180px;
+    --site-optical: 0.4;
+  }
+  @media (min-width: 1024px) {
+    :root {
+      --site-top: 92px;
+    }
+  }
+
   .dark {
     --color-primary: #f27bba;
     --color-secondary: #90ffc4;
@@ -96,8 +121,9 @@
   body {
     margin: 0;
     font-family:
-      -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell",
-      "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+      -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
+      "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
+      sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--color-background);
@@ -105,7 +131,8 @@
   }
 
   code {
-    font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+    font-family:
+      source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
   }
 
   #app {
@@ -141,6 +168,37 @@
 @utility type-body2 {
   @apply font-sans text-sm font-normal transition-all duration-200 ease-out;
   text-rendering: optimizeLegibility;
+}
+
+/*
+ * The new site's headings: one family (Open Sans bold), one scale, used by every page. Smaller
+ * below `md`; from `md` up the content sits in a 680px column. Margins and color stay with each use.
+ */
+@utility site-h1 {
+  @apply font-sans text-2xl font-bold tracking-[-1px] md:text-3xl;
+}
+/* the line under a page's H1 (the intro, a project's one line) */
+@utility site-sub {
+  @apply font-sans text-lg font-normal md:text-xl md:leading-[40px];
+}
+@utility site-h2 {
+  @apply font-sans text-xl font-bold tracking-[-0.5px] md:text-2xl;
+}
+/* A first screen: the window's height under the nav (on phones, under the face and the nav). */
+@utility site-screen {
+  min-height: calc(100svh - var(--site-top));
+}
+/* With site-screen and a centered column: lifts the content's center to the optical center (about
+   40% of the screen under the nav, a little above the middle). Room at the bottom, so nothing
+   slides under the nav when it doesn't fit. Needs box-border, as the site has no CSS reset. */
+@utility site-lift {
+  padding-bottom: calc(
+    (100svh - var(--site-top)) * (1 - 2 * var(--site-optical))
+  );
+}
+/* a company in the resume, a decision on a project page */
+@utility site-h3 {
+  @apply font-sans text-lg font-bold tracking-[-0.3px] md:text-xl;
 }
 
 /* Blog post body rendered from MDX. */
@@ -180,4 +238,19 @@
       max-width: 1024px;
     }
   }
+}
+
+/*
+ * Light/dark switch: while ThemeProvider holds this class (just over 350ms), every element eases
+ * its colors together, so the whole page fades as one instead of some parts flipping instantly.
+ */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition-property:
+    color, background-color, border-color, outline-color,
+    text-decoration-color, fill, stroke, box-shadow !important;
+  transition-duration: 350ms !important;
+  transition-timing-function: ease !important;
 }

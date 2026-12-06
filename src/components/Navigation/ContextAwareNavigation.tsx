@@ -13,10 +13,9 @@ const contextAwareNavigation =
     const active = `/${pathname[1]}`;
     const { storybook } = settings;
     const { linkedIn } = settings.socialMedia || {};
-    const withEdgeCase = a => (a === "/blog" ? "/" : a);
 
     const menu = [
-      { name: "Blog", url: "/" },
+      { name: "Blog", url: "/blog" },
       { name: "Projects", url: "/projects" },
       { name: "Resume", url: "/resume" },
       { name: "Contact", url: "/contact" },
@@ -29,7 +28,7 @@ const contextAwareNavigation =
     ];
     return (
       <Component
-        active={withEdgeCase(active)}
+        active={active}
         menu={menu}
         view={view}
         handleClickCallback={handleClickCallback}

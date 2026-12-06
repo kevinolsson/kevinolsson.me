@@ -4,24 +4,78 @@
     <base href="/">
 
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <link rel="apple-touch-icon" sizes="120x120" href="/favicon/apple-touch-icon.png">
+    <!-- Kevin's face, round (public/favicon, made from images/uploads/avatar.jpg's photo) -->
+    <link rel="icon" href="/favicon/favicon.ico" sizes="48x48">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png">
     <link rel="manifest" href="/favicon/site.webmanifest">
-    <link rel="mask-icon" href="/favicon/safari-pinned-tab.svg" color="#9e640d">
-    <meta name="msapplication-TileColor" content="#52422a">
-    <meta name="theme-color" content="#ffffff">
-
-    <meta name="theme-color" content="#000000" />
+    <meta name="msapplication-config" content="/favicon/browserconfig.xml">
+    <meta name="msapplication-TileColor" content="#ffffff">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#27222c" media="(prefers-color-scheme: dark)">
     <link async href="https://fonts.googleapis.com/css?family=Lora:700|Open+Sans:400,700&display=swap" rel="stylesheet">
-    <!--
-      manifest.json provides metadata used when your web app is installed on a
-      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-    -->
-    <link rel="manifest" href="/manifest.json" />
-    <title>Kevin Olsson</title>
+    <!-- Search and share tags: the home page's here (and in dev); the build writes each route's own
+         copy of this file with its tags between these markers (scripts/seo/write_route_pages.ts,
+         from src/data/seo.ts), and the Meta component keeps them right as you browse. -->
+    <!-- seo:start -->
+    <title>Kevin Olsson · Design Systems Engineer</title>
+    <meta name="description" content="A Stockholm-based design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.">
+    <meta name="robots" content="index, follow">
+    <meta property="og:site_name" content="Kevin Olsson">
+    <meta property="og:type" content="profile">
+    <meta property="og:title" content="Kevin Olsson · Design Systems Engineer">
+    <meta property="og:description" content="A Stockholm-based design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.">
+    <meta property="og:image" content="https://www.kevinolsson.com/images/social-card.jpg">
+    <meta property="og:image:alt" content="Kevin Olsson over an isometric map of Stockholm">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Kevin Olsson · Design Systems Engineer">
+    <meta name="twitter:description" content="A Stockholm-based design engineer with 10+ years across UX and development who specializes in Design Systems and well thought out interfaces.">
+    <meta name="twitter:image" content="https://www.kevinolsson.com/images/social-card.jpg">
+    <meta name="twitter:image:alt" content="Kevin Olsson over an isometric map of Stockholm">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:url" content="https://www.kevinolsson.com/">
+    <link rel="canonical" href="https://www.kevinolsson.com/">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Kevin Olsson","url":"https://www.kevinolsson.com/","image":"https://www.kevinolsson.com/images/uploads/avatar.jpg","jobTitle":"Design Systems Engineer","worksFor":{"@type":"Organization","name":"Ubiquiti","url":"https://ui.com/"},"homeLocation":{"@type":"Place","name":"Stockholm, Sweden"},"alumniOf":{"@type":"CollegeOrUniversity","name":"De La Salle University"},"sameAs":["https://www.linkedin.com/in/kevin-olsson-54bb21136/"]}</script>
+    <!-- seo:end -->
+    <script>
+      // The Stockholm map: start its data and its loading picture before the app's code arrives,
+      // on its own page and on the site's pages wide enough to show it (not the old blog).
+      if (
+        location.pathname.replace(/\/$/, "") === "/lab/stockholm" ||
+        (!/^\/blog(\/|$)/.test(location.pathname) &&
+          window.matchMedia("(min-width: 1024px)").matches)
+      )
+        [
+          ["/stockholm/city.json", "fetch"],
+          // the poster the map will show: dusk in dark mode (decided as ThemeProvider does)
+          [
+            (function () {
+              var dark;
+              try {
+                var saved = localStorage.getItem("theme");
+                if (saved === "light" || saved === "dark") dark = saved === "dark";
+              } catch (e) {}
+              if (dark === undefined)
+                dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+              return dark
+                ? "/stockholm/overview-preview-dusk.webp"
+                : "/stockholm/overview-preview.webp";
+            })(),
+            "image"
+          ]
+        ].forEach(function (p) {
+          var l = document.createElement("link");
+          l.rel = "preload";
+          l.href = p[0];
+          l.as = p[1];
+          if (p[1] === "fetch") l.crossOrigin = "anonymous";
+          document.head.appendChild(l);
+        });
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

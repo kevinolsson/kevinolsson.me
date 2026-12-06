@@ -1,0 +1,128 @@
+/* Work-in-progress lab page for the isometric Stockholm career map. Everything is prefixed sm-. */
+.sm-layout {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  color: #1d1d1b;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+/* embedded in the site: fills its column instead of the window */
+.sm-layout.sm-embedded {
+  position: absolute;
+}
+.sm-layout * {
+  box-sizing: border-box;
+}
+.sm-stage {
+  position: relative;
+  overflow: hidden;
+}
+.sm-stage canvas {
+  display: block;
+}
+
+.sm-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sm-pin-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ffffff;
+  color: #1d1d1b;
+  border: 1px solid #1d1d1b;
+  border-radius: 6px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.sm-timeline[hidden] {
+  display: none;
+}
+.sm-timeline {
+  position: absolute;
+  z-index: 2;
+  left: 16px;
+  bottom: 16px;
+  width: min(720px, calc(100% - 32px));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 12px;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #dcdad4;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.sm-timeline input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: #1d1d1b;
+}
+.sm-play {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #1d1d1b;
+  background: #1d1d1b;
+  color: #ffffff;
+  cursor: pointer;
+}
+.sm-chips {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sm-chip {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #dcdad4;
+  background: #ffffff;
+  color: #44433f;
+  cursor: pointer;
+}
+.sm-chip.sm-on {
+  background: #1d1d1b;
+  color: #ffffff;
+  border-color: #1d1d1b;
+}
+
+/* Dusk (dusk.ts): a soft sky gradient over the map, lavender at the top to peach at the bottom,
+   easing in with the light. --dusk-wash scales it (Tweak > Dusk > sky wash). */
+.sm-dusk-wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(150 140 230 / 0.42) 0%,
+    rgb(255 160 170 / 0.22) 55%,
+    rgb(255 185 130 / 0.3) 100%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 1s ease;
+}
+.sm-dusk-wash[data-on] {
+  opacity: var(--dusk-wash, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-dusk-wash {
+    transition: none;
+  }
+}

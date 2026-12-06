@@ -1,0 +1,188 @@
+/* The blurred overview shown while the Stockholm map loads (see MapPoster.tsx). */
+.sm-poster-page {
+  position: fixed;
+  inset: 0;
+  background: #e9e7e2;
+}
+.sm-poster {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #e9e7e2;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 600ms ease;
+}
+.sm-poster[data-gone] {
+  opacity: 0;
+}
+/* full height and centered: the map shows the same strip top to bottom on every screen */
+.sm-poster-img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 100%;
+  width: auto;
+  min-width: 100%;
+  max-width: none;
+  object-fit: cover;
+  transform: translate(-50%, -50%) scale(1.04);
+  filter: blur(12px) saturate(1.05);
+}
+/*
+ * The loader on the poster: the site's pill (its background, border and shadow, Open Sans bold, as
+ * the nav and the timeline's labels), a tiny building going up, and a pink line filling as the
+ * city loads. A little above the middle, like the page's intro.
+ */
+.sm-loader {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 18px 6px 8px;
+  border: 1px solid var(--color-border, #cac6ce);
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    var(--color-background, #fff) 94%,
+    transparent
+  );
+  color: var(--color-foreground, #27222c);
+  font: 700 14px/1.2 var(--font-sans, "Open Sans", sans-serif);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+}
+.sm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.sm-loader-words {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 158px;
+}
+.sm-loader-text {
+  animation: sm-loader-in 320ms ease both;
+}
+.sm-loader-bar {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(
+    in srgb,
+    var(--color-primary, #c92e82) 18%,
+    transparent
+  );
+}
+.sm-loader-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary, #c92e82);
+  transform-origin: left;
+  transition: transform 700ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* never fully hidden: the city build can hold up the page right as the words change */
+@keyframes sm-loader-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* the toy building: floors stack up one by one, hold, and start again; the crane's jib swings */
+.sm-loader-art {
+  flex: none;
+  overflow: visible;
+}
+.sm-la-ground {
+  fill: #8cc66a;
+  opacity: 0.55;
+}
+.sm-la-left {
+  fill: #dcd7cd;
+}
+.sm-la-right {
+  fill: #f3efe7;
+}
+.sm-la-win {
+  fill: #8fb6d8;
+}
+.sm-la-roof {
+  fill: var(--color-primary, #c92e82);
+}
+.sm-la-crane rect {
+  fill: #f2b705;
+}
+.sm-la-crane line {
+  stroke: #6a6172;
+  stroke-width: 0.6;
+}
+.sm-la-jib {
+  transform-origin: 40px 8px;
+  animation: sm-la-swing 2.6s ease-in-out infinite;
+}
+.sm-la-floor {
+  /* backwards: each floor waits hidden for its turn on the first round */
+  animation: sm-la-rise 2.6s cubic-bezier(0.34, 1.4, 0.64, 1) infinite backwards;
+}
+.sm-la-f1 {
+  animation-delay: 0.16s;
+}
+.sm-la-f2 {
+  animation-delay: 0.32s;
+}
+.sm-la-f3 {
+  animation-delay: 0.48s;
+}
+@keyframes sm-la-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  14%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes sm-la-swing {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-poster {
+    transition: none;
+  }
+  /* a finished building, a still crane, plain text */
+  .sm-loader-text,
+  .sm-la-floor,
+  .sm-la-jib {
+    animation: none;
+  }
+  .sm-loader-bar > span {
+    transition: none;
+  }
+}

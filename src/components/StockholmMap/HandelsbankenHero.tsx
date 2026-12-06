@@ -167,13 +167,15 @@ export const useHandelsbankenControls = () =>
           label: "card width (m)"
         },
         pavilionHeight: {
-          value: 8,
+          value: 10,
           min: 3,
           max: 20,
           step: 0.5,
           label: "height (m)"
         },
-        pavWalls: { value: "#0B6FB4", label: "walls" },
+        pavWalls: { value: "#EEF1F4", label: "walls" },
+        pavGlass: { value: "#6FA9D6", label: "windows" },
+        walkway: { value: "#D9D6CF", label: "walkway" },
         frame: { value: "#F2F2EF", label: "door frames" },
         cardFace: { value: "#26BBEC", label: "card" },
         cardEdge: { value: "#0B6FB4", label: "card edge" }
@@ -431,8 +433,8 @@ const layout = (
     let score = -Infinity;
     for (let x = x0; x <= x1; x += 1.5)
       for (let z = z0; z <= z1; z += 1.5) {
-        if (!fits(x, z, -w / 2 - 1.5, w / 2 + 1.5, -d / 2 - 1.5, d / 2 + 1.5))
-          continue;
+        // in from the roof's edges, with room for a walkway round it
+        if (!fits(x, z, -w / 2 - 5, w / 2 + 5, -d / 2 - 5, d / 2 + 5)) continue;
         const s = dot(rel([x, z]), uAxis) + 0.5 * dot(rel([x, z]), vAxis);
         if (s > score) {
           score = s;
@@ -1084,7 +1086,7 @@ export const HandelsbankenExtras = ({
 
         {pav && (
           <group position={[pav.x, 0, pav.z]} rotation-y={L.yaw}>
-            {/* the glass pavilion: walls, posts, a white fascia, doors onto the terrace */}
+            {/* the pavilion: light walls with bands of windows, doors onto the deck */}
             <group ref={pavRef} visible={false}>
               <mesh
                 position={[0, (pavH - 0.3) / 2, 0]}
@@ -1094,13 +1096,46 @@ export const HandelsbankenExtras = ({
                 <boxGeometry args={[pav.w - 1.2, pavH - 0.3, pav.d - 1.2]} />
                 <meshLambertMaterial color={c.pavWalls} />
               </mesh>
+              {/* bands of windows round it, above the walkway */}
+              {Array.from(
+                {
+                  length: Math.max(
+                    0,
+                    Math.floor((pavH - 0.6 - deckH - 0.2) / 2.6)
+                  )
+                },
+                (_, k) => deckH + 1.3 + k * 2.6
+              ).flatMap(y => [
+                <mesh key={`f${y}`} position={[0, y, (pav.d - 1.2) / 2 + 0.06]}>
+                  <boxGeometry args={[pav.w - 3.2, 1.6, 0.12]} />
+                  <meshLambertMaterial color={c.pavGlass} />
+                </mesh>,
+                <mesh
+                  key={`b${y}`}
+                  position={[0, y, -(pav.d - 1.2) / 2 - 0.06]}
+                >
+                  <boxGeometry args={[pav.w - 3.2, 1.6, 0.12]} />
+                  <meshLambertMaterial color={c.pavGlass} />
+                </mesh>,
+                <mesh key={`r${y}`} position={[(pav.w - 1.2) / 2 + 0.06, y, 0]}>
+                  <boxGeometry args={[0.12, 1.6, pav.d - 3.2]} />
+                  <meshLambertMaterial color={c.pavGlass} />
+                </mesh>,
+                <mesh
+                  key={`l${y}`}
+                  position={[-(pav.w - 1.2) / 2 - 0.06, y, 0]}
+                >
+                  <boxGeometry args={[0.12, 1.6, pav.d - 3.2]} />
+                  <meshLambertMaterial color={c.pavGlass} />
+                </mesh>
+              ])}
               {/* its concrete roof slab, which the card lands on */}
               <mesh position={[0, pavH - 0.15, 0]} receiveShadow>
                 <boxGeometry args={[pav.w - 1.4, 0.3, pav.d - 1.4]} />
                 <meshLambertMaterial color="#B9BDC1" />
               </mesh>
               {L.doors.map(v => (
-                <group key={v} position={[-pav.w / 2 + 0.55, 0, v]}>
+                <group key={v} position={[-pav.w / 2 + 0.55, deckH, v]}>
                   <mesh position={[-0.08, 1.6, 0]}>
                     <boxGeometry args={[0.1, 3.2, 3]} />
                     <meshLambertMaterial
@@ -1128,6 +1163,15 @@ export const HandelsbankenExtras = ({
             {/* the deck along its left wall, and the mini park beyond */}
             {deck && (
               <group ref={terraceRef} visible={false}>
+                {/* a walkway platform round the pavilion, just under the deck's level */}
+                <mesh
+                  position={[0, (deckH - 0.02) / 2, 0]}
+                  receiveShadow
+                  castShadow
+                >
+                  <boxGeometry args={[pav.w + 7, deckH - 0.02, pav.d + 7]} />
+                  <meshLambertMaterial color={c.walkway} />
+                </mesh>
                 {terraceGeo.deck && (
                   <mesh geometry={terraceGeo.deck} castShadow receiveShadow>
                     <meshLambertMaterial color={c.deckWood} />

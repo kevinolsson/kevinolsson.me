@@ -1,8 +1,9 @@
 import React from "react";
 import { Link } from "react-router";
-import settings from "data/settings.json";
+import { avatar } from "data/site";
 import { MapPoster } from "../StockholmMap/MapPoster";
 import { Avatar } from "../Avatar/Avatar";
+import { SiteFooter } from "./SiteFooter";
 import type { Role } from "data/site";
 import type { MapScene } from "./siteMap";
 import { cn } from "util/cn";
@@ -13,6 +14,17 @@ const StockholmMap = React.lazy(
 );
 
 export const SLIDE_MS = 400;
+
+// The text color for an active pill on a brand color: white where it passes 4.5:1, else black.
+const luminance = (hex: string): number => {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export const inkOn = (bg: string): string =>
+  1.05 / (luminance(bg) + 0.05) >= 4.5 ? "#FFFFFF" : "#000000";
 
 /*
  * The map column: the live Stockholm map, with Kevin's name and photo at the top left, the
@@ -77,21 +89,13 @@ export const MapColumn = ({
         </React.Suspense>
       </div>
 
+      {/* just his face: the name is the page's heading */}
       <Link
         to="/"
-        className={cn(
-          "absolute top-6 left-6 flex h-14 items-center gap-3 rounded-full py-0 pr-5 pl-2 no-underline",
-          chip
-        )}
+        aria-label="Kevin Olsson, home"
+        className="absolute top-6 left-6 block rounded-full border-[3px] border-white shadow-[0_2px_12px_rgb(0_0_0/0.18)]"
       >
-        <Avatar
-          src={settings.displayPhoto}
-          alt="Kevin Olsson"
-          className="size-10"
-        />
-        <span className="font-sans text-md font-bold tracking-[-0.5px]">
-          Kevin Olsson
-        </span>
+        <Avatar src={avatar} alt="" className="size-[120px]" />
       </Link>
 
       <button
@@ -99,7 +103,7 @@ export const MapColumn = ({
         onClick={() => onFull(!full)}
         aria-label={full ? "Back to the page" : "Expand the map to full screen"}
         className={cn(
-          "absolute top-7 right-6 flex size-11 cursor-pointer items-center justify-center rounded-lg p-0",
+          "absolute top-6 right-6 flex size-11 cursor-pointer items-center justify-center rounded-full p-0",
           chip
         )}
       >
@@ -123,10 +127,11 @@ export const MapColumn = ({
       {!!pills.length && (
         <nav
           aria-label="Workplaces on the map"
-          className="absolute right-6 bottom-6 flex w-60 flex-col gap-2.5"
+          className="absolute right-6 bottom-[76px] flex w-56 flex-col gap-2.5"
         >
           {pills.map(r => {
             const on = active === r.place;
+            const ink = on && r.color ? inkOn(r.color) : undefined;
             return (
               <button
                 key={r.id}
@@ -134,28 +139,41 @@ export const MapColumn = ({
                 onClick={() => onPill(r)}
                 aria-current={on ? "true" : undefined}
                 className={cn(
-                  "flex h-12 cursor-pointer items-center gap-2.5 rounded-full py-0 pr-4 pl-2 text-left transition-colors",
-                  chip,
-                  on && "border-foreground bg-foreground text-background"
+                  "grid h-14 cursor-pointer grid-cols-[auto_1fr] items-center gap-x-3 rounded-full py-0 pr-5 pl-2 text-left transition-colors",
+                  chip
                 )}
+                style={
+                  on && r.color
+                    ? { background: r.color, borderColor: r.color, color: ink }
+                    : undefined
+                }
               >
-                <Avatar src={r.logo} alt={r.company} className="size-8" />
-                <span className="grow font-sans text-sm font-bold">
-                  {r.short ?? r.company}
-                </span>
-                <span
-                  className={cn(
-                    "font-sans text-[12px] whitespace-nowrap",
-                    on ? "text-background/80" : "text-foreground/70"
-                  )}
-                >
-                  {r.span}
+                <Avatar src={r.logo} alt="" className="size-10" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-sans text-sm leading-5 font-bold">
+                    {r.short ?? r.company}
+                  </span>
+                  <span
+                    className={cn(
+                      "font-sans text-[12px] leading-4",
+                      !on && "text-foreground/70"
+                    )}
+                  >
+                    {r.span}
+                  </span>
                 </span>
               </button>
             );
           })}
         </nav>
       )}
+
+      {/* the footer, on a dark fade so it reads over any part of the map */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-[rgb(0_0_0/0.6)] to-transparent px-6 pt-20 pb-4">
+        <div className="pointer-events-auto">
+          <SiteFooter onMap />
+        </div>
+      </div>
     </aside>
   );
 };

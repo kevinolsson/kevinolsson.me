@@ -33,20 +33,19 @@ const RoleSection = ({ role }: { role: Role }): React.JSX.Element => (
       role.place !== "overview" && "min-h-[55vh]"
     )}
   >
-    <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr_auto]">
-      <Avatar src={role.logo} alt={role.company} className="size-14" />
+    <div className="grid grid-cols-[auto_1fr] items-start gap-x-4">
+      <Avatar src={role.logo} alt={role.company} className="mt-1 size-14" />
       <div>
         <h3 id={`${role.id}-name`} className="m-0 site-h3 text-foreground">
           {role.company}
         </h3>
         <div className="type-body1 text-foreground/80">{role.title}</div>
+        <div className="type-body2 text-foreground/70">
+          {role.dates} · {role.location}
+        </div>
         {role.before && (
           <div className="type-body2 text-foreground/70">{role.before}</div>
         )}
-      </div>
-      <div className="col-start-2 type-body2 text-foreground/70 sm:col-start-3 sm:text-right">
-        <div>{role.dates}</div>
-        <div>{role.location}</div>
       </div>
     </div>
     <p

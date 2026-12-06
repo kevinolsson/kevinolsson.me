@@ -1,7 +1,6 @@
 import React from "react";
 import { Link, Outlet, useLocation } from "react-router";
-import settings from "data/settings.json";
-import { roles, type MapPlace, type Role } from "data/site";
+import { avatar, roles, type MapPlace, type Role } from "data/site";
 import { useMediaQuery } from "hooks/useMediaQuery";
 import { Avatar } from "../Avatar/Avatar";
 import { MapColumn, SLIDE_MS } from "./MapColumn";
@@ -89,16 +88,10 @@ export const SiteShell = (): React.JSX.Element => {
             {!desktop && (
               <Link
                 to="/"
-                className="flex items-center gap-3 pt-6 text-foreground no-underline"
+                aria-label="Kevin Olsson, home"
+                className="mt-6 block w-fit rounded-full border border-border"
               >
-                <Avatar
-                  src={settings.displayPhoto}
-                  alt="Kevin Olsson"
-                  className="size-10"
-                />
-                <span className="font-sans text-md font-bold tracking-[-0.5px]">
-                  Kevin Olsson
-                </span>
+                <Avatar src={avatar} alt="" className="size-16" />
               </Link>
             )}
             <SiteNav className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm" />
@@ -106,7 +99,8 @@ export const SiteShell = (): React.JSX.Element => {
               <main key={pathname} className="animate-fade-in">
                 <Outlet />
               </main>
-              <SiteFooter />
+              {/* on desktop the footer sits at the bottom of the map column */}
+              {!desktop && <SiteFooter />}
             </div>
           </div>
         </div>

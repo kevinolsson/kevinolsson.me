@@ -53,7 +53,8 @@ const RoleSection = ({ role }: { role: Role }): React.JSX.Element => {
     >
       <div className="grid grid-cols-[auto_1fr] items-start gap-x-5">
         <div style={{ width: logoSize, height: logoSize }}>
-          <Avatar src={role.logo} alt={role.company} className="size-full" />
+          {/* decorative: the company's name is the heading right beside it */}
+          <Avatar src={role.logo} alt="" className="size-full" />
         </div>
         <div ref={textRef}>
           <h3 id={`${role.id}-name`} className="m-0 site-h3 text-foreground">
@@ -108,7 +109,8 @@ const EducationEntry = ({
     <div className="mb-16">
       <div className="grid grid-cols-[auto_1fr] items-start gap-x-5">
         <div style={{ width: logoSize, height: logoSize }}>
-          <Avatar src={e.logo} alt={e.school} className="size-full" />
+          {/* decorative: the school's name is the heading right beside it */}
+          <Avatar src={e.logo} alt="" className="size-full" />
         </div>
         <div ref={textRef}>
           <h3 className="m-0 site-h3 text-foreground">{e.school}</h3>

@@ -172,23 +172,109 @@ export const roles: Role[] = [
   }
 ];
 
-export const skills = {
-  heading: "Skills",
+// Skills and interests, as the old site had them (outlined tags; a heart marks a favorite).
+export interface Skill {
+  label: string;
+  favorite?: boolean;
+}
+
+export const skills: {
+  heading: string;
+  groups: { name: string; note?: string; items: Skill[] }[];
+} = {
+  heading: "Skills and Interests",
   groups: [
     {
       name: "AI",
-      items:
-        "Claude, Claude Code, AI agents, agentic design and development workflows, AI-assisted Figma"
+      items: [
+        { label: "Claude" },
+        { label: "Claude Code" },
+        { label: "AI Agents" },
+        { label: "Agentic Design & Development Workflows" },
+        { label: "AI-assisted Figma" }
+      ]
     },
     {
-      name: "Tech",
-      items:
-        "TypeScript, React, Next.js, CSS, Tailwind CSS, Node.js, PostgreSQL, Storybook, React Testing Library, Git"
+      name: "Technical",
+      items: [
+        { label: "TypeScript", favorite: true },
+        { label: "React", favorite: true },
+        { label: "Next.js" },
+        { label: "CSS", favorite: true },
+        { label: "Tailwind CSS" },
+        { label: "Node.js" },
+        { label: "PostgreSQL" },
+        { label: "Storybook.js", favorite: true },
+        { label: "React Testing Library" },
+        { label: "Git" },
+        { label: "Redux" },
+        { label: "JavaScript (ES6)" },
+        { label: "Webpack" },
+        { label: "MaterialUI" },
+        { label: "HTML" },
+        { label: "Jest" },
+        { label: "Enzyme" },
+        { label: "i18n" },
+        { label: "Sass", favorite: true },
+        { label: "JSS" },
+        { label: "Design Systems" },
+        { label: "Netlify CMS" },
+        { label: "SQL" },
+        { label: "Agile Methodology" },
+        { label: "JIRA" },
+        { label: "PHP" },
+        { label: "WordPress" },
+        { label: "Advanced Custom Fields" }
+      ]
     },
     {
       name: "Design",
-      items:
-        "Product and UX design, motion (GSAP, Motion, React Spring, Lottie), brand, prototyping, design tokens, accessibility (WCAG), Figma"
+      items: [
+        { label: "Product Design" },
+        { label: "User Experience (UX)", favorite: true },
+        { label: "Motion Design" },
+        { label: "GSAP" },
+        { label: "Motion" },
+        { label: "React Spring" },
+        { label: "Lottie" },
+        { label: "Brand" },
+        { label: "Prototyping" },
+        { label: "Design Tokens" },
+        { label: "Accessibility (WCAG)" },
+        { label: "Figma", favorite: true },
+        { label: "User Interface (UI)" },
+        { label: "Sketch", favorite: true },
+        { label: "Design Systems" },
+        { label: "Abstract" },
+        { label: "Proto.io" },
+        { label: "Marvel" },
+        { label: "inVision" },
+        { label: "Zeplin" },
+        { label: "UX Research" },
+        { label: "Typography", favorite: true }
+      ]
+    },
+    {
+      name: "Language",
+      note: "(Spoken natively)",
+      items: [{ label: "English" }, { label: "Swedish" }, { label: "Tagalog" }]
+    },
+    {
+      name: "Interests",
+      items: [
+        { label: "Programming" },
+        { label: "Designing" },
+        { label: "Building things" },
+        { label: "Eating", favorite: true },
+        { label: "Cooking" },
+        { label: "Baking" },
+        { label: "Travelling" },
+        { label: "Meeting new people", favorite: true },
+        { label: "Playing video games" },
+        { label: "F1 Motosport" },
+        { label: "Esports" },
+        { label: "Climbing" }
+      ]
     }
   ]
 };

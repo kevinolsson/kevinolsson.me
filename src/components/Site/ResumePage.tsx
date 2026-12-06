@@ -2,6 +2,8 @@ import React from "react";
 import { Link } from "react-router";
 import { Meta } from "../Meta/Meta";
 import { Avatar } from "../Avatar/Avatar";
+import { ChipArray } from "../ChipArray/ChipArray";
+import { FavoriteBorderIcon } from "../Icons/MaterialIcons";
 import {
   education,
   experience,
@@ -204,13 +206,21 @@ export const ResumePage = (): React.JSX.Element => {
 
       <div data-place="overview" className="border-t border-border pt-16">
         <h2 className="mt-0 mb-6 site-h2 text-foreground">{skills.heading}</h2>
-        <ul className="m-0 mb-16 pl-5 type-body1 text-foreground [&_li]:mb-2">
+        <div className="mb-16">
           {skills.groups.map(g => (
-            <li key={g.name}>
-              <b>{g.name}:</b> {g.items}
-            </li>
+            <div key={g.name} className="mb-6">
+              <div className="mb-2 type-body2 text-foreground">
+                <b>{g.name}:</b>
+                {g.note && <span className="ml-1">{g.note}</span>}
+              </div>
+              <ChipArray
+                label={g.items.map(i =>
+                  i.favorite ? [i.label, <FavoriteBorderIcon />] : i.label
+                )}
+              />
+            </div>
           ))}
-        </ul>
+        </div>
         <h2 className="mt-0 mb-6 site-h2 text-foreground">
           {education.heading}
         </h2>

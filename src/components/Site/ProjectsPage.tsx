@@ -71,7 +71,7 @@ const Card = ({ project: p }: { project: Project }): React.JSX.Element => {
       href={p.external}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${p.name}, ${projectsCopy.external}`}
+      aria-label={`${p.name}, ${p.externalLabel ?? projectsCopy.external}`}
       className={className}
     >
       {body}

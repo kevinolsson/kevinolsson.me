@@ -326,8 +326,10 @@ export interface Project {
   // at most one line
   caption: string;
   thumbnail?: string;
-  // a Behance link; projects without one open their own page here
+  // a link out (Behance, or the project's own website); projects without one open their own page
   external?: string;
+  // read out after the name when it links out (default: on Behance, opens in a new tab)
+  externalLabel?: string;
   story?: ProjectStory;
   // left off the site for now (its grid card and its page); see TODO.md
   hidden?: boolean;
@@ -358,38 +360,42 @@ const nameOf = (title: string): string => {
 
 const clvr = legacyProjects.find(p => p.name.endsWith("clvr-benefits"));
 
-// The two projects with their own page here. Both are hidden until Kevin has written them
-// (TODO.md): flip `hidden` off to bring a project back.
+// The two projects meant to get their own page here (TODO.md). Until Kevin has written CLVR
+// Benefits' page, its card links out to its website; Draft Dota stays hidden.
+// CLVR Benefits' own page, kept for when it's written (TODO.md)
+export const clvrStory: ProjectStory = {
+  summary:
+    "An employee benefits platform, designed and built end to end, now used by 1,000+ active users.",
+  hero: clvr?.thumbnail,
+  facts: {
+    role: "Design and full-stack development, end to end",
+    timeframe: "[Years]",
+    team: "One person, with an agentic AI workflow",
+    platform: "Web, iOS and Android",
+    live: { label: "clvrbenefits.com", url: "https://clvrbenefits.com" }
+  },
+  context:
+    "[Write the rest when ready: the years, the context, two or three key decisions, and the result]",
+  did: [
+    "Led design and built all of CLVR’s software end to end, from brand, research and wireframes to full-stack code and CI/CD, now used by 1,000+ active users.",
+    "Built a 130+ component library with 700+ design tokens, with Storybook docs and tests that enforce it in code.",
+    "Designed and shipped a real-time, multiplayer onboarding flow with live presence for a holding company with 60 subsidiaries, working closely with the customer to turn a painful process into a simple one.",
+    "Shipped iOS and Android apps from one React codebase with Capacitor, with native-like transitions.",
+    "Run design and code with a fully agentic AI workflow, so a one-person team ships like a full product team."
+  ],
+  decisions: [],
+  result: ""
+};
+
 const featured: Project[] = [
   {
     slug: "clvr-benefits",
-    hidden: true,
     name: "CLVR Benefits",
     caption: CAPTIONS["CLVR Benefits"],
     thumbnail: clvr?.thumbnail,
-    story: {
-      summary:
-        "An employee benefits platform, designed and built end to end, now used by 1,000+ active users.",
-      hero: clvr?.thumbnail,
-      facts: {
-        role: "Design and full-stack development, end to end",
-        timeframe: "[Years]",
-        team: "One person, with an agentic AI workflow",
-        platform: "Web, iOS and Android",
-        live: { label: "clvrbenefits.com", url: "https://clvrbenefits.com" }
-      },
-      context:
-        "[Write the rest when ready: the years, the context, two or three key decisions, and the result]",
-      did: [
-        "Led design and built all of CLVR’s software end to end, from brand, research and wireframes to full-stack code and CI/CD, now used by 1,000+ active users.",
-        "Built a 130+ component library with 700+ design tokens, with Storybook docs and tests that enforce it in code.",
-        "Designed and shipped a real-time, multiplayer onboarding flow with live presence for a holding company with 60 subsidiaries, working closely with the customer to turn a painful process into a simple one.",
-        "Shipped iOS and Android apps from one React codebase with Capacitor, with native-like transitions.",
-        "Run design and code with a fully agentic AI workflow, so a one-person team ships like a full product team."
-      ],
-      decisions: [],
-      result: ""
-    }
+    external: "https://clvrbenefits.com",
+    externalLabel: "opens clvrbenefits.com in a new tab"
+    // its own page, once written: story: clvrStory
   },
   {
     slug: "draft-dota",

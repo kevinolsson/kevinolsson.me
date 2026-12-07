@@ -123,9 +123,10 @@ export const SiteShell = (): React.JSX.Element => {
               desktop && (resume ? "pr-8 pl-[76px]" : "px-16")
             )}
           >
-            {/* on phones: the avatar, with LinkedIn and the theme toggle on the same row */}
+            {/* on phones: the avatar, with LinkedIn, the theme toggle and the CV button on the same
+                row (on the smallest phones, under 360px, the buttons wrap below the avatar) */}
             {!desktop && (
-              <div className="mt-6 flex items-center justify-between gap-4">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                 <Link
                   to="/"
                   aria-label="Kevin Olsson, home"

@@ -6,7 +6,7 @@ import { NAV_PROGRESS_ID } from "./RoleRail";
 import { experience, linkedIn } from "data/site";
 
 const PAGES = [
-  { name: "Resume", to: "/", end: true },
+  { name: "Experience", to: "/", end: true },
   { name: "Projects", to: "/projects", end: false },
   { name: "Contact", to: "/contact", end: false }
 ];
@@ -76,13 +76,15 @@ const LinkedInLink = (): React.JSX.Element => (
  * The CV, as the one pink button in the nav. It is the main action, so it sits last, at the right
  * end, apart from the two quiet icons. The text is the page's background color: white on the light
  * pink (5.0:1), dark on the dark-mode pink (6.2:1), where white would fail. The visible words stay
- * at the start of its name (WCAG 2.5.3); screen readers also hear that it is a PDF. On phones it
+ * at the start of its name (WCAG 2.5.3); screen readers also hear that it is a PDF in a new tab.
+ * Like the intro's CV link, it opens the PDF in a new tab, where the viewer can save it. On phones it
  * drops the icon and some padding, so it fits beside the avatar on a 360px screen.
  */
 const CvButton = (): React.JSX.Element => (
   <a
     href={experience.cvUrl}
-    download={experience.cvFileName}
+    target="_blank"
+    rel="noopener noreferrer"
     className="ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 font-sans text-sm font-bold whitespace-nowrap text-background no-underline transition-[filter] hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:ml-2 sm:px-5 dark:hover:brightness-110"
   >
     <svg
@@ -100,7 +102,7 @@ const CvButton = (): React.JSX.Element => (
       <path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11" />
     </svg>
     {experience.cvButton}
-    <span className="sr-only"> (PDF)</span>
+    <span className="sr-only"> (PDF, opens in a new tab)</span>
   </a>
 );
 

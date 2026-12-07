@@ -3,7 +3,7 @@ import { NavLink } from "react-router";
 import { useTheme } from "../ThemeProvider/ThemeProvider";
 import { cn } from "util/cn";
 import { NAV_PROGRESS_ID } from "./RoleRail";
-import { linkedIn } from "data/site";
+import { experience, linkedIn } from "data/site";
 
 const PAGES = [
   { name: "Resume", to: "/", end: true },
@@ -72,7 +72,39 @@ const LinkedInLink = (): React.JSX.Element => (
   </a>
 );
 
-/** LinkedIn and the light/dark toggle: in the nav bar on desktop, beside the avatar on phones. */
+/*
+ * The CV, as the one pink button in the nav. It is the main action, so it sits last, at the right
+ * end, apart from the two quiet icons. The text is the page's background color: white on the light
+ * pink (5.0:1), dark on the dark-mode pink (6.2:1), where white would fail. The visible words stay
+ * at the start of its name (WCAG 2.5.3); screen readers also hear that it is a PDF. On phones it
+ * drops the icon and some padding, so it fits beside the avatar on a 360px screen.
+ */
+const CvButton = (): React.JSX.Element => (
+  <a
+    href={experience.cvUrl}
+    download={experience.cvFileName}
+    className="ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 font-sans text-sm font-bold whitespace-nowrap text-background no-underline transition-[filter] hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:ml-2 sm:px-5 dark:hover:brightness-110"
+  >
+    <svg
+      aria-hidden="true"
+      className="hidden sm:block"
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11" />
+    </svg>
+    {experience.cvButton}
+    <span className="sr-only"> (PDF)</span>
+  </a>
+);
+
+/** LinkedIn, the light/dark toggle and the CV: in the nav bar on desktop, beside the avatar on phones. */
 export const NavActions = ({
   className
 }: {
@@ -81,12 +113,13 @@ export const NavActions = ({
   <div className={cn("flex items-center gap-1", className)}>
     <LinkedInLink />
     <ThemeToggle />
+    <CvButton />
   </div>
 );
 
 /**
- * The three pages on the left; LinkedIn and the light/dark toggle on the right. On phones the
- * shell puts those two on the avatar's row instead (`actions={false}`), so nothing wraps.
+ * The three pages on the left; LinkedIn, the light/dark toggle and the CV button on the right. On
+ * phones the shell puts those on the avatar's row instead (`actions={false}`), so nothing wraps.
  */
 export const SiteNav = ({
   className,

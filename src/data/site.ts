@@ -30,6 +30,9 @@ export const experience = {
   cvLink: "download my CV",
   // the PDF the link opens: drop it in public/ under this name
   cvUrl: "/kevin-olsson-cv.pdf",
+  // the pink button at the right end of the nav, and the file name it saves the PDF as
+  cvButton: "Download CV",
+  cvFileName: "Kevin-Olsson-CV.pdf",
   earlierHeading: "Earlier"
 };
 
